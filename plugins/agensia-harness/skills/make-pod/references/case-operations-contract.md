@@ -4,6 +4,17 @@
 
 Use for Pods that read or update a case database, route evidence to human decisions, or present a central work view. Apply only the parts the approved outcome needs. This is a design and acceptance pattern, not a native Agensia schema, installed integration or verified concurrency control. Pair with the [operating process](converse-operating-process.md).
 
+## Contents
+
+- 1. Separate reusable procedure from deployment and case data
+- 2. Resolve routing before reading or writing
+- 3. One recorder and a recoverable write protocol
+- 4. Evidence resolution before downstream decisions
+- 5. Case Overview and Composer
+- 6. Outbound actions and outcome reporting
+- 7. Acceptance and evidence boundary
+- Workflow execution and downstream completion
+
 ## 1. Separate reusable procedure from deployment and case data
 
 | Layer | Contents | Change owner |

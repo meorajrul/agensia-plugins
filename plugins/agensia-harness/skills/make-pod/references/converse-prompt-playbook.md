@@ -4,6 +4,19 @@
 
 Use with [the operating process](converse-operating-process.md). These are reusable templates, not evidence that a run occurred. Replace every bracketed value using the approved Pod design. Do not paste unresolved placeholders into an execution request. G0–G8 still apply; the builder prepares local drafts; authorised platform operations require verified non-production targets. No prompt grants missing access. Run each step, inspect its result, then continue only when its prerequisites are satisfied.
 
+## Contents
+
+- Bind once
+- 1. Preflight — selected Pod chat
+- 2. Route intake and assessment — selected Pod chat
+- 3. Dashboard — selected Pod chat
+- 4. Optional Collection and Blueprint
+- 5. Reusable output Workflow
+- 6. Suggested schedule
+- 7. Decision Desk — calculated gate and originating Workflow
+- 8. Human review or approval in chat — assigned human only
+- 9. Reconcile and improve — selected Pod chat
+
 ## Bind once
 
 Record: [VERIFIED NON-PRODUCTION ENVIRONMENT], [WORKSPACE], [POD AND VERSION], [CASE ID], [REVISION], [APPROVED RESOURCE IDS], [SYSTEM OF RECORD], [ALLOWED WRITE FIELDS], [SOURCE VERSIONS], [ASSIGNED REVIEWER], [APPROVAL POLICY], [TIMEZONE], [OUTPUT DESTINATION], [WORKFLOW IDS/VERSIONS], [TEMPLATE VERSIONS]. Use exact resource identifiers, not broad Drive search. Never place credentials in prompts.

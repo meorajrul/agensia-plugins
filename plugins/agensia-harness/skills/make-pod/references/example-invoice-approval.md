@@ -4,6 +4,16 @@
 
 The full P2A chain on a generic cross-industry process. Use this to calibrate output depth, tone, and HL discipline.
 
+## Contents
+
+- Process card
+- Harness spec
+- Outcomes and packs
+- Ontology pack #1
+- Pod spec — Platform Field Mapping
+- Golden set
+- After 30 days
+
 ## Process card (condensed)
 
 Trigger: vendor invoice received. Outcome: approved & scheduled for payment, or rejected with reason. SLA: 5 business days. Lanes: **AP Processing** (owner: AP Supervisor), **Approvals** (owner: Finance Manager).

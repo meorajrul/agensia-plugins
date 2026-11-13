@@ -4,6 +4,18 @@
 
 Use at G0/G6/G8 for repeatable or decision-bearing work. Pair with the [operating process](converse-operating-process.md), [case operations contract](case-operations-contract.md) and [prompt playbook](converse-prompt-playbook.md). This is a design and acceptance contract, not a claim that the platform implements every control. It grants no publication, execution or connector authority.
 
+## Contents
+
+- 1. Allocate work before configuring it
+- 2. Specify each Workflow and source independently
+- 3. Prove the read path before expanding configuration
+- 4. Inspect saved definitions, publication and invocation separately
+- 5. Verify the native calculated-decision round trip
+- 6. Record decisions and mutations once
+- 7. Carry the process through outcomes and reporting
+- 8. Acceptance and documentation evidence
+- 8. Lifecycle and recovery acceptance
+
 ## 1. Allocate work before configuring it
 
 Map SIPOC or BPMN: suppliers, exact inputs, ordered activities, outputs and customers. Use RACI to name responsible and accountable humans, consulted specialists and informed recipients. Map a supplied enterprise operating model to these appointments separately from AI roles. Do not infer real appointments from generated Talents or fix every process to five Talents.

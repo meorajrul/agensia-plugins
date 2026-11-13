@@ -4,6 +4,15 @@ Use this reference whenever the Pod builder is a consultant, architect or analys
 
 A card does not grant authority. Answers from the wrong role stay `Inferred` or `Assumed` until the accountable role confirms them.
 
+## Contents
+
+- 1. Provenance tags
+- 2. Who answers what (default RACI for elicitation)
+- 3. Cards by Agensia component
+- 4. Playback — closing the loop with the owner
+- 5. Name roles, not people
+- 6. Interview hygiene
+
 ## 1. Provenance tags — every captured fact carries one
 
 | Tag | Meaning | May it pass a gate? |

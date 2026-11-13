@@ -2,6 +2,14 @@
 
 Read at Stage 0. Reuse throughout G0–G8, when drafting Talent Operations, and when reviewing an existing Pod prompt. This framework organizes the existing workflow; it adds no wizard fields, permissions, approval gates or release shortcuts.
 
+## Contents
+
+- 1. Seven items, one traceable contract
+- 2. Apply the framework across the complete creation process
+- 3. Put each instruction in the right layer
+- 4. Draft a Talent Operation from the contract
+- 5. Evaluate prompt, behavior and outcome separately
+
 ## 1. Seven items, one traceable contract
 
 | Item | Question to resolve | Record in the existing artifacts |

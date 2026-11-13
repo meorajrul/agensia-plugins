@@ -8,6 +8,19 @@ Platform configuration scores are a separate diagnostic, not results from this g
 
 ---
 
+## Contents
+
+- The loop
+- 1 · The outcome goal statement
+- 2 · Building the golden set
+- 3 · The metric ladder
+- 4 · Statistics you can actually do by hand
+- 5 · Change classification
+- 6 · The promotion gate
+- 7 · Closing the loop
+- 8 · Cadence
+- Anti-patterns
+
 ## The loop
 
 ```

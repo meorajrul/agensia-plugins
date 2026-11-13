@@ -16,6 +16,17 @@ Parts 1–4 map to what gets uploaded at Platform Step 2 (Ontology). Part 0 live
 
 ---
 
+## Contents
+
+- Tiering
+- Part 0 — Provenance & lifecycle header
+- Part 1 — Domain knowledge & standards
+- Part 2 — Procedure & human checkpoints
+- Part 3 — Harness: do / do-not
+- Part 4 — Language, persona & output format
+- Pre-upload quality gate
+- Anti-patterns
+
 ## Tiering — do not over-engineer a read-only Pod
 
 Tier is set by the pack's **highest harness level**, not by ambition. Confirm the tier with the user before authoring.

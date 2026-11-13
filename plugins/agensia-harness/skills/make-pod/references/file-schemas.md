@@ -2,6 +2,15 @@
 
 All artifacts: UTF-8 markdown + YAML frontmatter. Frontmatter = machine contract; body = human contract. `snake_case` fields, ISO dates, IDs never reused.
 
+## Contents
+
+- Repository layout
+- Common frontmatter
+- Per-artifact fields
+- Runtime trace records
+- Validation rules
+- Target boundary
+
 ## Repository layout (flat — no subfolders)
 
 ```

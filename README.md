@@ -30,6 +30,8 @@ Start with [the skill](plugins/agensia-harness/skills/make-pod/SKILL.md). Keep i
 
 The plugin is named `agensia-harness` and its skill is `make-pod`; hosts may qualify the invocation as `agensia-harness:make-pod`. This collection contains only the generic harness skill; no customer evidence or environment configuration is bundled.
 
+**Latest:** `agensia-harness` 1.2.1 (13 November 2026) adds contents lists to nine long `make-pod` references; no behaviour change. See the [plugin changelog](plugins/agensia-harness/CHANGELOG.md) and the [audit record](docs/AUDIT-2026-11-13.md).
+
 <!-- BEGIN BUNDLE CATALOG -->
 ## Department map
 
@@ -43,5 +45,5 @@ These are intended users of the plugins. PMO means project management; GTM means
 
 [Browse every skill](docs/skill-catalog.md) · [Name migration](docs/skill-name-migration.json)
 
-Catalog fingerprint: `a257b59959a8bae8f33cab87ca294b9c24aff919ea6443fe106fe9da6df56d8a`.
+Catalog fingerprint: `80a735f376c3ddc2f934cb236a165f34052a67ecc6b1bdb6ddefe8df49742276`.
 <!-- END BUNDLE CATALOG -->

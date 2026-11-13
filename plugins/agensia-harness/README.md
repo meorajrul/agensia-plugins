@@ -162,6 +162,10 @@ The package provides self-contained generic guidance, a non-waivable production 
 
 The plugin is named `agensia-harness` and its skill is `make-pod`. The P2A method, resources and production prohibition are preserved under this name.
 
+## Version 1.2.1 — 13 November 2026
+
+Audit maintenance only: nine long `make-pod` references now open with a contents list for faster navigation. No wording, method, gate or behaviour change. See the [changelog](CHANGELOG.md).
+
 <!-- BEGIN SKILL CATALOG -->
 ## Departments and portable skills
 
@@ -175,5 +179,5 @@ Skill paths and names below are the current invocation identifiers. Previous nam
 |---|---|
 | [make-pod](skills/make-pod/SKILL.md) | Engineering, PMO, Operations |
 
-Catalog fingerprint: `a257b59959a8bae8f33cab87ca294b9c24aff919ea6443fe106fe9da6df56d8a`.
+Catalog fingerprint: `80a735f376c3ddc2f934cb236a165f34052a67ecc6b1bdb6ddefe8df49742276`.
 <!-- END SKILL CATALOG -->
