@@ -1,0 +1,164 @@
+# requirements.yaml — the canonical source of the requirements pack (schema agensia-requirements/1).
+#
+# How to use this file
+#   * Copy it to 1-requirements/requirements.yaml. Everything an agent or a script needs to
+#     reason about the pack lives here; the Markdown volumes hold narrative plus GENERATED views.
+#   * Fresh copy = lint clean: every worked example below is commented out. Uncomment one,
+#     adapt it, and keep IDs unique across the whole project (never reused, never renumbered).
+#   * Keep items sorted by ID, one item per block, so version-control diffs stay readable.
+#   * Provenance: tag = OWN | DOC | SME | OBS | WEB | INF | ASM | SIM. A requirement with
+#     priority "must" needs commitment >= need (or a DEC-### that accepts it) and must not rest
+#     on INF / ASM / WEB / SIM at baseline.
+#   * Run:  python3 -I <skill-dir>/scripts/podkit.py check <project> --scope spec [--strict]
+#           python3 -I <skill-dir>/scripts/podkit.py generate <project>
+#   * Authority is only ever PROPOSED here (hl_status: proposed). make-pod gate G3 decides it.
+#   * Roles, not people. Names of people never appear in this file except in signoff.
+
+schema: agensia-requirements/1
+
+pack:
+  key: <project-key>                    # lower-kebab-case, same as pod-project.yaml
+  doc_prefix: <CLIENT>-<POD>            # document IDs become <doc_prefix>-RP01 ... RP08
+  title: <Pod name> — requirements pack
+  version: 0.1.0-draft                  # semver; keep -draft until baselined
+  status: draft                         # draft | agreed | baselined | superseded
+  tier: silver                          # bronze | silver | gold
+  owner_role: ROLE-001                  # accountable human role
+  research_index: ../0-research/handoff/research-index.yaml   # or null when there is no Step 1
+  baseline: null                        # last baseline version, e.g. 1.0.0
+
+# --- Roles: who acts. kind = human | agent | system. Lanes, RACI and permissions use these IDs.
+roles: []
+  # - {id: ROLE-001, name: Process owner, kind: human, org: client, description: Owns the process and signs off scope}
+  # - {id: ROLE-002, name: Intake Agent, kind: agent, talent: Intake Agent}    # becomes a Talent in make-pod
+  # - {id: ROLE-003, name: ERP, kind: system}
+
+# --- Needs: ONLY items that are not already in the research index. Tag them.
+needs: []
+  # - {id: NEED-901, statement: Suppliers want a status reply within one working day, tag: ASM, status: unconfirmed}
+
+# --- KPIs: exactly one primary, at least one guardrail. Every KPI needs baseline, target, unit,
+#     timeframe and method. "floor" is the level below which the Pod is not acceptable.
+kpis: []
+  # - {id: KPI-001, name: Median exception clearance time, kind: primary, baseline: 3 days, target: 1 day, floor: 2 days, unit: days, timeframe: 90 days after go-live, method: case timestamps, needs: [NEED-001]}
+  # - {id: KPI-002, name: Wrong-posting rate, kind: guardrail, baseline: 0.5%, target: 0.5% or lower, floor: 1%, unit: percent of postings, timeframe: monthly, method: ledger sample, needs: [NEED-001]}
+
+# --- Scope: in / out / unchanged. Exclusions protect scope more than inclusions do.
+scope:
+  in: []
+    # - Extract supplier, amount and PO number from inbound invoices
+  out: []
+    # - {id: OOS-001, item: Payment execution, reason: Stays with the finance team, revisit: null}
+  unchanged: []
+    # - The month-end close procedure
+
+# --- Epics and stories. The story card (RP-05) lives in stories/st-###.md.
+epics: []
+  # - {id: EP-01, name: Invoice intake, needs: [NEED-001]}
+stories: []
+  # - {id: ST-001, epic: EP-01, role: ROLE-001, want: see exceptions with reasons, so_that: I can decide in one pass, needs: [NEED-001], requirements: [FR-001, HC-001], output: OUT-01, priority: must, card: stories/st-001.md}
+
+# --- Outputs: every named thing the Pod hands to a person or system. binding = contractual
+#     elements; variable = elements that may vary without being a defect.
+outputs: []
+  # - {id: OUT-01, name: Exception summary, kind: document, audience: [ROLE-001], binding: [sections, supplier, amount, reasons, citations], variable: [phrasing], spec: output-specs.md#out-01}
+
+# --- Process: the to-be steps (asis: true marks as-is reference steps). Every non-as-is step
+#     maps to at least one requirement; gateways list >= 2 next entries with labels.
+process: []
+  # - id: PS-001
+  #   name: Receive invoice
+  #   bpmn_type: start_event          # start_event | receive | task | service_task | user_task | gateway | end_event
+  #   lane: ROLE-003                  # lane is always a ROLE id
+  #   systems: [ROLE-003]
+  #   data: [DR-001]
+  #   decision: null                  # DT-## for a gateway
+  #   hl: HL0
+  #   hl_status: proposed             # always proposed in spec-pod
+  #   escalate_to: ROLE-001
+  #   evidence: Message ID stored on the case
+  #   next: [PS-002]                  # gateway example: ["PS-004: yes", "PS-005: no"]
+  #   requirements: [FR-001]
+  #   story: ST-001
+  #   asis: false
+
+# --- Requirements: one testable statement each. The ID prefix follows the type:
+#     functional FR · agent AG · checkpoint HC · data DR · integration IR · nfr NFR ·
+#     security SEC · compliance CMP · constraint CON.
+requirements: []
+  # - id: FR-001
+  #   type: functional
+  #   statement: "When an invoice arrives, the Intake Agent shall extract the supplier, amount and PO number."
+  #   ears: event                     # ubiquitous | event | state | unwanted | optional
+  #   actor: ROLE-002
+  #   rationale: Clerks re-key these three fields today.
+  #   priority: must                  # must | should | could | wont
+  #   needs: [NEED-001]
+  #   sources: [CLM-004]              # CLM / NEED / CON / KPI ids from research, or ASM- / DEC- ids
+  #   tag: OWN
+  #   commitment: requirement         # mentioned | wish | need | requirement | mandated
+  #   verification: test              # test | inspection | demo | analysis
+  #   status: draft                   # draft | proposed | approved | implemented | verified | withdrawn
+  #   acceptance:
+  #     - id: AC-FR-001-01
+  #       kind: gherkin               # gherkin | metric | eval | table
+  #       given: ["an invoice PDF with a PO number"]
+  #       when: "the Intake Agent processes the invoice"
+  #       then: "the supplier, amount and PO number are stored on the case"
+  #       tests: [TC-001, TC-002]
+  #     # metric:  {id: AC-NFR-001-01, kind: metric, metric: p95 extraction time, operator: "<=", target: 30, unit: seconds, method: run log, tests: [TC-010]}
+  #     # eval:    {id: AC-AG-001-01, kind: eval, eval_set: GLD-intake, pass_rate: 0.95, min_cases: 20, judge: code, tests: [TC-020]}
+  #     # table:   one row per variation; each row becomes its own AC
+  #   change_ref: null
+  #   superseded_by: null
+  #
+  # Extra fields by type (add under the requirement):
+  #   agent (AG-):       autonomy: HL1, hl_status: proposed, tools: [IR-001], data: [DR-001], escalate_to: ROLE-001, irreversible: false, consequential: false
+  #   checkpoint (HC-):  approver: ROLE-001, sla: 4 working hours, shows: [supplier, amount, match result], on_approve: post, on_reject: return to agent with reason, on_timeout: hold and escalate, receipt: case record
+  #   data (DR-):        pii_class: internal, retention: 7 years, residency: client region
+  #   integration (IR-): system: ROLE-003, direction: read, auth: service account, on_error: hold and alert owner
+
+# --- RACI: one row per activity (PS id). Exactly one human A. An agent is never A.
+raci: []
+  # - {activity: PS-003, R: [ROLE-002], A: ROLE-001, C: [], I: []}
+
+# --- Permissions: role x object (DR id). rights is a subset of C R U D A X; name the enforcing control.
+permissions: []
+  # - {role: ROLE-002, object: DR-001, rights: R, enforced_by: connector scope is read-only}
+
+# --- Decision tables: every gateway rule lives here, not in a diagram label.
+decisions: []
+  # - id: DT-01
+  #   name: Routing by amount and match
+  #   hit_policy: first               # unique | first | priority | collect
+  #   inputs: [amount, match]
+  #   outputs: [route]
+  #   rules:
+  #     - {when: "amount <= 5000 AND match = pass", then: "route to auto-prepare", source: CLM-010}
+  #     - {when: "otherwise", then: "route to supervisor", source: CLM-010}
+
+# --- Tests: every AC has at least one positive and one negative test.
+tests: []
+  # - {id: TC-001, ac: [AC-FR-001-01], polarity: positive, stratum: happy, input: Invoice with PO 4410, expected: Three fields stored, status: not-run, passes: false, evidence: null}
+  # - {id: TC-002, ac: [AC-FR-001-01], polarity: negative, stratum: edge, input: Invoice without a PO number, expected: Case flagged missing PO, status: not-run, passes: false, evidence: null}
+  #   stratum: happy | edge | adversarial | regression | out-of-scope
+
+risks: []
+  # - {id: RSK-010, statement: Scanned invoices may be unreadable, owner: ROLE-001, trigger: Extraction failure above 10 percent in pilot week, mitigation: Route to manual intake and review the sample weekly}
+
+assumptions: []
+  # - {id: ASM-010, statement: Suppliers send one invoice per file, owner: ROLE-001, validation: Check 50 recent messages, risk: RSK-010}
+
+decisions_log: []
+  # - {id: DEC-010, decision: Start with invoices only, by: ROLE-001, date: 2026-01-15, rejected: [Include credit notes in release 1]}
+
+open_questions: []
+  # - {id: OQ-010, question: Which mailbox receives invoices, owner: ROLE-001, due: 2026-02-01, blocking: false, status: open}
+
+# --- Waivers: explicit, per item, with an expiry. A waiver never covers production prohibitions.
+waivers: []
+  # - {rule: Q007, id: FR-001, reason: Statement needs 44 words to name all three fields, approved_by: ROLE-001, expires: 2026-06-30}
+
+# --- Signoff: evidence references only. Never write a signature that did not happen.
+signoff: []
+  # - {role: ROLE-001, name: filled at signing, org: client, date: null, method: e-signature, evidence: signed PDF id or email message id or minutes reference}

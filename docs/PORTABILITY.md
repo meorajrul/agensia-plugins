@@ -12,6 +12,19 @@ Keep the complete selected skill folder, including references, assets and evalua
 | Hermes native registration | Use the collection adapter with a supported host |
 | Plain chat | Supply the skill and relevant bundled references as context |
 
+Each skill also bundles `scripts/podkit.py` (Python 3.10+, PyYAML), a shared reference and a handover template, copied from `shared/podkit/` by `scripts/sync_podkit.py`. Run it from your workspace as `python3 -I <skill-dir>/scripts/podkit.py <command> <project-root>`. Without a shell, do the step by hand and record that the check was not run.
+
+| podkit command | Does |
+|---|---|
+| `init` | Create the standard project folder (never overwrites) |
+| `status` | Phase, gates, counts, next step |
+| `index` | Build the research index from the research registers |
+| `check` | Validate research, requirements or Pod files with stable rule codes |
+| `generate` | Rebuild generated tables and diagrams from `requirements.yaml` |
+| `baseline` | Freeze requirements with a SHA-256 receipt |
+| `diff` | ID-level diff against a baseline |
+| `handover` | Render a single-file HTML handover |
+
 Plugin identity is `agensia-harness`; skill identities are `research-pod`, `spec-pod` and `make-pod`. A host that qualifies skill names may display `agensia-harness:make-pod`. Importing instructions does not install integrations, authenticate accounts or grant authority.
 
 ## Local checks and exports
@@ -20,6 +33,7 @@ From the source collection root, use Python 3.10+ and install the dependency in 
 
 ```sh
 python3 scripts/thinking_frameworks.py --check
+python3 scripts/sync_podkit.py --check
 python3 scripts/skill_bundle.py docs --check
 python3 scripts/skill_bundle.py validate
 python3 scripts/skill_bundle.py export --plugin agensia-harness --skill make-pod --output ./dist/skills

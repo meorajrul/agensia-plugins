@@ -6,6 +6,8 @@
 - From release 1.3.0 the Pod chain also ships `research-pod.zip` (Step 1) and `spec-pod.zip` (Step 2) as separate skill ZIPs on the same Releases page. Install the same way; each folder is self-contained.
 - [Portable plugin ZIP](https://github.com/meorajrul/agensia-plugins/releases/latest/download/agensia-harness-plugin.zip): use only in a host supporting Agent Plugins v1. It is not the custom-skill upload ZIP.
 
+Each skill folder includes `scripts/podkit.py`, the shared project toolkit (`init`, `status`, `index`, `check`, `generate`, `baseline`, `diff`, `handover`). It needs Python 3.10+ and PyYAML (`pip install pyyaml`) and is optional: without it the skill works by hand and records that checks were not run.
+
 ## ChatGPT Desktop
 
 1. Download the **Skill ZIP** above and keep it zipped.

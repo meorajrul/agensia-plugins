@@ -1,0 +1,35 @@
+# Project path: 0-research/benchmark/outline.yaml
+# The benchmark outline: items to research, drafted BEFORE deep web research and approved at Gate D1.
+# Items come from model knowledge plus one web-supplement pass within the time window, then the consultant adds known comparables.
+# Research per item starts only after the outline is locked. Method: references/benchmark-method.md.
+schema: agensia-benchmark-outline/1
+project: <project-key>
+purpose: <what the benchmark must help decide, one sentence>
+time_window: {from: YYYY-MM-DD, to: YYYY-MM-DD}     # for example the last 3 years; state why
+search_date: YYYY-MM-DD                             # when the outline was drafted; bounds any "first" or "only" claim
+categories:                                         # groupings used to spread the selection
+  - <category, for example: same process, other industry>
+  - <category, for example: same industry, adjacent process>
+  - <category, for example: failures and withdrawn projects>
+
+known_comparables:                                  # recall check: 3-5 the consultant expects to see
+  - {name: <known comparable>, why_expected: <reason>, found_in_outline: yes | no, if_no_why: <reason>}
+
+items:
+  - id: BMK-001
+    name: <project or product name>
+    category: <category>
+    kind: success | failure | mixed | unknown      # include failures: survivorship bias is the main risk
+    why_included: <one line>
+    discovered_by: model_knowledge | web_supplement | consultant | client
+    status: planned                                # planned | in_progress | done | dropped
+    dropped_reason: null
+
+execution:
+  batch_size: 3                                    # items per research worker
+  parallel_workers: 3
+  approve_each_batch: true
+  resume_skips_completed: true
+  workers_write_files_return_status_only: true
+  item_output: benchmark/items/BMK-###-<slug>.md
+  fields_file: benchmark/fields.yaml

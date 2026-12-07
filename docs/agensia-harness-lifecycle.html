@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>The Agensia Harness Lifecycle · Agensia Harness 1.4.0 docs</title>
+<meta name="description" content="How Agensia projects move from scope to evolve: six phases, three skills, seven harness layers, one steering loop.">
+<script>
+try { var t = localStorage.getItem('agensia-lifecycle-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+<style>
+:root, [data-theme="light"] {
+  --accent:#8AD000; --accent-ink:#4A7000; --ink:#0B0C0A; --muted:#5A5B5B; --paper:#F2F4EE; --surface:#FFFFFF;
+  --line:#D5DACB; --line-soft:#E4E8DB; --accent-soft:rgba(138,208,0,.16); --accent-tint:#EAF6CC;
+  --amber:#8A5A00; --amber-solid:#F5B301; --amber-soft:#FFF1C7; --red:#B42318; --red-soft:#FDE8E6;
+  --grey-soft:#E7EAE1; --code-bg:#0B0C0A; --code-text:#E8EBDF; --code-inline:#E6E9DD;
+  --sidebar-bg:#FAFBF7; --shadow:0 8px 28px rgba(11,12,10,.08); --hover:#E9EDE0;
+}
+[data-theme="dark"] {
+  --accent:#8AD000; --accent-ink:#A8E233; --ink:#ECEFE4; --muted:#A5A89D; --paper:#0E100C; --surface:#171A13;
+  --line:#2D3226; --line-soft:#23271D; --accent-soft:rgba(138,208,0,.16); --accent-tint:#26340C;
+  --amber:#F5B301; --amber-solid:#F5B301; --amber-soft:#35290A; --red:#FF8F84; --red-soft:#3A1713;
+  --grey-soft:#262A20; --code-bg:#070806; --code-text:#E8EBDF; --code-inline:#252A1E;
+  --sidebar-bg:#12150F; --shadow:0 8px 28px rgba(0,0,0,.45); --hover:#1F2318;
+}
+:root {
+  --font:"Axiforma","Ardela Edge",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --sidebar-w:288px; --content-max:920px; --r:12px; --r-sm:8px;
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; font-family:var(--font); background:var(--paper); color:var(--ink); line-height:1.65; font-size:16px; -webkit-font-smoothing:antialiased; }
+a { color:var(--accent-ink); }
+.skip { position:absolute; left:-999px; top:8px; background:var(--ink); color:var(--paper); padding:8px 12px; border-radius:6px; z-index:100; }
+.skip:focus { left:8px; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* layout */
+.sidebar { position:fixed; inset:0 auto 0 0; width:var(--sidebar-w); background:var(--sidebar-bg); border-right:1px solid var(--line); overflow-y:auto; padding:22px 16px 40px; z-index:40; }
+.main { margin-left:var(--sidebar-w); padding:0 40px 80px; }
+.content { max-width:var(--content-max); margin:0 auto; }
+
+/* sidebar */
+.brand { display:flex; align-items:center; gap:11px; padding:2px 6px 16px; margin-bottom:14px; border-bottom:1px solid var(--line); }
+.brand-mark { width:36px; height:36px; border-radius:10px; background:var(--accent); color:#0B0C0A; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px; flex:none; }
+.brand-text { flex:1; min-width:0; }
+.brand-text .t1 { font-weight:700; font-size:15px; line-height:1.2; }
+.brand-text .t2 { font-size:12px; color:var(--muted); }
+.icon-btn { background:var(--surface); border:1px solid var(--line); color:var(--ink); border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:15px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.icon-btn:hover { border-color:var(--accent); }
+.nav-filter { width:100%; padding:8px 12px; margin-bottom:12px; border-radius:var(--r-sm); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; font-size:13px; }
+.nav-filter:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.nav-link { display:block; padding:5px 10px; margin:1px 0; border-radius:7px; color:var(--muted); text-decoration:none; font-size:13.5px; line-height:1.4; border-left:3px solid transparent; }
+.nav-link:hover { background:var(--hover); color:var(--ink); }
+.nav-link.active { background:var(--accent-soft); color:var(--ink); font-weight:600; border-left-color:var(--accent); }
+.nav-link.sub { padding-left:24px; font-size:12.5px; }
+
+/* mobile top bar */
+.topbar { display:none; position:sticky; top:0; z-index:30; background:var(--paper); border-bottom:1px solid var(--line); padding:10px 16px; align-items:center; gap:12px; }
+.topbar .brand { border:none; padding:0; margin:0; flex:1; }
+.scrim { display:none; position:fixed; inset:0; z-index:35; background:rgba(0,0,0,.45); }
+
+/* hero */
+.hero-card { margin-top:40px; background:radial-gradient(800px 260px at 8% -30%, var(--accent-soft), transparent), var(--surface); border:1px solid var(--line); border-radius:18px; padding:36px 36px 30px; box-shadow:var(--shadow); }
+.eyebrow { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; background:var(--accent); color:#0B0C0A; padding:4px 12px; border-radius:999px; margin-bottom:14px; }
+.hero-card h1 { font-size:34px; line-height:1.2; letter-spacing:-.02em; margin:0 0 8px; }
+.lede { font-size:17px; color:var(--muted); margin:0 0 18px; max-width:720px; }
+.facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px 22px; margin:18px 0 6px; }
+.facts > div { min-width:0; }
+.facts dt, .facts .k { font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; }
+.facts dd, .facts .v { margin:0; font-size:14.5px; overflow-wrap:anywhere; }
+.stats, .hero-stats, .glance { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+.stat { background:var(--paper); border:1px solid var(--line-soft); border-radius:var(--r); padding:12px 14px; border-top:3px solid var(--accent); }
+.stat .v { font-size:22px; font-weight:800; letter-spacing:-.02em; line-height:1.25; overflow-wrap:anywhere; }
+.stat .k { font-size:12.5px; color:var(--muted); margin-top:2px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 4px; }
+.chip, .lane-chip { display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; border:1px solid var(--line); background:var(--grey-soft); color:var(--muted); letter-spacing:.02em; white-space:nowrap; }
+.chip.gate { font-family:var(--mono); }
+.chip.approved { background:var(--accent-tint); border-color:var(--accent); color:var(--accent-ink); }
+.chip.open { background:var(--grey-soft); color:var(--muted); }
+.chip.waived { background:var(--amber-soft); border-color:var(--amber-solid); color:var(--amber); }
+.lane-chip.human { background:var(--surface); border:2px solid var(--ink); color:var(--ink); }
+.lane-chip.agent { background:var(--accent); border-color:var(--ink); color:#0B0C0A; }
+.lane-chip.system { background:#E3E5E0; border-color:#5A5B5B; color:#0B0C0A; }
+.lane-chip.checkpoint { background:var(--amber-solid); border:2px solid var(--ink); color:#0B0C0A; transform:skewX(-8deg); }
+
+/* notice */
+.notice { margin:20px 0 0; padding:10px 14px; border:1px solid var(--amber-solid); background:var(--amber-soft); color:var(--amber); border-radius:var(--r-sm); font-size:14px; }
+
+/* documents */
+.doc { padding:40px 0 6px; margin-top:34px; border-top:1px solid var(--line); scroll-margin-top:12px; }
+.doc-title { font-size:28px; line-height:1.25; letter-spacing:-.015em; margin:0 0 8px; scroll-margin-top:16px; }
+.doc-meta { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:12.5px; color:var(--muted); margin:0 0 16px; }
+.doc-meta b { font-family:var(--mono); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; margin-right:5px; color:var(--muted); }
+.status { text-transform:capitalize; }
+.status.baselined, .status.agreed, .status.approved { background:var(--accent-tint); border-color:var(--accent); color:var(--accent-ink); }
+.status.draft { background:var(--amber-soft); border-color:var(--amber-solid); color:var(--amber); }
+.doc .glance { margin:0 0 18px; }
+.doc-body h1 { font-size:24px; margin:28px 0 10px; }
+.doc-body h2 { font-size:22px; margin:34px 0 10px; line-height:1.3; scroll-margin-top:16px; }
+.doc-body h3 { font-size:17.5px; margin:26px 0 8px; scroll-margin-top:16px; }
+.doc-body h4 { font-size:15px; margin:20px 0 6px; }
+.doc-body p { margin:0 0 14px; }
+.doc-body ul, .doc-body ol { margin:0 0 14px; padding-left:24px; }
+.doc-body li { margin-bottom:5px; }
+.doc-body li::marker { color:var(--muted); }
+.doc-body hr { border:0; border-top:1px solid var(--line); margin:26px 0; }
+code { font-family:var(--mono); font-size:.87em; background:var(--code-inline); padding:1px 6px; border-radius:5px; }
+pre { position:relative; background:var(--code-bg); color:var(--code-text); border-radius:var(--r-sm); padding:14px 16px; overflow:auto; font-size:13px; line-height:1.55; margin:0 0 16px; }
+pre code { background:none; padding:0; color:inherit; font-size:inherit; }
+pre.source { white-space:pre-wrap; overflow-wrap:anywhere; }
+.copy-btn { position:absolute; top:8px; right:8px; font:600 11px var(--font); padding:3px 9px; border-radius:6px; border:1px solid #3A3F32; background:#1B1E16; color:#D6DACB; cursor:pointer; opacity:.85; }
+.copy-btn:hover { opacity:1; border-color:var(--accent); }
+
+/* tables with sticky header */
+.table-wrap { overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:var(--r-sm); margin:0 0 18px; background:var(--surface); }
+.table-wrap table { margin:0; }
+table { border-collapse:separate; border-spacing:0; width:100%; font-size:14px; }
+th, td { text-align:left; vertical-align:top; padding:8px 12px; border-bottom:1px solid var(--line-soft); }
+th { position:sticky; top:0; z-index:2; background:var(--ink); color:var(--paper); font-size:12px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+tbody tr:nth-child(even) td { background:color-mix(in srgb, var(--paper) 55%, var(--surface)); }
+tbody tr:last-child td { border-bottom:0; }
+td code { font-size:.82em; }
+
+/* callouts */
+blockquote { margin:18px 0; padding:14px 18px; border:1px solid var(--line); border-left:4px solid var(--muted); border-radius:var(--r-sm); background:var(--surface); }
+blockquote > :last-child { margin-bottom:0; }
+blockquote.callout.glance-co { border-left-color:var(--accent); background:var(--accent-tint); }
+blockquote.callout.info { border-left-color:var(--ink); }
+blockquote.callout.tip { border-left-color:var(--accent); background:var(--accent-soft); }
+blockquote.callout.warn { border-left-color:var(--amber-solid); background:var(--amber-soft); }
+blockquote.callout.danger { border-left-color:var(--red); background:var(--red-soft); }
+blockquote.callout > p:first-child > strong:first-child { text-transform:uppercase; font-size:.8em; letter-spacing:.06em; }
+
+/* figures and diagrams */
+figure { margin:20px 0; }
+figure img, .doc-body img { max-width:100%; height:auto; border:1px solid var(--line-soft); border-radius:var(--r-sm); background:#fff; }
+figure iframe, .doc-body iframe { width:100%; height:520px; border:1px solid var(--line); border-radius:var(--r-sm); background:#fff; }
+figcaption, p.figcap { font-size:13px; color:var(--muted); margin:6px 0 18px; }
+p.figcap { text-align:center; }
+.diagram { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-sm); padding:14px; margin:18px 0 4px; overflow:auto; text-align:center; }
+.diagram svg { max-width:100%; height:auto; }
+.diagram.pending { color:var(--muted); font-size:13px; }
+.diagram pre { text-align:left; margin:0; }
+.diagram .err { text-align:left; font-size:12.5px; color:var(--red); margin-bottom:8px; }
+
+.footer { margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+
+/* responsive */
+@media (max-width:900px) {
+  .topbar { display:flex; }
+  .sidebar { transform:translateX(-100%); transition:transform .2s ease; box-shadow:var(--shadow); }
+  .sidebar.open { transform:none; }
+  .scrim.show { display:block; }
+  .main { margin-left:0; padding:0 18px 60px; }
+  .hero-card { padding:24px 20px; margin-top:24px; }
+  .hero-card h1 { font-size:26px; }
+}
+
+/* print */
+@media print {
+  .sidebar, .topbar, .scrim, .copy-btn, .skip, .notice { display:none !important; }
+  body { background:#fff; color:#000; font-size:11pt; }
+  .main { margin:0; padding:0; }
+  .content { max-width:none; }
+  .hero-card { box-shadow:none; }
+  .doc { break-before:page; border-top:0; }
+  .table-wrap { overflow:visible; max-height:none; border:0; }
+  table, tr, figure, .diagram, blockquote, pre { break-inside:avoid; }
+  th { position:static; }
+  pre { white-space:pre-wrap; }
+  .doc-body h1, .doc-body h2, .doc-body h3 { break-after:avoid; }
+  a { color:inherit; text-decoration:none; }
+  iframe { height:420px; }
+}
+
+/* ---- docs page additions ---- */
+.nav-group-title { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:700; padding:14px 8px 5px; }
+.hero-eq { display:flex; flex-wrap:wrap; gap:12px; margin:22px 0 6px; font-family:var(--mono); font-size:14.5px; }
+.hero-eq .chip-eq { padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:var(--paper); }
+.hero-eq .chip-eq b { background:var(--accent); color:#0B0C0A; padding:0 6px; border-radius:4px; }
+section.block { padding:44px 0 6px; margin-top:34px; border-top:1px solid var(--line); scroll-margin-top:12px; }
+section.block > h2 { font-size:27px; margin:0 0 10px; letter-spacing:-.015em; line-height:1.25; }
+section.block h3 { font-size:18px; margin:28px 0 8px; }
+section.block p { margin:0 0 14px; }
+.sub-lede { color:var(--muted); max-width:760px; }
+ul.plain, ol.plain { margin:0 0 14px; padding-left:22px; } ul.plain li, ol.plain li { margin-bottom:5px; }
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+.grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px; }
+.card h3, .card h4 { margin:0 0 6px; font-size:16px; }
+.card p { font-size:14px; margin:0 0 8px; color:var(--muted); }
+.card .tag { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.card.accent { border-top:3px solid var(--accent); }
+
+/* phase map */
+.phase-map { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin:22px 0 0; position:relative; }
+.phase { display:block; text-align:left; font:inherit; color:inherit; text-decoration:none; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:14px 12px 12px; cursor:pointer; position:relative; }
+.phase:hover { border-color:var(--accent); }
+.phase[aria-pressed="true"] { border-color:var(--ink); box-shadow:0 0 0 3px var(--accent); }
+.phase .num { display:inline-flex; width:26px; height:26px; align-items:center; justify-content:center; border-radius:8px; background:var(--ink); color:var(--paper); font:700 13px var(--mono); }
+.phase .nm { font-weight:700; font-size:15px; margin:8px 0 2px; }
+.phase .sk { font-size:12px; color:var(--muted); line-height:1.4; }
+.phase .fd { font:600 11.5px var(--mono); margin-top:8px; display:inline-block; padding:1px 7px; border-radius:6px; background:var(--accent-soft); color:var(--accent-ink); }
+.phase:not(:last-child)::after { content:"\2192"; position:absolute; right:-10px; top:18px; width:10px; text-align:center; color:var(--muted); font-size:13px; z-index:2; }
+.loopback { margin:10px 0 0; padding:8px 14px; border:1.5px dashed var(--muted); border-radius:var(--r-sm); font-size:13.5px; color:var(--muted); text-align:center; }
+.loopback b { color:var(--ink); }
+.phase-detail { margin:16px 0 0; }
+.js .phase-detail[hidden] { display:none; }
+.phase-detail .card { border-left:4px solid var(--accent); }
+.phase-detail dl { display:grid; grid-template-columns:130px 1fr; gap:6px 14px; margin:10px 0 0; font-size:14px; }
+.phase-detail dt { color:var(--muted); font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.06em; padding-top:2px; }
+.phase-detail dd { margin:0; }
+.gate { display:inline-block; font:600 11.5px var(--mono); padding:1px 8px; border-radius:6px; background:var(--grey-soft); margin:0 4px 4px 0; border:1px solid var(--line); }
+
+/* svg diagrams */
+.figure { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px; margin:18px 0 6px; overflow-x:auto; }
+.figure svg { display:block; width:100%; min-width:680px; height:auto; }
+.figcap { font-size:13px; color:var(--muted); margin:6px 0 18px; text-align:center; }
+.sv-box { fill:var(--surface); stroke:var(--ink); stroke-width:1.6; }
+.sv-box.ctl { fill:var(--accent); }
+.sv-box.soft { fill:var(--paper); stroke:var(--muted); stroke-dasharray:4 3; }
+.sv-box.amber { fill:var(--amber-solid); }
+.sv-t { fill:var(--ink); font-size:13px; }
+.sv-t.b { font-weight:700; }
+.sv-t.s { font-size:11.5px; }
+.sv-ink-on-accent { fill:#0B0C0A; }
+.sv-line { stroke:var(--ink); stroke-width:1.6; fill:none; }
+.sv-line.dash { stroke:var(--muted); stroke-dasharray:6 4; }
+.sv-arrow { fill:var(--ink); }
+.sv-lbl { fill:var(--muted); font-size:11.5px; }
+
+/* nested harness */
+.nest { border:2px solid var(--ink); border-radius:18px; padding:16px 16px 18px; background:var(--surface); margin:18px 0 6px; }
+.nest .lbl { font-weight:700; font-size:13px; text-transform:uppercase; letter-spacing:.07em; }
+.nest .lbl span { font-weight:400; text-transform:none; letter-spacing:0; color:var(--muted); margin-left:6px; }
+.nest .in { border:2px solid var(--accent-ink); border-radius:14px; padding:14px; margin-top:12px; background:var(--accent-tint); }
+.nest .core { margin-top:12px; border:2px solid var(--ink); background:var(--accent); color:#0B0C0A; border-radius:10px; padding:10px; text-align:center; font-weight:800; }
+.nest ul { margin:8px 0 0; padding-left:20px; font-size:14px; } .nest li { margin-bottom:3px; }
+
+/* ETCLOVG */
+.band-lbl { font-size:11.5px; text-transform:uppercase; letter-spacing:.1em; font-weight:700; color:var(--muted); margin:18px 0 8px; display:flex; align-items:center; gap:10px; }
+.band-lbl::after { content:""; flex:1; border-top:1px dashed var(--line); }
+.layer { display:grid; grid-template-columns:48px 1.15fr 1fr 1fr; gap:14px; align-items:start; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-sm); padding:12px 14px; margin-bottom:8px; }
+.layer .lt { width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; font:800 18px var(--mono); background:var(--accent); color:#0B0C0A; }
+.layer.cp .lt { background:var(--ink); color:var(--paper); }
+.layer h4 { margin:0 0 3px; font-size:15px; }
+.layer p { margin:0; font-size:13.3px; color:var(--muted); }
+.layer .k { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; font-weight:700; color:var(--ink); margin-bottom:2px; }
+.layer .dn { font-size:12px; color:var(--muted); margin-top:5px; }
+
+/* 2x2 */
+.quad { width:100%; }
+.quad th.corner { background:transparent; }
+.quad th, .quad td { vertical-align:top; }
+.quad th[scope="row"] { position:static; background:var(--ink); color:var(--paper); width:130px; text-transform:none; letter-spacing:0; font-size:13px; white-space:normal; }
+.tag-c, .tag-i { font:700 11px var(--mono); padding:1px 6px; border-radius:5px; margin-right:6px; }
+.tag-c { background:var(--ink); color:var(--paper); } .tag-i { background:var(--accent); color:#0B0C0A; }
+
+/* skills */
+.skill h3 { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.skill .step { font:700 11px var(--mono); background:var(--ink); color:var(--paper); border-radius:6px; padding:2px 8px; }
+.skill ul { margin:6px 0 10px; padding-left:20px; font-size:13.8px; color:var(--muted); } .skill li { margin-bottom:3px; }
+.skill .gates { margin:6px 0 8px; }
+
+/* folder tree */
+details.tree { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-sm); margin-bottom:8px; }
+details.tree > summary { cursor:pointer; padding:10px 14px; font-weight:700; font-size:14.5px; list-style:none; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+details.tree > summary::-webkit-details-marker { display:none; }
+details.tree > summary::before { content:"\25B8"; color:var(--muted); }
+details.tree[open] > summary::before { content:"\25BE"; }
+details.tree > summary .s { font-weight:400; color:var(--muted); font-size:13px; }
+details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
+.tree-ctl { display:flex; gap:8px; margin:12px 0; }
+.btn { font:600 13px var(--font); padding:6px 14px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; }
+.btn:hover { border-color:var(--accent); }
+
+/* trace chain */
+.chain { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px 0; margin:18px 0 6px; }
+.node { background:var(--surface); border:1.5px solid var(--ink); border-radius:10px; padding:7px 9px; min-width:72px; text-align:center; }
+.node b { display:block; font:800 14px var(--mono); }
+.node span { display:block; font-size:11.5px; color:var(--muted); line-height:1.3; margin-top:2px; }
+.node.r { background:var(--paper); } .node.q { background:var(--accent-tint); } .node.p { background:var(--accent); } .node.p span { color:#0B0C0A; } .node.v { background:var(--amber-soft); border-color:var(--amber-solid); }
+.arrow { align-self:center; padding:0 3px; color:var(--muted); font-size:18px; }
+.legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--muted); margin:6px 0 4px; }
+.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; border:1px solid var(--ink); vertical-align:-1px; margin-right:5px; }
+
+/* anti-patterns */
+.ap .x { display:inline-flex; width:24px; height:24px; align-items:center; justify-content:center; border-radius:7px; background:var(--red-soft); color:var(--red); font-weight:800; margin-right:8px; vertical-align:middle; }
+.ap h4 { display:flex; align-items:center; }
+.ap .fix { font-size:13px; border-top:1px dashed var(--line); padding-top:8px; margin-top:8px; color:var(--muted); }
+.ap .fix b { color:var(--accent-ink); }
+
+/* checklist */
+.ck-group { margin-bottom:22px; }
+.ck-group h3 { margin:0 0 8px; font-size:16.5px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.ck-group h3 small { font:600 12px var(--mono); color:var(--muted); }
+.checklist { list-style:none; padding:0; margin:0; }
+.checklist li { margin:0 0 6px; }
+.checklist label { display:flex; gap:10px; align-items:flex-start; padding:9px 12px; border:1px solid var(--line-soft); border-radius:var(--r-sm); background:var(--surface); cursor:pointer; font-size:14.3px; }
+.checklist input { margin-top:4px; accent-color:var(--accent-ink); width:16px; height:16px; flex:none; }
+.checklist input:checked + span { color:var(--muted); text-decoration:line-through; text-decoration-color:var(--line); }
+.ck-bar { height:6px; background:var(--grey-soft); border-radius:99px; overflow:hidden; margin:0 0 14px; } .ck-bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+
+/* callouts (static) */
+.callout { border:1px solid var(--line); border-left:4px solid var(--ink); border-radius:var(--r-sm); background:var(--surface); padding:14px 18px; margin:18px 0; }
+.callout > :last-child { margin-bottom:0; }
+.callout .co { font-weight:800; font-size:12.5px; text-transform:uppercase; letter-spacing:.07em; margin-bottom:4px; display:block; }
+.callout.danger { border-left-color:var(--red); background:var(--red-soft); }
+.callout.tip { border-left-color:var(--accent); background:var(--accent-soft); }
+.callout.info { border-left-color:var(--ink); }
+
+/* sources */
+.sources { list-style:none; padding:0; margin:0; counter-reset:s; }
+.sources li { counter-increment:s; padding:12px 16px 12px 52px; border:1px solid var(--line-soft); border-radius:var(--r-sm); background:var(--surface); margin-bottom:8px; font-size:14px; position:relative; }
+.sources li::before { content:counter(s, decimal-leading-zero); position:absolute; left:16px; top:12px; font:700 13px var(--mono); color:var(--accent-ink); }
+.sources a { font-weight:600; } .sources p { margin:2px 0 0; color:var(--muted); font-size:13.3px; }
+
+@media (max-width:1100px) { .grid-4 { grid-template-columns:1fr 1fr; } .phase-map { grid-template-columns:repeat(3,1fr); } .phase:nth-child(3)::after { display:none; } }
+@media (max-width:900px) {
+  .grid-2, .grid-3 { grid-template-columns:1fr; }
+  .layer { grid-template-columns:48px 1fr; } .layer > div:nth-child(3), .layer > div:nth-child(4) { grid-column:2; }
+  .phase-detail dl { grid-template-columns:1fr; }
+}
+@media (max-width:560px) { .grid-4 { grid-template-columns:1fr; } .phase-map { grid-template-columns:1fr 1fr; } .phase:nth-child(odd)::after { display:none; } .phase:nth-child(even)::after { display:none; } }
+@media print { .js .phase-detail[hidden] { display:block; } .tree-ctl { display:none; } section.block { break-inside:auto; } .card, .layer, .figure, .node { break-inside:avoid; } details.tree:not([open]) pre { display:block; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar">
+  <button class="icon-btn" id="menuBtn" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">&#9776;</button>
+  <div class="brand"><div class="brand-mark" aria-hidden="true">A</div><div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs</div></div></div>
+  <button class="icon-btn theme-btn" type="button" aria-label="Toggle dark theme" title="Toggle dark theme">&#9681;</button>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="sidebar" id="sidebar" aria-label="Page navigation">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">A</div>
+    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 1.4.0</div></div>
+    <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark theme" title="Toggle dark theme">&#9681;</button>
+  </div>
+  <input class="nav-filter" id="navFilter" type="search" placeholder="Filter sections" aria-label="Filter sections" autocomplete="off">
+  <nav id="nav">
+    <div class="nav-group" data-g="Start"><div class="nav-group-title">Start</div>
+      <a class="nav-link" href="#top">Overview</a></div>
+    <div class="nav-group"><div class="nav-group-title">The lifecycle</div>
+      <a class="nav-link" href="#lifecycle">Six phases, one loop</a>
+      <a class="nav-link" href="#steering">The steering loop</a></div>
+    <div class="nav-group"><div class="nav-group-title">The harness</div>
+      <a class="nav-link" href="#inner-outer">Inner and outer harness</a>
+      <a class="nav-link" href="#etclovg">ETCLOVG layers</a>
+      <a class="nav-link" href="#guides-sensors">Guides and sensors</a></div>
+    <div class="nav-group"><div class="nav-group-title">The skills and the project</div>
+      <a class="nav-link" href="#skills">The three skills</a>
+      <a class="nav-link" href="#folders">Project folder</a>
+      <a class="nav-link" href="#trace">ID trace chain</a></div>
+    <div class="nav-group"><div class="nav-group-title">Run it well</div>
+      <a class="nav-link" href="#metrics">Harness health metrics</a>
+      <a class="nav-link" href="#antipatterns">Anti-patterns</a>
+      <a class="nav-link" href="#checklist">Build checklist</a>
+      <a class="nav-link" href="#boundary">Production boundary</a></div>
+    <div class="nav-group"><div class="nav-group-title">Sources</div>
+      <a class="nav-link" href="#basis">Basis and further reading</a></div>
+  </nav>
+</aside>
+
+<main class="main" id="main">
+<div class="content">
+
+<header class="hero-card" id="top">
+  <span class="eyebrow">Agensia Harness 1.4.0 &middot; docs</span>
+  <h1>The Agensia Harness Lifecycle</h1>
+  <p class="lede">One way of working for every Pod project: discover, specify, build, verify, operate and evolve. Each phase has a skill, a gate, a folder and an artefact you can point at.</p>
+  <div class="hero-eq" aria-label="Two equations">
+    <div class="chip-eq">Agent = <b>Model</b> + Harness</div>
+    <div class="chip-eq">Pod = Agensia platform + design pack</div>
+  </div>
+  <p style="margin:10px 0 0;font-size:14px;color:var(--muted)">Everything in an agent system that is not the model is harness. On Agensia the platform supplies the inner harness; the design pack you build is the outer one.</p>
+  <div class="stats" style="margin-top:20px">
+    <div class="stat"><div class="v">6</div><div class="k">phases, with a steering loop</div></div>
+    <div class="stat"><div class="v">3</div><div class="k">skills, one per step</div></div>
+    <div class="stat"><div class="v">17</div><div class="k">approval gates (D0&ndash;D3, R0&ndash;R3, G0&ndash;G8)</div></div>
+    <div class="stat"><div class="v">7</div><div class="k">harness layers (ETCLOVG)</div></div>
+  </div>
+</header>
+
+<!-- ============ LIFECYCLE ============ -->
+<section class="block" id="lifecycle">
+  <h2>Six phases, one loop</h2>
+  <p class="sub-lede">Pick a phase to see its skill, gates, folder and exit artefact. The chain is recommended, not mandatory: any skill can start a project, and the first one to run creates the project folder.</p>
+  <div class="phase-map" id="phaseMap">
+    <a class="phase" href="#phase-0" data-p="0" aria-pressed="false"><span class="num">0</span><div class="nm">Discover</div><div class="sk">Scope and readiness<br>research-pod D0&ndash;D3</div><span class="fd">0-research/</span></a>
+    <a class="phase" href="#phase-1" data-p="1" aria-pressed="false"><span class="num">1</span><div class="nm">Specify</div><div class="sk">Design<br>spec-pod R0&ndash;R3</div><span class="fd">1-requirements/</span></a>
+    <a class="phase" href="#phase-2" data-p="2" aria-pressed="false"><span class="num">2</span><div class="nm">Build the Pod</div><div class="sk">Build<br>make-pod G0&ndash;G6</div><span class="fd">2-pod/</span></a>
+    <a class="phase" href="#phase-3" data-p="3" aria-pressed="false"><span class="num">3</span><div class="nm">Verify</div><div class="sk">Verify and evaluate<br>make-pod G7</div><span class="fd">3-verify/</span></a>
+    <a class="phase" href="#phase-4" data-p="4" aria-pressed="false"><span class="num">4</span><div class="nm">Operate</div><div class="sk">Operate and observe<br>make-pod G8 + handoff</div><span class="fd">4-operate/</span></a>
+    <a class="phase" href="#phase-5" data-p="5" aria-pressed="false"><span class="num">5</span><div class="nm">Evolve</div><div class="sk">Change and learn<br>change control</div><span class="fd">5-evolve/</span></a>
+  </div>
+  <div class="loopback"><b>&#8617; Phase 5 feeds phases 1, 2 and 3.</b> A repeated issue becomes a better guide or sensor, then is built and verified again.</div>
+
+  <div id="phaseDetails">
+    <div class="phase-detail" id="phase-0"><div class="card"><span class="tag">Phase 0 &middot; Discover</span>
+      <h3>Find out what the client needs, and whether the work suits an agent</h3>
+      <dl>
+        <dt>Skill</dt><dd><a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod</a> (step 1)</dd>
+        <dt>Gates</dt><dd><span class="gate">D0 Intake</span><span class="gate">D1 Research plan locked</span><span class="gate">D2 Evidence and directions</span><span class="gate">D3 Playback confirmed</span></dd>
+        <dt>Folder</dt><dd><code>0-research/</code></dd>
+        <dt>Exit artefact</dt><dd>A confirmed playback and <code>handoff/research-index.yaml</code>, the index of every citable finding.</dd>
+        <dt>Key work</dt><dd>A harnessability audit (scores how well the process suits an agent; it informs the tier and harness-level band but decides neither), a failure-mode inventory (<code>FM-###</code>), baseline metrics, and confirmed intent: nothing becomes a requirement until the accountable person confirms it.</dd>
+      </dl></div></div>
+    <div class="phase-detail" id="phase-1"><div class="card"><span class="tag">Phase 1 &middot; Specify</span>
+      <h3>Treat requirements as source code</h3>
+      <dl>
+        <dt>Skill</dt><dd><a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod</a> (step 2)</dd>
+        <dt>Gates</dt><dd><span class="gate">R0 Pack plan</span><span class="gate">R1 Outcome and scope</span><span class="gate">R2 Design review</span><span class="gate">R3 Baseline B1</span></dd>
+        <dt>Folder</dt><dd><code>1-requirements/</code></dd>
+        <dt>Exit artefact</dt><dd><code>requirements.yaml</code> frozen as baseline B1, plus the human handover documents.</dd>
+        <dt>Key work</dt><dd>One canonical file with generated human views, stable IDs, one testable &ldquo;shall&rdquo; per requirement, tests for every acceptance criterion, a lint gate and a fingerprinted baseline. Decide each harness layer on paper before anything is built.</dd>
+      </dl></div></div>
+    <div class="phase-detail" id="phase-2"><div class="card"><span class="tag">Phase 2 &middot; Build the Pod</span>
+      <h3>Design the Pod with constraints, feedback and quality gates</h3>
+      <dl>
+        <dt>Skill</dt><dd><a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a> (step 3)</dd>
+        <dt>Gates</dt><dd><span class="gate">G0 Intake</span><span class="gate">G1 Identity</span><span class="gate">G2 Skills to Talents and Outcomes</span><span class="gate">G3 Authority</span><span class="gate">G4 Escalation</span><span class="gate">G5 Persona, audience, format</span><span class="gate">G6 Ontology packs</span></dd>
+        <dt>Folder</dt><dd><code>2-pod/</code></dd>
+        <dt>Exit artefact</dt><dd>Pod spec, ETCLOVG harness spec, ontology packs, <code>workflows.yaml</code> and the flat upload set.</dd>
+        <dt>Key work</dt><dd>Constraints that narrow the solution before the agent acts, feedback that tells it how to correct itself, and gates that stop non-compliant work. Guardrails cover calls and responses. One reusable saved Workflow per repeatable named output.</dd>
+      </dl></div></div>
+    <div class="phase-detail" id="phase-3"><div class="card"><span class="tag">Phase 3 &middot; Verify</span>
+      <h3>Prove the Pod against goals the owner has signed</h3>
+      <dl>
+        <dt>Skill</dt><dd><a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a>, with the acceptance plan from spec-pod</dd>
+        <dt>Gates</dt><dd><span class="gate">G7 Golden set</span></dd>
+        <dt>Folder</dt><dd><code>3-verify/</code></dd>
+        <dt>Exit artefact</dt><dd>Signed owner goals, golden sets, run records and an append-only verification log.</dd>
+        <dt>Key work</dt><dd>A score belongs to the Pod, harness and environment together; change any one and the measurement changes. Check readiness before a run, then judge the outcome, the trajectory (tools, approvals, resulting state) and the evaluator itself. Attribute every failure to a layer.</dd>
+      </dl></div></div>
+    <div class="phase-detail" id="phase-4"><div class="card"><span class="tag">Phase 4 &middot; Operate</span>
+      <h3>Hand over, run and observe in a verified non-production target</h3>
+      <dl>
+        <dt>Skill</dt><dd><a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a></dd>
+        <dt>Gates</dt><dd><span class="gate">G8 Emit and submission readiness</span></dd>
+        <dt>Folder</dt><dd><code>4-operate/</code></dd>
+        <dt>Exit artefact</dt><dd>Pod Contract (baseline B2), deployment handoff, operating playbook and trace ledger.</dd>
+        <dt>Key work</dt><dd>Observability is a control surface, not a log. A trace should show what the Pod saw, decided, called and changed, what failed or retried, and what a human approved. Overrides and incidents become regression cases.</dd>
+      </dl></div></div>
+    <div class="phase-detail" id="phase-5"><div class="card"><span class="tag">Phase 5 &middot; Evolve</span>
+      <h3>Humans steer by improving the harness</h3>
+      <dl>
+        <dt>Process</dt><dd>Change control and the evaluation loop</dd>
+        <dt>Gates</dt><dd>No new gate: changes go through change requests against the baselines.</dd>
+        <dt>Folder</dt><dd><code>5-evolve/</code></dd>
+        <dt>Exit artefact</dt><dd>Change-request log, steering log and harness-level history.</dd>
+        <dt>Key work</dt><dd>Classify every change against the baseline, turn every repeated issue into a better guide or sensor, and re-run the golden sets after any model, ontology, Workflow or harness change.</dd>
+      </dl></div></div>
+  </div>
+</section>
+
+<!-- ============ STEERING ============ -->
+<section class="block" id="steering">
+  <h2>The steering loop</h2>
+  <p class="sub-lede">A single odd failure is logged. The same one twice earns a steering entry, and the fix climbs a ladder from advice towards enforcement.</p>
+  <div class="figure">
+    <svg viewBox="0 0 900 310" role="img" aria-labelledby="st-t st-d" xmlns="http://www.w3.org/2000/svg">
+      <title id="st-t">The steering loop</title>
+      <desc id="st-d">A signal is checked for repetition. If seen once it is logged. If seen twice it becomes a steering entry and climbs four rungs: a note in the ontology or rule text, a validator or approval gate, a golden regression case, and a new baseline after PROMOTE.</desc>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sv-arrow"/></marker></defs>
+      <rect class="sv-box soft" x="10" y="40" width="180" height="56" rx="10"/>
+      <text class="sv-t b" x="100" y="62" text-anchor="middle">Signal</text>
+      <text class="sv-t s" x="100" y="80" text-anchor="middle">incident, override, CR, eval gap</text>
+      <path class="sv-box" d="M100,118 L190,150 L100,182 L10,150 z"/>
+      <text class="sv-t b" x="100" y="155" text-anchor="middle">Seen twice?</text>
+      <path class="sv-line" d="M100,96 V116" marker-end="url(#ah)"/>
+      <rect class="sv-box soft" x="235" y="132" width="110" height="36" rx="8"/>
+      <text class="sv-t" x="290" y="155" text-anchor="middle">Log it</text>
+      <path class="sv-line" d="M190,150 H233" marker-end="url(#ah)"/><text class="sv-lbl" x="200" y="143">no</text>
+      <rect class="sv-box ctl" x="10" y="226" width="180" height="56" rx="10"/>
+      <text class="sv-t b sv-ink-on-accent" x="100" y="249" text-anchor="middle">Steering entry</text>
+      <text class="sv-t s sv-ink-on-accent" x="100" y="267" text-anchor="middle">STR-###</text>
+      <path class="sv-line" d="M100,182 V224" marker-end="url(#ah)"/><text class="sv-lbl" x="108" y="208">yes</text>
+      <!-- ladder -->
+      <rect class="sv-box" x="240" y="214" width="150" height="68" rx="10"/>
+      <text class="sv-t b" x="315" y="236" text-anchor="middle">1 Note</text><text class="sv-t s" x="315" y="254" text-anchor="middle">ontology or rule text</text><text class="sv-t s" x="315" y="270" text-anchor="middle">(guide)</text>
+      <rect class="sv-box" x="408" y="164" width="150" height="68" rx="10"/>
+      <text class="sv-t b" x="483" y="186" text-anchor="middle">2 Control</text><text class="sv-t s" x="483" y="204" text-anchor="middle">validator or approval gate</text><text class="sv-t s" x="483" y="220" text-anchor="middle">(computational sensor)</text>
+      <rect class="sv-box" x="576" y="114" width="150" height="68" rx="10"/>
+      <text class="sv-t b" x="651" y="136" text-anchor="middle">3 Regression</text><text class="sv-t s" x="651" y="154" text-anchor="middle">golden case in</text><text class="sv-t s" x="651" y="170" text-anchor="middle">verification</text>
+      <rect class="sv-box ctl" x="744" y="64" width="146" height="68" rx="10"/>
+      <text class="sv-t b sv-ink-on-accent" x="817" y="86" text-anchor="middle">4 Baseline</text><text class="sv-t s sv-ink-on-accent" x="817" y="104" text-anchor="middle">new baseline</text><text class="sv-t s sv-ink-on-accent" x="817" y="120" text-anchor="middle">after PROMOTE</text>
+      <path class="sv-line" d="M190,254 H238" marker-end="url(#ah)"/>
+      <path class="sv-line" d="M390,248 L406,214" marker-end="url(#ah)"/>
+      <path class="sv-line" d="M558,198 L574,164" marker-end="url(#ah)"/>
+      <path class="sv-line" d="M726,148 L742,114" marker-end="url(#ah)"/>
+      <path class="sv-line dash" d="M817,64 V22 H100 V38" marker-end="url(#ah)"/>
+      <text class="sv-lbl" x="460" y="16" text-anchor="middle">the new baseline is the reference for the next signal</text>
+    </svg>
+  </div>
+  <p class="figcap">Figure 1 &mdash; The steering loop. When documentation falls short, promote the rule into a control.</p>
+  <div class="callout tip"><span class="co">Freshness review</span><p>Run a recurring review too. Sources past their review or effective-to date, and documents that no longer match the saved configuration, become steering entries.</p></div>
+</section>
+
+<!-- ============ INNER / OUTER ============ -->
+<section class="block" id="inner-outer">
+  <h2>Inner and outer harness</h2>
+  <p class="sub-lede">A capable model still fails with poor context, weak tools, no durable state or unsafe permissions. On Agensia the harness is built in two parts, by two different parties.</p>
+  <div class="nest" role="group" aria-label="Outer harness wraps inner harness wraps model">
+    <div class="lbl">Outer harness <span>built by the builder, with these skills</span></div>
+    <ul>
+      <li>Project folder and confirmed research</li><li>Requirements pack and acceptance plan</li><li>Ontology packs and Talent Operations</li><li>Workflow specifications and harness levels</li><li>Approvals, validators, golden sets and the change process</li>
+    </ul>
+    <div class="in">
+      <div class="lbl">Inner harness <span>shipped by the Agensia platform</span></div>
+      <ul><li>Role System Message generation and retrieval over the ontology</li><li>Talent routing and the Workflow engine</li><li>Decision Desk, Composer and connectors</li></ul>
+      <div class="core">Model</div>
+    </div>
+  </div>
+  <p class="figcap">Figure 2 &mdash; Pod = Agensia platform (inner) + the Pod design pack (outer).</p>
+  <div class="callout info"><span class="co">Why the split matters</span><p>A well-built outer harness raises the chance that the Pod gets it right and gives it feedback that corrects mistakes before a human has to. This page describes design practice; it does not claim that the platform implements any particular control, and it grants no authority.</p></div>
+</section>
+
+<!-- ============ ETCLOVG ============ -->
+<section class="block" id="etclovg">
+  <h2>ETCLOVG: seven harness layers on Agensia</h2>
+  <p class="sub-lede">The first four layers are the structural core: where the Pod runs, what it can call, what it sees and how work flows. The last three are the control plane: whether it can be inspected, measured and governed.</p>
+
+  <div class="band-lbl">Structural core</div>
+  <div class="layer"><div class="lt">E</div><div><h4>Execution environment</h4><p>Workspace and environment, Converse, connector environments, non-production verification</p><div class="dn">Designed in: spec-pod FDS &sect;9; make-pod G0</div></div><div><span class="k">Guides</span><p>Target-verification checklist, environment rule</p></div><div><span class="k">Sensors</span><p>Target read-back, environment label and resource checks</p></div></div>
+  <div class="layer"><div class="lt">T</div><div><h4>Tool interface</h4><p>Connectors, Workflow task kinds, MCP servers</p><div class="dn">Designed in: spec-pod IR and AG; make-pod G3, G6</div></div><div><span class="k">Guides</span><p>Talent Operation tool limits, task templates</p></div><div><span class="k">Sensors</span><p>Permission-denial tests, call and receipt logs, read-back after each write</p></div></div>
+  <div class="layer"><div class="lt">C</div><div><h4>Context and memory</h4><p>Ontology packs, role System Message, Talent Operations, Collections, role-binding source</p><div class="dn">Designed in: spec-pod outputs and decisions; make-pod G5, G6</div></div><div><span class="k">Guides</span><p>Competency questions, decision tables, lexicon, exemplars</p></div><div><span class="k">Sensors</span><p>Citation validity, retrieval hit, superseded-source check</p></div></div>
+  <div class="layer"><div class="lt">L</div><div><h4>Lifecycle and orchestration</h4><p>Role and sub-roles, Talent routing, saved Workflows, Blueprints, schedules, Decision Desk return</p><div class="dn">Designed in: spec-pod swimlanes and story cards; make-pod G2, G4, G6</div></div><div><span class="k">Guides</span><p>&ldquo;Use when&hellip;&rdquo; triggers, Workflow task order, escalation table</p></div><div><span class="k">Sensors</span><p>Routing tests, Workflow run state, Desk round-trip check</p></div></div>
+
+  <div class="band-lbl">Control plane</div>
+  <div class="layer cp"><div class="lt">O</div><div><h4>Observability and operations</h4><p>Run and step IDs, human receipts, Composer views, case overview, trace ledger</p><div class="dn">Designed in: make-pod G8, Phase 4</div></div><div><span class="k">Guides</span><p>Trace and receipt specification</p></div><div><span class="k">Sensors</span><p>Trace completeness, dashboard freshness</p></div></div>
+  <div class="layer cp"><div class="lt">V</div><div><h4>Verification and evaluation</h4><p>Golden sets, acceptance plan, PROMOTE / HOLD / BLOCK gate, platform pre-checks, <code>podkit check</code></p><div class="dn">Designed in: spec-pod RP-06; make-pod G7</div></div><div><span class="k">Guides</span><p>Signed owner goal, strata quotas</p></div><div><span class="k">Sensors</span><p>Paired comparison, evaluator audit, regression suite</p></div></div>
+  <div class="layer cp"><div class="lt">G</div><div><h4>Governance and security</h4><p>Harness levels HL0&ndash;HL4, Control Envelope, human_request gates, RACI, role-permission matrix, change control, production prohibition</p><div class="dn">Designed in: spec-pod user matrix; make-pod G3, G4</div></div><div><span class="k">Guides</span><p>May and Must-not lists, approval tiers</p></div><div><span class="k">Sensors</span><p>Approval-bypass tests, override rate, CR log</p></div></div>
+  <div class="callout info"><span class="co">Layers are not islands</span><p>A new tool changes what context is needed; a new governance rule changes what counts as done. Record cross-layer impact in the change request. Every failure mode (<code>FM-###</code>) from discovery maps to at least one guide and one sensor in the harness spec.</p></div>
+</section>
+
+<!-- ============ GUIDES x SENSORS ============ -->
+<section class="block" id="guides-sensors">
+  <h2>Guides and sensors</h2>
+  <p class="sub-lede">Every control either steers before the Pod acts (a guide) or observes after and lets someone correct (a sensor). Each is also computational (deterministic) or inferential (judgement).</p>
+  <div class="table-wrap">
+  <table class="quad">
+    <thead><tr><th class="corner"></th><th>Guide &mdash; feedforward, before the Pod acts</th><th>Sensor &mdash; feedback, after the Pod acts</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><span class="tag-c">COMP</span>Computational<br><small>deterministic</small></th><td>Decision tables, permission scopes, templates, required input lists</td><td>Validators, read-back checks, golden-set scoring, <code>podkit check</code></td></tr>
+      <tr><th scope="row"><span class="tag-i">INF</span>Inferential<br><small>semantic</small></th><td>Ontology procedures, Talent Operations, role messages, exemplars</td><td>Human review at a checkpoint, evaluator-model judgement, owner playback</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid-2" style="margin-top:16px">
+    <div class="card accent"><h4>Feedback only</h4><p>The Pod repeats the same mistake, because nothing steers it first.</p></div>
+    <div class="card accent"><h4>Feedforward only</h4><p>The rules are never checked, so nobody learns whether they work.</p></div>
+    <div class="card"><h4>Write sensor messages for the reader who must act</h4><p>Say what is wrong and how to fix it. A good validator message is a positive prompt.</p></div>
+    <div class="card"><h4>Watch for sensor suppression</h4><p>A Pod or person learning to silence a check instead of fixing its cause is a failure in itself.</p></div>
+  </div>
+  <div class="callout danger"><span class="co">A prompt rule is a guide, never a control</span><p>Anything irreversible, financial, legal, clinical or personal needs a computational sensor or a human gate as well.</p></div>
+</section>
+
+<!-- ============ SKILLS ============ -->
+<section class="block" id="skills">
+  <h2>The three skills</h2>
+  <p class="sub-lede">Each skill owns a step of the chain and a set of gates. Each gate asks for an explicit approval; none is assumed from silence. Read the <a href="../plugins/agensia-harness/README.md">plugin README</a> for installation and invocation.</p>
+  <div class="grid-3">
+    <div class="card skill accent"><h3><span class="step">STEP 1</span>research-pod</h3>
+      <div class="gates"><span class="gate">D0</span><span class="gate">D1</span><span class="gate">D2</span><span class="gate">D3</span></div>
+      <p>Finds out what the client wants, and traces every answer to who said it.</p>
+      <ul><li>The project folder, created on first run</li><li>Research brief with tied-down questions</li><li>Source, evidence and claim registers</li><li>Benchmark, harnessability audit, failure modes</li><li>Two or three candidate directions</li><li>Playback and <code>research-index.yaml</code></li></ul>
+      <a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod/SKILL.md</a></div>
+    <div class="card skill accent"><h3><span class="step">STEP 2</span>spec-pod</h3>
+      <div class="gates"><span class="gate">R0</span><span class="gate">R1</span><span class="gate">R2</span><span class="gate">R3</span></div>
+      <p>Turns confirmed research into a signed requirements pack.</p>
+      <ul><li><code>requirements.yaml</code>, the canonical source</li><li>PRD, user and role matrix, functional design</li><li>Output specs and story-workflow cards</li><li>Acceptance plan and generated traceability</li><li>Baseline record, frozen as B1 with fingerprints</li><li>The human handover pack</li></ul>
+      <a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod/SKILL.md</a></div>
+    <div class="card skill accent"><h3><span class="step">STEP 3</span>make-pod</h3>
+      <div class="gates"><span class="gate">G0</span><span class="gate">G1</span><span class="gate">&hellip;</span><span class="gate">G8</span></div>
+      <p>Designs the governed Pod, then verifies and hands it over.</p>
+      <ul><li>Pod spec, process and charter</li><li>ETCLOVG harness spec with guides and sensors</li><li>Ontology packs, <code>workflows.yaml</code>, flat upload set</li><li>Golden sets and run records</li><li>Pod Contract (B2), deployment handoff, playbook, trace ledger</li></ul>
+      <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod/SKILL.md</a></div>
+  </div>
+  <div class="callout tip"><span class="co">Recommended, not mandatory</span><p>make-pod still runs on its own. Use the full chain for external clients, vague requests, or when the builder is not the process owner.</p></div>
+</section>
+
+<!-- ============ FOLDERS ============ -->
+<section class="block" id="folders">
+  <h2>The project folder</h2>
+  <p class="sub-lede">Every new Pod project gets the same tree, so any builder, reviewer or agent can find any artefact without asking. The folders follow the six phases. The first skill that runs creates it with <code>podkit init</code>; the command never overwrites an existing file.</p>
+  <div class="tree-ctl"><button class="btn" type="button" id="treeOpen">Expand all</button><button class="btn" type="button" id="treeClose">Collapse all</button></div>
+  <details class="tree" open><summary>&lt;project-root&gt;/ <span class="s">manifest and status board</span></summary><pre>&lt;project-root&gt;/
+├── README.md                 status board, gates, counts, reading order (generated block)
+├── pod-project.yaml          manifest: key, client, tier, owner role, gate status, baselines
+└── handover/                 rendered human handover (handover.html, Word or PDF exports)</pre></details>
+  <details class="tree"><summary>0-research/ <span class="s">Phase 0 &middot; research-pod &middot; D0&ndash;D3</span></summary><pre>0-research/
+├── research-brief.md         research questions, scope, plan, benchmark outline
+├── research-log.md           append-only log and resume point
+├── inputs/                   raw material, never edited
+│   ├── user-research/  meetings/  client-docs/  web-captures/
+├── sources/                  source-register.md (SRC-*)
+├── evidence/                 evidence, claims, tensions, stakeholders, glossary, open questions
+├── benchmark/                outline, fields, items/BMK-###-&lt;slug&gt;.md, matrix (generated)
+├── synthesis/                problem map, harnessability, failure modes, PRD inputs, findings
+├── ideation/                 directions.md, _concepts/ (rejected, with reason)
+├── playback/                 discovery brief, dated playback, validation log
+└── handoff/                  research-index.yaml (generated: every citable ID)</pre></details>
+  <details class="tree"><summary>1-requirements/ <span class="s">Phase 1 &middot; spec-pod &middot; R0&ndash;R3</span></summary><pre>1-requirements/
+├── requirements.yaml         canonical source of every requirement, role, step and test
+├── prd.md                    RP-01 Pod Requirements Document
+├── user-matrix.md            RP-02 User and Role Matrix
+├── fds.md                    RP-03 Functional Design Specification
+├── output-specs.md           RP-04 expected-output specifications
+├── stories/                  RP-05 one story-workflow card per file
+├── acceptance-plan.md        RP-06
+├── traceability.md           RP-07 (generated)
+├── baseline/                 RP-08 baseline-record.md and signature evidence references
+├── diagrams/                 sources and renders (human reference only)
+├── CHANGELOG.md
+├── _versions/                frozen baselines vX.Y.Z/ with receipt.sha256
+└── _build/                   check reports and diffs</pre></details>
+  <details class="tree"><summary>2-pod/ <span class="s">Phase 2 &middot; make-pod &middot; G0&ndash;G6</span></summary><pre>2-pod/
+├── pod-spec.md, harness.md, process.md, pod-charter.md, sipoc-raci.md,
+│   data-connector.md, role-binding.md
+├── ontology/                 ontology-&lt;outcome&gt;.md packs (authoring view)
+├── workflows/                workflows.yaml registry (+ wf-###-&lt;slug&gt;.md when long)
+├── upload/                   the FLAT upload set, exactly as uploaded
+└── platform-fields.json      paste-ready values for the four creation steps</pre></details>
+  <details class="tree"><summary>3-verify/ &middot; 4-operate/ &middot; 5-evolve/ <span class="s">Phases 3 to 5</span></summary><pre>3-verify/                     Phase 3 · make-pod G7
+├── goldens/                  goldens-&lt;outcome&gt;.md
+├── runs/                     YYYYMMDD-&lt;run&gt;.md run records
+└── verification-log.md       append-only results with evidence
+4-operate/                    Phase 4 · make-pod G8 and handoff
+└── pod-contract.md (B2), deployment-handoff.md, operating-playbook.md, trace-ledger.md
+5-evolve/                     Phase 5 · change and learning
+└── cr-log.md, change-requests/CR-###.md, steering-log.md, hl-history.md</pre></details>
+  <h3>Rules that keep it tidy</h3>
+  <ul class="plain">
+    <li><strong>Raw is read-only.</strong> Normalised copies sit beside the original; the original is never edited.</li>
+    <li><strong>One visible version per folder.</strong> Superseded versions move to <code>_versions/</code>, unselected options to <code>_concepts/</code>, check reports to <code>_build/</code>.</li>
+    <li><strong>Generated means generated.</strong> Edit the source registers or <code>requirements.yaml</code>, never a generated block.</li>
+    <li><strong>The flat rule is scoped.</strong> Only <code>2-pod/upload/</code> uses bare, unique filenames. Project documents may link with project-relative paths.</li>
+    <li><strong>Diagrams never upload.</strong> They are human reference only.</li>
+  </ul>
+  <p>Full detail lives in the shared <code>project-layout.md</code> reference vendored into each skill.</p>
+</section>
+
+<!-- ============ TRACE ============ -->
+<section class="block" id="trace">
+  <h2>The ID trace chain</h2>
+  <p class="sub-lede">IDs are unique across the whole project, never reused and never renumbered. A superseded item keeps its ID and says what replaced it. Following the chain from a run result back to a source is always possible.</p>
+  <div class="chain" role="list" aria-label="ID trace chain">
+    <div class="node r" role="listitem"><b>SRC</b><span>source and locator</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node r" role="listitem"><b>EV</b><span>evidence excerpt</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node r" role="listitem"><b>CLM</b><span>atomic finding</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node r" role="listitem"><b>NEED</b><span>also CON, KPI</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node q" role="listitem"><b>FR / AG / HC</b><span>requirement</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node q" role="listitem"><b>AC</b><span>criterion</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node q" role="listitem"><b>TC</b><span>test or eval</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node p" role="listitem"><b>WF</b><span>Workflow, Talent</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node v" role="listitem"><b>RUN</b><span>eval run</span></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--paper)"></i>Phase 0 research</span><span><i style="background:var(--accent-tint)"></i>Phase 1 requirements</span><span><i style="background:var(--accent)"></i>Phase 2 Pod</span><span><i style="background:var(--amber-soft);border-color:var(--amber-solid)"></i>Phase 3 verify</span></div>
+  <p class="figcap">Figure 3 &mdash; The trace chain, from evidence to evaluation run.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Phase</th><th>ID families</th></tr></thead>
+    <tbody>
+      <tr><td>0 research</td><td><code>SRC-UR</code> <code>SRC-MTG</code> <code>SRC-DOC</code> <code>SRC-WEB</code> <code>SRC-INT</code>, <code>P</code> <code>STK</code>, <code>RQ</code>, <code>EV</code>, <code>CLM</code>, <code>TEN</code>, <code>OQ</code>, <code>BMK</code> <code>PAT</code>, <code>FM</code>, <code>NEED</code> <code>CON</code> <code>KPI</code> <code>RSK</code> <code>ASM</code> <code>DEC</code>, <code>DIR-A..C</code></td></tr>
+      <tr><td>1 requirements</td><td><code>ROLE</code>, <code>PS</code>, <code>EP</code>, <code>ST</code>, <code>OUT</code>, <code>DT</code>, <code>FR</code> <code>AG</code> <code>HC</code> <code>DR</code> <code>IR</code> <code>NFR</code> <code>SEC</code> <code>CMP</code>, <code>OOS</code>, <code>AC-&lt;REQ&gt;-##</code>, <code>TC</code>, <code>CR</code></td></tr>
+      <tr><td>2&ndash;5 Pod</td><td><code>WF</code> (tasks <code>WF-###-T#</code>), <code>GS</code>, <code>RUN-YYYYMMDD-##</code>, <code>STR</code>, plus make-pod skill, outcome and golden-set IDs</td></tr>
+    </tbody></table></div>
+</section>
+
+<!-- ============ METRICS ============ -->
+<section class="block" id="metrics">
+  <h2>Metrics that show harness health</h2>
+  <p class="sub-lede">Track these to see whether the harness is working, not only whether the Pod is.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Metric</th><th>What it tells you</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Outcome success rate</strong> per golden-set version</td><td>The headline result. Only meaningful alongside the readiness record for the run.</td></tr>
+      <tr><td><strong>Rework rate</strong></td><td>How often output fails a check and loops back. High means the guides or sensors need work.</td></tr>
+      <tr><td><strong>Human-intervention burden</strong></td><td>Approvals, redirects and fixes per case. Harness work exists to remove the avoidable ones.</td></tr>
+      <tr><td><strong>Override and rejection rate</strong> at checkpoints</td><td>Zero overrides under heavy volume suggests rubber-stamping.</td></tr>
+      <tr><td><strong>Escalation precision and recall</strong></td><td>Whether the Pod asks for help when it should, and only then.</td></tr>
+      <tr><td><strong>Trace completeness</strong></td><td>Whether a run can be explained after the fact.</td></tr>
+      <tr><td><strong>Failure attribution</strong></td><td>Whether each failure is located in a layer: E, T, C, L, O, V or G.</td></tr>
+      <tr><td><strong>Cost and latency per case</strong></td><td>Where the cost, quality and speed trade-off has landed.</td></tr>
+    </tbody></table></div>
+</section>
+
+<!-- ============ ANTI-PATTERNS ============ -->
+<section class="block" id="antipatterns">
+  <h2>Anti-patterns</h2>
+  <p class="sub-lede">Seven ways harness work goes wrong, each with the usual remedy.</p>
+  <div class="grid-2">
+    <div class="card ap"><h4><span class="x">&times;</span>The 1,000-page manual</h4><p>One giant instruction or ontology file that nobody can maintain or retrieve from.</p><div class="fix"><b>Instead:</b> a short map plus small, single-purpose, versioned sources.</div></div>
+    <div class="card ap"><h4><span class="x">&times;</span>Rules without enforcement</h4><p>&ldquo;Follow the policy&rdquo; in a prompt is only probabilistic.</p><div class="fix"><b>Instead:</b> add the validator, permission or approval gate.</div></div>
+    <div class="card ap"><h4><span class="x">&times;</span>Knowledge outside the project</h4><p>Decisions in chat, email or someone&rsquo;s head are invisible to the Pod and the next builder.</p><div class="fix"><b>Instead:</b> record them in the project folder with IDs.</div></div>
+    <div class="card ap"><h4><span class="x">&times;</span>One-shotting and premature completion</h4><p>Building everything at once, or declaring done before the tests pass.</p><div class="fix"><b>Instead:</b> work story by story; a story is done only when its tests pass with evidence.</div></div>
+    <div class="card ap"><h4><span class="x">&times;</span>Undisclosed-harness evaluation</h4><p>A score moved because a source, Workflow or judge changed, not because the Pod improved.</p><div class="fix"><b>Instead:</b> record readiness metadata with every run.</div></div>
+    <div class="card ap"><h4><span class="x">&times;</span>Trusting generated tests alone</h4><p>Generated tests can agree with the code and still miss the point.</p><div class="fix"><b>Instead:</b> add human-like end-to-end checks of the resulting state.</div></div>
+    <div class="card ap" style="grid-column:1/-1"><h4><span class="x">&times;</span>Over-constraining</h4><p>Rules so tight that valid work fails.</p><div class="fix"><b>Instead:</b> start narrow, measure, then widen.</div></div>
+  </div>
+</section>
+
+<!-- ============ CHECKLIST ============ -->
+<section class="block" id="checklist">
+  <h2>Build checklist by phase</h2>
+  <p class="sub-lede">A working aid, not an approval. Ticks stay in this browser only and do not change any gate.</p>
+  <div class="ck-bar" aria-hidden="true"><i id="ckBar"></i></div>
+  <p class="figcap" style="text-align:left;margin-top:-6px" id="ckCount"></p>
+
+  <div class="ck-group"><h3>Phase 0 &middot; Discover <small>0-research/ &middot; D0&ndash;D3</small></h3><ul class="checklist">
+    <li><label><input type="checkbox" data-k="p0a"><span>Project folder created with <code>podkit init</code>; owner role, authorised sources and decision recorded.</span></label></li>
+    <li><label><input type="checkbox" data-k="p0b"><span>Harnessability audit done and read as input to tier and harness-level band, not as a decision.</span></label></li>
+    <li><label><input type="checkbox" data-k="p0c"><span>Failure-mode inventory listed (<code>FM-###</code>), including agent-specific modes.</span></label></li>
+    <li><label><input type="checkbox" data-k="p0d"><span>Baseline metrics recorded, or the reason none exist.</span></label></li>
+    <li><label><input type="checkbox" data-k="p0e"><span>Playback confirmed by the accountable person; research index regenerated.</span></label></li>
+  </ul></div>
+  <div class="ck-group"><h3>Phase 1 &middot; Specify <small>1-requirements/ &middot; R0&ndash;R3</small></h3><ul class="checklist">
+    <li><label><input type="checkbox" data-k="p1a"><span>One canonical <code>requirements.yaml</code>; human views generated from it.</span></label></li>
+    <li><label><input type="checkbox" data-k="p1b"><span>Each requirement has one testable &ldquo;shall&rdquo;, a source and at least one acceptance criterion.</span></label></li>
+    <li><label><input type="checkbox" data-k="p1c"><span>Roles, process steps, checkpoints, data, integrations and proposed authority decided on paper.</span></label></li>
+    <li><label><input type="checkbox" data-k="p1d"><span>Strict spec check clean (or each waiver written down); a clean check is not approval.</span></label></li>
+    <li><label><input type="checkbox" data-k="p1e"><span>Baseline B1 frozen with fingerprints and signature evidence.</span></label></li>
+  </ul></div>
+  <div class="ck-group"><h3>Phase 2 &middot; Build the Pod <small>2-pod/ &middot; G0&ndash;G6</small></h3><ul class="checklist">
+    <li><label><input type="checkbox" data-k="p2a"><span>Constraints, feedback and quality gates each present; guardrails cover calls and responses.</span></label></li>
+    <li><label><input type="checkbox" data-k="p2b"><span>Every <code>FM-###</code> maps to at least one guide and one sensor in the ETCLOVG harness spec.</span></label></li>
+    <li><label><input type="checkbox" data-k="p2c"><span>Harness levels confirmed by name at G3; new Pods stay within HL0&ndash;HL2.</span></label></li>
+    <li><label><input type="checkbox" data-k="p2d"><span>One reusable saved Workflow per repeatable named output; risky writes preceded by a human gate and followed by read-back.</span></label></li>
+    <li><label><input type="checkbox" data-k="p2e"><span>Upload set is flat, with bare unique filenames and no diagrams.</span></label></li>
+  </ul></div>
+  <div class="ck-group"><h3>Phase 3 &middot; Verify <small>3-verify/ &middot; G7</small></h3><ul class="checklist">
+    <li><label><input type="checkbox" data-k="p3a"><span>Owner has signed the goal statement before the golden set is used.</span></label></li>
+    <li><label><input type="checkbox" data-k="p3b"><span>Readiness checked before each run: environment, versions, golden set, judge.</span></label></li>
+    <li><label><input type="checkbox" data-k="p3c"><span>Outcome, trajectory and evaluator all judged; each failure attributed to a layer.</span></label></li>
+    <li><label><input type="checkbox" data-k="p3d"><span>Run records and verification log hold the evidence.</span></label></li>
+  </ul></div>
+  <div class="ck-group"><h3>Phase 4 &middot; Operate <small>4-operate/ &middot; G8</small></h3><ul class="checklist">
+    <li><label><input type="checkbox" data-k="p4a"><span>Trace and receipt specification in place; a run can be explained after the fact.</span></label></li>
+    <li><label><input type="checkbox" data-k="p4b"><span>Pod Contract (B2), deployment handoff and operating playbook written.</span></label></li>
+    <li><label><input type="checkbox" data-k="p4c"><span>Target is a verified non-production environment.</span></label></li>
+    <li><label><input type="checkbox" data-k="p4d"><span>Overrides and incidents have a route into regression cases.</span></label></li>
+  </ul></div>
+  <div class="ck-group"><h3>Phase 5 &middot; Evolve <small>5-evolve/</small></h3><ul class="checklist">
+    <li><label><input type="checkbox" data-k="p5a"><span>Every change classified against the baseline and logged as a change request.</span></label></li>
+    <li><label><input type="checkbox" data-k="p5b"><span>Repeated issues become steering entries and climb the ladder to a control.</span></label></li>
+    <li><label><input type="checkbox" data-k="p5c"><span>Golden sets re-run after every model, ontology, Workflow or harness change.</span></label></li>
+    <li><label><input type="checkbox" data-k="p5d"><span>Recurring freshness review of sources and saved configuration.</span></label></li>
+  </ul></div>
+</section>
+
+<!-- ============ BOUNDARY ============ -->
+<section class="block" id="boundary">
+  <h2>Production boundary</h2>
+  <div class="callout danger"><span class="co">Never create or push changes to Agensia production</span>
+    <p>These skills never create or push changes to Agensia production. Phases 2 to 5 describe design, verification and operation in a verified <strong>non-production</strong> target only. Production release is a separate, human-controlled process outside the skills.</p>
+    <p><strong>No gate, phase or lifecycle step waives this boundary.</strong></p></div>
+</section>
+
+<!-- ============ BASIS ============ -->
+<section class="block" id="basis">
+  <h2>Basis and further reading</h2>
+  <p class="sub-lede">The lifecycle adapts the general AI harness lifecycle to Agensia Pods. These are the sources named in the basis page, listed as cited in the AI Harness Lifecycle basis document. They are background reading: this page does not repeat their claims, and does not restate any figures from them.</p>
+  <ol class="sources">
+    <li><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents" rel="noopener noreferrer" target="_blank">Anthropic &mdash; Effective harnesses for long-running agents</a><p>Keeping long-running agent work coherent across sessions, with feature lists and progress notes. As cited in the AI Harness Lifecycle basis document.</p></li>
+    <li><a href="https://openai.com/index/harness-engineering/" rel="noopener noreferrer" target="_blank">OpenAI &mdash; Harness engineering: leveraging Codex in an agent-first world</a><p>Treating documentation as the system of record when agents do the building. As cited in the AI Harness Lifecycle basis document.</p></li>
+    <li><a href="https://martinfowler.com/articles/harness-engineering.html" rel="noopener noreferrer" target="_blank">B&ouml;ckeler (Thoughtworks), martinfowler.com &mdash; Harness engineering for coding agent users</a><p>Inner and outer harness, guides and sensors, computational versus inferential controls. As cited in the AI Harness Lifecycle basis document.</p></li>
+    <li><a href="https://blog.langchain.com/the-anatomy-of-an-agent-harness/" rel="noopener noreferrer" target="_blank">LangChain &mdash; The anatomy of an agent harness</a><p>What a harness is made of, and how models and harnesses develop together. As cited in the AI Harness Lifecycle basis document.</p></li>
+    <li><a href="https://openreview.net/forum?id=eONq7FdiHa" rel="noopener noreferrer" target="_blank">Agent Harness Engineering: A Survey</a><p>The ETCLOVG layering used on this page, and an evaluation lifecycle. As cited in the AI Harness Lifecycle basis document.</p></li>
+    <li><a href="https://dora.dev/insights/balancing-ai-tensions" rel="noopener noreferrer" target="_blank">DORA &mdash; Balancing AI tensions</a><p>Weighing the trade-offs that AI adoption brings to delivery teams. As cited in the AI Harness Lifecycle basis document.</p></li>
+  </ol>
+  <p style="font-size:13.5px;color:var(--muted)">Related pages in this repository: the <a href="../plugins/agensia-harness/README.md">agensia-harness README</a> and the three skill files, <a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod</a>, <a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod</a> and <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a>.</p>
+</section>
+
+<footer class="footer">Agensia Harness 1.4.0 &middot; docs</footer>
+</div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  root.classList.add('js');
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+
+  /* theme */
+  $$('.theme-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var n = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', n);
+      try { localStorage.setItem('agensia-lifecycle-theme', n); } catch (e) {}
+    });
+  });
+
+  /* mobile nav */
+  var sb = $('#sidebar'), scrim = $('#scrim'), menu = $('#menuBtn');
+  function openNav(o) { sb.classList.toggle('open', o); scrim.classList.toggle('show', o); menu.setAttribute('aria-expanded', String(o)); }
+  menu.addEventListener('click', function () { openNav(!sb.classList.contains('open')); });
+  scrim.addEventListener('click', function () { openNav(false); });
+  sb.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) openNav(false); });
+
+  /* nav filter */
+  var filter = $('#navFilter');
+  filter.addEventListener('input', function () {
+    var q = filter.value.trim().toLowerCase();
+    $$('#nav .nav-link').forEach(function (a) { a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none'; });
+    $$('#nav .nav-group').forEach(function (g) {
+      var any = $$('.nav-link', g).some(function (a) { return a.style.display !== 'none'; });
+      g.style.display = any ? '' : 'none';
+    });
+  });
+
+  /* scrollspy */
+  var links = $$('#nav .nav-link'), pairs = links.map(function (a) { return { a: a, t: document.getElementById(a.getAttribute('href').slice(1)) }; }).filter(function (p) { return p.t; });
+  var tick = false;
+  function spy() {
+    tick = false;
+    var best = pairs[0];
+    pairs.forEach(function (p) { if (p.t.getBoundingClientRect().top <= 140) best = p; });
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) best = pairs[pairs.length - 1];
+    pairs.forEach(function (p) { p.a.classList.toggle('active', p === best); });
+  }
+  window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(spy); } }, { passive: true });
+  window.addEventListener('resize', spy); spy();
+
+  /* phase cards */
+  var cards = $$('#phaseMap .phase'), panels = $$('.phase-detail');
+  function pick(n, scroll) {
+    cards.forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-p') === String(n))); });
+    panels.forEach(function (p) { p.hidden = p.id !== 'phase-' + n; });
+    if (scroll) { var el = document.getElementById('phase-' + n); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }
+  cards.forEach(function (c) {
+    c.addEventListener('click', function (e) { e.preventDefault(); pick(c.getAttribute('data-p'), true); });
+  });
+  pick(0, false);
+
+  /* tree expand / collapse */
+  function setTree(o) { $$('details.tree').forEach(function (d) { d.open = o; }); }
+  $('#treeOpen').addEventListener('click', function () { setTree(true); });
+  $('#treeClose').addEventListener('click', function () { setTree(false); });
+
+  /* checklist (stored in this browser only) */
+  var KEY = 'agensia-lifecycle-checks', state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
+  var boxes = $$('.checklist input[type=checkbox]');
+  function count() {
+    var n = boxes.filter(function (b) { return b.checked; }).length;
+    $('#ckBar').style.width = Math.round(100 * n / boxes.length) + '%';
+    $('#ckCount').textContent = n + ' of ' + boxes.length + ' ticked';
+  }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.getAttribute('data-k')];
+    b.addEventListener('change', function () {
+      state[b.getAttribute('data-k')] = b.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+      count();
+    });
+  });
+  count();
+})();
+</script>
+</body>
+</html>

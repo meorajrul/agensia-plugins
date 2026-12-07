@@ -1,0 +1,21 @@
+schema: agensia-workflows/1
+workflows:
+  - id: WF-001
+    name: Post approved invoice
+    output: OUT-01
+    stories: [ST-001]
+    talent: Intake Agent
+    trigger: invoice arrives
+    owner_role: ROLE-001
+    environment: unverified
+    status: specified
+    pod_binding: specified
+    sources: [ontology-invoice.md]
+    tasks:
+      - {id: WF-001-T1, kind: analysis, purpose: match the invoice, inputs: invoice, source: ontology-invoice.md, output: match result, human_reply: n/a, completion: match recorded, hl: HL1, requirements: [FR-002]}
+      - {id: WF-001-T2, kind: human_request, purpose: approve posting, inputs: match result, source: ontology-invoice.md, output: decision, human_reply: approve or reject, completion: receipt stored, hl: HL2, requirements: [HC-001], checkpoint: HC-001}
+      - {id: WF-001-T3, kind: erp_action, purpose: post the invoice, inputs: decision, source: ontology-invoice.md, output: posting, human_reply: n/a, completion: ERP document number, hl: HL2, requirements: [AG-002, IR-001]}
+    receipts: case log
+    read_back: query the ERP document and compare it with the approved record
+    recovery: Process owner reviews failed postings
+    tests: [TC-001]

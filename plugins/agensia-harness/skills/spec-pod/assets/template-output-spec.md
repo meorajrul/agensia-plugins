@@ -1,34 +1,62 @@
 ---
+doc_id: <CLIENT>-<POD>-RP04
+title: Expected Output Specification — <pod>
 artifact: output-spec
-framework: p2a
-doc_id: <CLIENT>-<POD>-RP03
-version: "0.1"
-status: draft
+version: 0.1.0-draft
+status: draft            # draft | agreed | baselined | superseded
 owner: <process owner role>
+client: <client>
 pod: <pod slug>
-gate: {R2: open}
+gate: R2
 updated: <YYYY-MM-DD>
+glance:
+  - {label: Outputs, value: "<n>"}
+  - {label: Screens, value: "<n>"}
+  - {label: Documents, value: "<n>"}
+  - {label: Golden samples, value: "<n>"}
 ---
 
 # Expected Output Specification — <pod>
 
-> Binding elements are contractual. Variable elements (phrasing, order within a section, length within range) may differ from the golden sample without being a defect.
+> **At a glance**
+> What: exactly what the Pod hands to people and systems, so it can be seen and signed before it is built.
+> For whom: process owner and the audiences of each output.
+> Status: <draft | agreed> at gate R2. <n> outputs, each with a binding/variable split and a golden sample.
+> Binding elements are contractual; variable elements may differ from the sample without being a defect.
 
-## Output inventory
+Source of truth for the list: `requirements.yaml` → `outputs` (OUT-##). Each OUT has one section here. Wireframes and chart mock-ups are human reference stored in `diagrams/`; they are never uploaded to the platform.
 
-| ID | Output | Type (screen / document / chart / contract) | Story / AC | Audience | Golden sample |
+## Document control
+
+| Version | Date | Change | CR | Author role | Approver role |
 |---|---|---|---|---|---|
+| 0.1.0-draft | | First draft | — | | |
 
-## SCR-01 <screen or chat surface>
+## 1. Output inventory
 
-- Purpose / story:
-- Wireframe: `output-spec-<slug>-scr-01.<ext>` (human reference)
-- Callouts:
+```mermaid
+flowchart LR
+  ST["ST-###"] --> OUT["OUT-##: <name>"]
+  OUT --> AUD["Audience: <ROLE-###>"]
+  OUT --> SPEC["Spec: SCR / DOC / CHT / CTR"]
+```
 
-| # | Element | Content source | Behaviour / rule | Copy status |
+*Figure 1 — How a story leads to an output and its specification.*
+
+| OUT | Output | Type (screen / document / chart / contract) | Spec ID | Story / AC | Audience (ROLE) | Golden sample |
+|---|---|---|---|---|---|---|
+| OUT-01 | | | | ST-### / AC-FR-###-## | | |
+
+## 2. OUT-01 — <name> as a screen or chat surface (SCR-01)
+
+*Figure 2 — Wireframe SCR-01 with numbered callouts: `diagrams/scr-01.<ext>` (human reference).*
+
+- Purpose and story:
+
+| # | Element | Content source | Behaviour / rule | Copy status (final / placeholder) |
 |---|---|---|---|---|
 
-- State matrix:
+State matrix:
 
 | State | What the user sees | Trigger |
 |---|---|---|
@@ -41,44 +69,58 @@ updated: <YYYY-MM-DD>
 | Escalated | | |
 | Refused / out of scope | | |
 
-## DOC-01 <document or report>
+Accessibility notes: labels, contrast, keyboard path, alt text.
+
+## 3. OUT-02 — <name> as a document or report (DOC-01)
 
 - Purpose, audience, action taken:
 - Trigger and channel:
 - Template version:
 - Structure: header · sections in order · footer
-- Fields:
 
 | Field | Source | Calculation | Unit | Required | If missing |
 |---|---|---|---|---|---|
 
 - Citations and provenance note:
 - Export formats; length range; branding source:
-- **Binding:** … **Variable:** …
-- Acceptance checks:
+- **Binding** (YAML `binding`): …
+- **Variable** (YAML `variable`): …
+- Acceptance checks (AC-###): …
+- Golden sample: <reference> · bad example and why it fails: <reference>
 
-## CHT-01 <chart>
+## 4. OUT-03 — <name> as a chart (CHT-01)
+
+*Figure 3 — Chart mock-up: `diagrams/cht-01.<ext>`.*
 
 - Question answered / decision supported / not for:
 - Audience:
-- Metrics:
 
 | Metric | Calculation | Source | Grain | Baseline | Target | Threshold |
 |---|---|---|---|---|---|---|
 
-- Type and why; encodings; sort; filters; reference lines; refresh; empty-data state; alt text; palette.
+- Chart type and why; encodings; sort; filters; reference lines; refresh; empty-data state; alt text; palette.
 - Machine-readable stub:
 
 ```json
 {}
 ```
 
-## CTR-01 <structured output contract>
+## 5. OUT-04 — <name> as a structured output contract (CTR-01)
 
 - Schema (fields, types, required, allowed values, ranges):
-- Evidence fields before conclusion fields:
+- Evidence fields come before conclusion fields:
 - Citation format; refusal form; truncation behaviour:
-- Semantic checks (in RP-05):
+- Semantic checks (kept in RP-06 acceptance plan; a schema guarantees shape, not truth):
+
+## 6. Golden samples
+
+| OUT | Good sample (anonymised) | Bad sample | Why the bad sample fails |
+|---|---|---|---|
+
+## Open items
+
+| ID | Item | Owner | Due | Blocking | Status |
+|---|---|---|---|---|---|
 
 ## Approval
 

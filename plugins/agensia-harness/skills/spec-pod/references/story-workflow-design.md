@@ -1,6 +1,6 @@
 # Designing each story as an agentic workflow
 
-Use at Stage 2 for the story-workflow cards (RP-04). Each user story becomes a short, typed, linear workflow with explicit human checkpoints, evidence and tests. make-pod later turns approved cards into saved Workflow specifications.
+Use at Stage 2 for the story cards (RP-05). There is **one card per story**, a file `stories/st-###.md` from `assets/template-story-workflows.md`. Each story becomes a short, typed workflow with explicit human checkpoints, evidence and tests. The card is the human view; requirements, acceptance criteria and tests live in `requirements.yaml`. make-pod later turns approved cards into saved Workflow specifications and assigns `WF-###` IDs; the card only links to its future workflow.
 
 ## Contents
 
@@ -13,6 +13,7 @@ Use at Stage 2 for the story-workflow cards (RP-04). Each user story becomes a s
 - 7. Evidence and receipts
 - 8. Eval pack per story
 - 9. Patterns
+- 10. IDs on the card and the link to make-pod
 
 ## 1. Decomposition rules
 
@@ -40,7 +41,7 @@ Verify in make-pod that the target editor supports each kind; the card records i
 
 ## 3. Step fields
 
-`id · name · kind · actor (deterministic | agent:<lane> | human:<role> | external:<system>) · lane · inputs (source, schema, classification) · outputs (schema or output-spec ID) · tools (name, risk low/med/high, reversible y/n) · instructions source (SOP or rule ID) · proposed HL · gate (none | review | approve | approve-edit-reject | respond) · escalation (trigger → role → channel → timeout) · stop rule · on failure (retry n | return to step | hold | escalate) · evidence · maps to AC · tests`.
+Each step is a process step with a `PS-###` ID in the YAML (`process`), so lanes, RACI and the activity table stay consistent with the card. A step that needs a human decision references its checkpoint `HC-###`. Fields: `PS id · name · kind · actor (deterministic | agent:<lane> | human:<role> | external:<system>) · lane · inputs (source, schema, classification) · outputs (schema or output-spec ID) · tools (name, risk low/med/high, reversible y/n) · instructions source (SOP or rule ID) · proposed HL · gate (none | review | approve | approve-edit-reject | respond) · escalation (trigger → role → channel → timeout) · stop rule · on failure (retry n | return to step | hold | escalate) · evidence · maps to requirement and AC · tests (TC-###)`.
 
 ## 4. Proposed authority per step
 
@@ -79,7 +80,7 @@ Each step names what proves it ran: transcript, tool-call log, source citations,
 - Governance cases: the approval was requested **before** the high-risk tool call; escalation fired at the threshold; nothing was written without a receipt.
 - Unchanged-behaviour cases become regression cases.
 - Each case records input, expected outcome, the system state to check, and the grader (code check, rubric, human).
-- Label the stratum it will join in make-pod: happy, edge, adversarial, regression, out-of-scope.
+- Label the stratum it will join in make-pod: happy, edge, adversarial, regression, out-of-scope. Cases are `TC-###` items in the YAML, each linked to an acceptance criterion `AC-<REQ>-##` and marked positive or negative (check T004).
 - Reliability: agree per story whether a case must pass on every repeat (user-facing or high-risk) or on any repeat (internal drafts). Thresholds are agreed at R3, not invented.
 
 ## 9. Patterns
@@ -93,3 +94,18 @@ Each step names what proves it ran: transcript, tool-call log, source citations,
 | Generate and check | Output quality can be stated as a rubric |
 
 Keep the shortest pattern that meets the acceptance rules. Complexity is a cost, not a feature.
+
+## 10. IDs on the card and the link to make-pod
+
+| Card element | ID | Where it lives |
+|---|---|---|
+| Story | `ST-###` | `stories` in YAML; card file `stories/st-###.md` |
+| Rules (EARS, one shall each) | `FR-###`, `AG-###`, `HC-###` | `requirements` in YAML |
+| Examples | `AC-<REQ>-##` | `acceptance` under each requirement |
+| Steps | `PS-###` | `process` in YAML |
+| Checkpoints | `HC-###` | `requirements` of type checkpoint |
+| Tests | `TC-###` | `tests` in YAML |
+| Unchanged behaviour | `UB-###.#` | Card only; becomes a regression `TC-###` |
+| Future workflow | `WF-###` | Assigned by make-pod in its Workflow registry |
+
+The card ends with a line "Future Workflow: WF-### (assigned in make-pod)". make-pod's registry lists the story as `ST-###` and keeps its own task IDs (`WF-###-T#`); the baseline card is not edited there. Each card includes a small Mermaid flow of its steps (green for agent steps, amber hexagon for the checkpoint, both outcomes drawn).

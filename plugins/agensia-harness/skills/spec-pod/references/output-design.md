@@ -1,6 +1,6 @@
 # Expected outcome design — wireframes, documents, charts and output contracts
 
-Use at Stage 2 for RP-03. The purpose is to let the client see and sign what the Pod will produce before it is built, and to give every visible element a stable ID that a later change request can cite.
+Use at Stage 2 for RP-04 (`output-specs.md`). The purpose is to let the client see and sign what the Pod will produce before it is built, and to give every visible element a stable ID that a later change request can cite.
 
 ## Contents
 
@@ -12,6 +12,7 @@ Use at Stage 2 for RP-03. The purpose is to let the client see and sign what the
 - 6. Output contracts
 - 7. Golden samples
 - 8. Sign-off
+- 9. Output IDs and the YAML link
 
 ## 1. Binding versus variable
 
@@ -33,7 +34,7 @@ What to wireframe for a Pod: the chat or request surface, the approval view a hu
 - The state matrix (below).
 - Accessibility notes (labels, contrast, keyboard path, alt text).
 
-Formats: HTML or SVG mock-ups render most faithfully and suit client review; text or ASCII wireframes are fast and diff-friendly for internal drafts; flow diagrams suit navigation. Produce with the host’s diagram or design capability; save beside the spec as `output-spec-<slug>-scr-<nn>.<ext>`. Wireframes are human reference and are never uploaded as Pod knowledge.
+Formats: HTML or SVG mock-ups render most faithfully and suit client review; text or ASCII wireframes are fast and diff-friendly for internal drafts; flow diagrams suit navigation. Produce with the host’s diagram or design capability; save in `1-requirements/diagrams/` as `output-specs-scr-<nn>.<ext>`. Wireframes are human reference and are never uploaded as Pod knowledge.
 
 ## 3. State matrix
 
@@ -85,3 +86,7 @@ For each output, one approved example built from realistic (anonymised) input, p
 ## 8. Sign-off
 
 Each spec carries an approval row (role, date, version, evidence reference). Signed specs join baseline B1; later changes to any binding element go through a change request that cites the element ID.
+
+## 9. Output IDs and the YAML link
+
+Every output has an `OUT-##` ID in `requirements.yaml` (`outputs`): name, kind (document, chart, screen, decision, action, message), audience (ROLE IDs), `binding` and `variable` lists, and a `spec` anchor into `output-specs.md`. The binding and variable split is therefore data, not just prose: `binding` names the elements a defect claim may rest on (sections, required fields, calculations, units, citations, format), `variable` names what may differ (phrasing, order within a section, length within range). Inside the document the screen, document, chart and contract specs keep their `SCR-##`, `DOC-##`, `CHT-##` and `CTR-##` labels under the owning `OUT-##`. Every story names its output (`output: OUT-##`), and every output has a requirement that produces it; acceptance criteria for an output reference its binding elements, so a dispute about a variable element is a clarification, not a defect.

@@ -1,15 +1,17 @@
 # Swimlanes and user-role matrices
 
-Use at Stage 2 for the FDS. The swimlane shows who does what in which order; the RACI shows who is responsible and accountable; the role-permission matrix shows what each role may do to each data object in the system. The first two are enforced by people; the third must be enforced by the platform.
+Use at Stage 2 for the user matrix (RP-02) and the FDS (RP-03). The swimlane shows who does what in which order; the RACI shows who is responsible and accountable; the role-permission matrix shows what each role may do to each data object. The first two are enforced by people; the third must be enforced by the platform. All of them are generated from `requirements.yaml` (`roles`, `process`, `raci`, `permissions`); the diagram rules are in `references/diagram-standard.md`.
 
 ## Contents
 
 - 1. Swimlane conventions
-- 2. Activity table export
-- 3. RACI
-- 4. Role-permission matrix
-- 5. Consistency rules
-- 6. Decision tables
+- 2. Human, agent and system lanes
+- 3. Activity table export
+- 4. RACI
+- 5. Role-permission matrix
+- 6. The user-matrix volume
+- 7. Consistency rules
+- 8. Decision tables
 
 ## 1. Swimlane conventions
 
@@ -18,55 +20,72 @@ Follow BPMN 2.0 semantics and state the lane convention in the FDS, because the 
 | Element | Convention in this pack |
 |---|---|
 | Pool | One per organisation or external system (client, delivery partner, ERP, email gateway) |
-| Lane | One per human **role** (not person) and one per **agent capability** (named after the Talent it will become, e.g. "Intake Agent") |
+| Lane | One per **role** (`ROLE-###`), never per person |
 | Sequence flow | Inside a pool only |
 | Message flow | Between pools (an email arriving, an ERP call) |
 | Service task | Deterministic system step or agent step without judgement |
-| Agent step | Mark as an agent task (colour or `[agent]` tag); allowed tools listed in documentation, not in the label |
-| User task | Human checkpoint: review, approve, edit, reject, respond |
-| Gateway | Decision point; the rule lives in a decision table, not in the label |
+| Agent step | In an agent lane; allowed tools are listed in the requirements, not in the label |
+| User task | Human checkpoint: review, approve, edit, reject, respond (`HC-###`) |
+| Gateway | Decision point; the rule lives in a decision table, not in the label; every branch is drawn |
 | Boundary event | Timeout, error or escalation on a task |
 
-Draw **as-is** (from discovery, for reference) and **to-be** (binding). Keep labels short; put facts in element documentation. Unchanged client steps stay plain. The diagram is a sign-off aid; the activity table is the controlled text.
+Draw **as-is** (from discovery, for reference, pain points tagged with `CLM-###`) and **to-be** (binding). Keep labels short and put facts in tables. The diagram is a sign-off aid; the activity table is the controlled text.
 
-## 2. Activity table export
+## 2. Human, agent and system lanes
 
-Emit the to-be activity table in make-pod’s exact column order so Stage 0 can import it:
+Every lane is a role, and its `kind` decides how it is drawn and what it may do.
 
-`id | name | bpmn_type | lane | systems | data | decision_rule | hl | escalate_to | evidence`
+| Lane kind | Role kind in YAML | Drawn as | Notes |
+|---|---|---|---|
+| Human | `human` | Ink outline, white fill | A person acting in a role; may be Accountable |
+| Agent | `agent` | Green fill | Named after the Talent it will become, for example "Intake Agent"; Responsible only |
+| System | `system` | Grey fill | A deterministic system or connector (ERP, mailbox) |
+| Human checkpoint | step with an `HC` requirement | Amber hexagon | Placed in the approver's lane |
 
-`hl` is written as `HL2 (proposed — confirm)`. Add a `req_ids` and `story` column after `evidence` for traceability; make-pod ignores extra columns.
+`lane` in the YAML is always a ROLE ID, so every lane resolves; a lane that is not a role fails check T006. A new Pod's steps are proposed at HL0–HL2; each is written "proposed — confirm" and decided at make-pod gate G3.
 
-## 3. RACI
+## 3. Activity table export
 
-Rows: activities and decisions from the activity table. Columns: human roles, then agent capabilities.
+Emit the to-be activity table (generated block `activity-table` in the FDS) in make-pod's import order:
 
-- Exactly one **A** per row, always a human role.
+`id | name | bpmn_type | lane | systems | data | decision_rule | hl | escalate_to | evidence | req_ids | story`
+
+`id` is the PS ID. `hl` is written `HL2 (proposed — confirm)`. The last two columns give traceability; make-pod ignores columns beyond `evidence`.
+
+## 4. RACI
+
+Rows: activities (PS IDs). Columns: human roles first, then agent roles. Generated block `raci` in the user matrix.
+
+- Exactly one **A** per row, always a human role (check A006).
 - Agents may be **R** only. An agent is never **A**.
 - Every write or external send has a human **A** and a named receipt location.
 - Split "prepare" and "approve" into separate rows when an agent prepares and a human approves.
 
-## 4. Role-permission matrix
+## 5. Role-permission matrix
 
-Rows: roles (human and agent). Columns: data objects or system actions. Cells use **C** create · **R** read · **U** update · **D** delete · **A** approve · **X** execute (send, post, pay). Add the enforcing mechanism per non-empty cell when it is a control (platform permission, connector scope, approval step, validator).
+Rows: roles. Columns: data objects (`DR-###`) or system actions. Cells use **C** create · **R** read · **U** update · **D** delete · **A** approve · **X** execute (send, post, pay). Every non-empty cell names its `enforced_by` control (platform permission, connector scope, approval step, validator). Generated block `permissions`.
 
 Rules:
 
 - Agent roles never hold **D** on records of business consequence in a new Pod.
-- Agent **X** on an irreversible, financial, legal, clinical or personnel action requires a human **A** on the same action and an approval step before it in the workflow.
+- Agent **X** on an irreversible, financial, legal, clinical or personnel action needs a human **A** on the same action and an approval step before it in the process.
 - Separation of duties: the role that prepares may not approve the same instance.
-- Read permissions are not data-handling permissions: record separately whether content is copied, cached, logged or retained.
+- Read permission is not data-handling permission: record separately whether content is copied, cached, logged or retained (FDS §9).
 
-## 5. Consistency rules
+## 6. The user-matrix volume
 
-Check before Gate R2:
+`user-matrix.md` (RP-02) holds, in order: persona cards, role catalogue (generated `role-catalogue`), the role and authority diagram D6 (generated `authority`: roles against capabilities with RACI letters and the proposed HL, human and agent visibly distinct), RACI, permissions, segregation-of-duties checks, and the role-binding note. Roles are functions, not people: the source that maps roles to current holders is created in make-pod (role-binding); the spec only fixes the roles.
 
-- Every lane name appears in the RACI and the permission matrix, spelled identically.
-- Every role in the RACI has a lane or is explicitly "consulted / informed only".
-- Every agent lane maps to a planned Talent name and a story.
-- Every user task in the swimlane appears as an `ask a human` step in a story card.
-- Roles, not people. A separate role-binding source maps roles to current holders (make-pod handles it).
+## 7. Consistency rules
 
-## 6. Decision tables
+Check before gate R2:
 
-Put every gateway rule in a decision table: inputs, conditions, output, and a **hit policy** (unique, first, priority, collect) when rows can overlap. Each row becomes at least one boundary test pair (just inside, just outside).
+- Every lane name appears in the RACI and the permission matrix, spelled identically (they all come from `roles`).
+- Every ROLE is used at least once (T006); every RACI role has a lane or is explicitly "consulted / informed only".
+- Every agent lane maps to a planned Talent name and at least one story.
+- Every user task in the swimlane has an HC requirement and appears as an "ask a human" step in a story card.
+- Roles, not people.
+
+## 8. Decision tables
+
+Put every gateway rule in a decision table (`decisions` in YAML, generated block `decision-tables`): inputs, conditions, output, a **hit policy** (unique, first, priority, collect) and a source per rule. Each row becomes at least one boundary test pair (just inside, just outside).

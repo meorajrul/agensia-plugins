@@ -15,6 +15,7 @@ Use at G0/G6/G8 for repeatable or decision-bearing work. Pair with the [operatin
 - 7. Carry the process through outcomes and reporting
 - 8. Acceptance and documentation evidence
 - 8. Lifecycle and recovery acceptance
+- 9. Workflow registry as code
 
 ## 1. Allocate work before configuring it
 
@@ -122,3 +123,21 @@ For an authorised controlled failure, verify downstream suspension, Retry step s
 Test Approve, Reject, request changes, no reply and timeout as distinct results under the agreed policy. A pause alone proves no decision. Inspect actual actor, case/revision, decision value, receipt and resulting continuation; do not translate arbitrary human text, an assistant summary or Completed status into approval. Investigate unexpected approval states without silently repairing history. Native Desk return still needs the separate round-trip evidence in section 5.
 
 For generated documents, verify creation, download/open, native saved-file reread and subsequent task consumption independently. Do not substitute prior chat text or an external assistant's successful file read for failed native handoff. These are acceptance requirements; all newly derived UAT scenarios remain unrun until tested in the authorised target.
+
+## 9. Workflow registry as code
+
+In a lifecycle project the Workflow definitions live in one machine-readable file, `2-pod/workflows/workflows.yaml` (schema `agensia-workflows/1`; skeleton and a commented example in `assets/template-workflow-registry.yaml`). It is the canonical definition; the Pod spec's execution manifest and acceptance ledger summarise it. It holds design intent only: it does not save, publish or run anything on the platform, and it authorises no connector action.
+
+**Fields per Workflow:** `id` (WF-###), `name` (verb first, names the output), `output` (OUT-##), `stories`, `talent`, `trigger`, `owner_role`, `environment`, `status`, `pod_binding`, `sources` (bare upload filenames), `tasks`, `receipts`, `read_back`, `recovery`, `tests`. Each task has `id` (WF-###-T#), `kind`, `purpose`, `inputs`, `source`, `output`, `human_reply`, `completion`, `hl`, `requirements` and, for a human gate, `checkpoint`.
+
+**Derivation from spec-pod story cards:**
+
+- One reusable Workflow per repeatable named output. Merge cards that share an output into one Workflow and list all their stories.
+- Task kinds map 1:1 from the card steps: read or extract becomes `analysis` or `document_intake`; labelling becomes `classification`; a document becomes `document_template_output`; a write becomes `erp_action` or `integration_action`; a person's decision becomes `human_request`.
+- Every human checkpoint (HC) in the card becomes a `human_request` task that cites the HC id, placed before the write it governs.
+- One write per action task, followed by a read-back task. An irreversible or consequential write without a preceding `human_request` and a read-back is a design error.
+- Keep tasks short and linear. Shared constraints go in the Workflow description or ontology, not in branching task text.
+
+**Status ladder:** `specified` (designed, not saved) → `saved` (definition saved in the verified non-production target, then reopened and inspected as in section 4) → `verified` (observed run, gate and read-back evidence per sections 3–8) or `blocked` (target unknown, capability unavailable or check failed). Do not skip a step or move a status on narrative alone. `pod_binding` follows the same specified, verified or blocked logic and is checked separately from the definition.
+
+**Check:** run `python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod`. It resolves every Workflow reference to outputs, stories, requirements, checkpoints and tests (P001), checks the human-request and read-back rule for writes (P002) and warns for a repeatable output with no Workflow (P004). A clean check is not approval and does not prove the platform behaves as specified.

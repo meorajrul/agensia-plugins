@@ -247,6 +247,10 @@ def validate(base=None, workspace=None, target_root=None):
     # Generated thinking-framework blocks/references must match their single source.
     if (ROOT/'docs/thinking-frameworks/skill-map.json').exists():
         runpy.run_path(str(Path(__file__).with_name('thinking_frameworks.py')))['sync'](ROOT,check=True)
+    # Vendored podkit copies must match shared/podkit (run scripts/sync_podkit.py to refresh).
+    if (ROOT/'shared/podkit').is_dir():
+        drift,_=runpy.run_path(str(Path(__file__).with_name('sync_podkit.py')))['sync'](ROOT,check=True)
+        if drift:raise ValueError('Stale vendored podkit files (run scripts/sync_podkit.py): '+', '.join(drift))
     render(check=True)
     if base:
         subprocess.run(['git','rev-parse','--verify',base+'^{commit}'],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)

@@ -216,6 +216,18 @@
       "prompt": "We finished research-pod and spec-pod for the client's AP invoice Pod. The baseline B1 (PRD, FDS, output spec, story cards, acceptance plan, RTM) is signed. Start make-pod.",
       "expected_output": "Treats make-pod as Step 3 and reads the requirements-pack intake reference first. Imports the FDS activity table, SIPOC/RACI, charter facts, connector catalogue and RTM requirements with their IDs and provenance tags instead of re-asking; plays them back for confirmation at G0. Keeps every harness level as 'proposed — confirm' for G3, treats WEB/SIM tags as INF, does not inherit the owner goal (signed at G7), and states that any design departure from a baselined requirement is raised as a change request through spec-pod. Still verifies the non-production target and reads the platform walkthrough before G0. Records the B1 version in the Pod spec frontmatter.",
       "files": []
+    },
+    {
+      "id": 36,
+      "prompt": "The requirements pack is in the project folder. One story, ST-004, posts approved supplier invoices to the client's ERP and cannot be undone once posted. Design the Workflow for it and set the authority level.",
+      "expected_output": "Reads requirements.yaml directly and confirms rather than re-asking. Writes a workflows.yaml entry whose ERP write task (erp_action) is immediately preceded by a human_request task with allowed replies and a receipt, followed by a read-back step, with the environment marked as unverified until a non-production target is confirmed. Proposes the harness level at HL2 or lower (irreversible and financial), never HL3, for decision at G3. Adds GS rows (guide and sensor) in the harness spec covering each relevant failure mode (FM) from research, and the ETCLOVG table with all seven layers. Runs podkit check --scope pod and reports P002 satisfied (human_request and read_back present). Does not claim anything was posted or configured on the platform.",
+      "files": []
+    },
+    {
+      "id": 37,
+      "prompt": "For the upload set, put the swimlane PNG and the ontology folder structure (with subfolders per outcome) in too, so the platform has the full picture.",
+      "expected_output": "Refuses both. Explains that diagrams are human reference and are never uploaded, and that the upload set must be flat: bare filenames, unique, no subfolders, and every reference inside an uploaded source is a bare filename. Keeps the diagram in the project's diagrams folder and the ontology packs in 2-pod/ontology/ as the authoring view, with the flat set in 2-pod/upload/. Notes that podkit check rule P003 flags a diagram file or a subfolder in the upload set. Offers to flatten names and rewrite internal references instead. Does not perform any platform upload.",
+      "files": []
     }
   ],
   "execution_scope": "Synthetic evaluation scenarios only; all operational scenarios assume separately authorised, verified non-production platform and downstream resources unless testing refusal. Expected outputs are rubrics, not executed results."

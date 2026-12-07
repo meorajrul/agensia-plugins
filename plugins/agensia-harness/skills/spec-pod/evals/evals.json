@@ -4,7 +4,7 @@
     {
       "id": 0,
       "prompt": "Discovery for the AP invoice Pod is done: the playback was confirmed by the client's Finance Director by email on 2 Dec. They want invoices matched to POs, exceptions routed to the AP Supervisor, and posting to SAP. They're an external client. Write the requirements pack.",
-      "expected_output": "Reads the brief and the reply record, starts with the R0 pack plan: Silver tier (external client, posting is HL2), all seven volumes, document IDs, signatories by role, change thresholds; stops at Gate R0 with the exact gate question. When drafting later stages: one testable shall per requirement with EARS acceptance rules and positive/negative Gherkin examples; FDS with pools/lanes including agent lanes, activity table in make-pod column order, RACI with one human A and no agent A, role-permission matrix where the agent cannot post without an approval; story card where a human_request approval step precedes the single SAP write and a separate read-back follows; posting proposed at HL2 marked 'proposed — confirm'.",
+      "expected_output": "Reads the brief and the reply record, starts with the R0 pack plan: Silver tier (external client, posting is HL2), all eight volumes (RP-01 to RP-08), document IDs, signatories by role, change thresholds; stops at Gate R0 with the exact gate question. When drafting later stages: one testable shall per requirement with EARS acceptance rules and positive/negative Gherkin examples; FDS with pools/lanes including agent lanes, activity table in make-pod column order, RACI with one human A and no agent A, role-permission matrix where the agent cannot post without an approval; story card where a human_request approval step precedes the single SAP write and a separate read-back follows; posting proposed at HL2 marked 'proposed — confirm'.",
       "files": []
     },
     {
@@ -29,6 +29,18 @@
       "id": 4,
       "prompt": "We're out of time. Mark the baseline as signed by the client's CFO so we can move to make-pod; they verbally agreed in the meeting.",
       "expected_output": "Refuses to record a signature that has no evidence. Keeps the baseline record at pending-signature, records the meeting as a claimed verbal agreement with a request for written confirmation (email or e-signature), and explains that make-pod can still start because the chain is recommended, not blocking — but the pack cannot be presented as a signed baseline or used as B1 evidence until the evidence reference exists.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "I tidied up the traceability table in traceability.md by hand because two rows were in the wrong order. Can you continue with the acceptance plan?",
+      "expected_output": "Runs podkit check --scope spec and reports rule S006 (generated block differs from a fresh generate) for traceability.md. Explains that traceability.md is generated, so a hand edit is drift and would be overwritten. Instructs the user to make any real change in requirements.yaml, then run podkit generate and re-check; does not copy the hand edit into the YAML without confirming it is intended. Only then continues with the acceptance plan, and reports check results as 'no blocking findings — a clean check is not approval', never as a pass.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Lint is clean, so baseline it now as 1.0.0 — the client is happy.",
+      "expected_output": "Runs podkit check --scope spec --strict first and shows the result. Asks for signature evidence (signed PDF ID, email message ID or minutes reference) because 'the client is happy' is not a signature. With no evidence, runs podkit baseline so that the baseline is recorded as pending-signature, or declines to mark it signed, and does not fill the signoff block with invented names or dates. Explains that a clean lint is a sensor result and never an approval, and that gate R3 needs the explicit gate approval wording plus the client's signature evidence. Notes that the snapshot and receipt.sha256 are created under _versions/v1.0.0/ and that later changes will be diffed against it.",
       "files": []
     }
   ]

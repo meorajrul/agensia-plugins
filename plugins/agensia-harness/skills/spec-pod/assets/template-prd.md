@@ -1,68 +1,138 @@
 ---
-artifact: prd
-framework: p2a
 doc_id: <CLIENT>-<POD>-RP01
-version: "0.1"
+title: Pod Requirements Document — <pod>
+artifact: prd
+version: 0.1.0-draft
 status: draft            # draft | agreed | baselined | superseded
 owner: <process owner role>
+client: <client>
 pod: <pod slug>
-discovery_brief: discovery-brief-<slug>.md
-gate: {R1: open}
+gate: R1
 updated: <YYYY-MM-DD>
+glance:
+  - {label: Needs, value: "<n>"}
+  - {label: Requirements, value: "<n>"}
+  - {label: Stories, value: "<n>"}
+  - {label: Open items, value: "<n>"}
 ---
 
 # Pod Requirements Document — <pod>
 
-## Document control
+> **At a glance**
+> What: <one sentence — we are building <Pod> for <client team> to solve <problem>, resulting in <measurable outcome>.>
+> For whom: <sponsor and process owner roles>.
+> Status: <draft | agreed> at gate <R1>. Primary KPI: <name, baseline → target>.
+> Key numbers: <n> needs · <n> requirements · <n> stories · <n> open items.
 
-| Version | Date | Change | CR-ID | Author role | Approver role |
+Canonical source: `requirements.yaml`. Blocks between `GENERATED` markers are rebuilt by `podkit generate`; edit the YAML, never the block. Harness levels in this document are **proposed — confirm**; they are decided at make-pod gate G3.
+
+## 0. Document control
+
+| Version | Date | Change | CR | Author role | Approver role |
 |---|---|---|---|---|---|
-| 0.1 | | First draft | — | | |
+| 0.1.0-draft | | First draft | — | | |
 
-## 1. Problem and context
+## 1. Pod at a glance
 
-<Problem in the client’s words, with claim IDs. Why now.>
+```mermaid
+flowchart LR
+  IN["Inputs: <what arrives, DR-###>"] --> POD(("<Pod name><br/>outcome: <one line>"))
+  POD --> OUT["Outputs: <OUT-##>"]
+  POD -. escalates .-> HUM{{"Human in loop: <ROLE-###> (HC-###)"}}
+  HUM --> POD
+  POD -.-> KPI["KPIs: <KPI-### primary, KPI-### guardrail>"]
+```
 
-## 2. Goals, non-goals and success measures
+*Figure 1 — Pod overview (D1): outcome, inputs, outputs, the humans in the loop and the KPIs the Pod is judged by.*
 
-| NEED-ID | Goal | KPI | Baseline (or recorded absence) | Target | Floor | Timeframe | Source tag |
-|---|---|---|---|---|---|---|---|
+| Item | Value |
+|---|---|
+| Outcome | |
+| Inputs | |
+| Capabilities (see FDS §4) | |
+| Outputs | |
+| Humans in the loop | |
+| Primary KPI | |
 
-**Non-goals (won’t do this time):**
+<One short paragraph in plain words: what changes for the client.>
 
-## 3. Users, audiences and stakeholders
+## 2. Problem and evidence
 
-| Role | Job to be done | Uses which outputs | Decides | Lane name (must match FDS) |
+| Pain / problem | Evidence (research IDs) | Tag | Status | Effect today (number if known) |
 |---|---|---|---|---|
+| | CLM-### | | | |
+
+As-is pain summary (the as-is swimlane itself is FDS §5, Figure 4): <three or four lines naming where the work hurts, each with its CLM-### ID.>
+
+Why now: <driver, with ID.>
+
+## 3. Needs, goals and KPIs
+
+<!-- BEGIN GENERATED:needs-kpis -->
+_Run podkit generate._
+<!-- END GENERATED:needs-kpis -->
+
+Reading the block: the **primary** KPI is the one number the Pod is judged by; **secondary** KPIs support it; a **guardrail** is a number that must not get worse. Each KPI shows baseline, target, floor, unit, timeframe and method. Where a baseline is unknown, say so and name who will measure it by when.
 
 ## 4. Scope
 
-- **In scope:**
-- **Exclusions:** <e.g. new languages, new integrations, data migration, model upgrades beyond the pinned version, extra outputs>
-- **Must stay unchanged:**
+<!-- BEGIN GENERATED:scope -->
+_Run podkit generate._
+<!-- END GENERATED:scope -->
 
-## 5. Epics and user stories
+**Out of scope (OOS-###):** every exclusion carries a reason; a revisit date is optional. An exclusion that is really a dependency becomes a risk in §12.
 
-| Epic | Story ID | Story (As a / I want / so that) | NEED | Priority (MoSCoW) | Named output | Card |
-|---|---|---|---|---|---|---|
-| EP-01 | ST-001 | | NEED-01 | Must | | story-workflows-<slug>.md#st-001 |
+**Rejected options (DEC-###):**
 
-## 6. Business rules
-
-| BR-ID | Rule (testable) | Source | Tag | Decision table (FDS ref) |
+| DEC | Option considered | Why rejected | Decided by (role) | Date |
 |---|---|---|---|---|
 
-## 7. Functional requirements
+## 5. Users, personas and journeys
 
-| REQ-ID | Requirement (one shall) | Rationale | Source | Tag | Priority | Verification | Status |
-|---|---|---|---|---|---|---|---|
+| Persona (a role, never "user") | ROLE | Job to be done | Uses which outputs | Decides | Lane name (identical in FDS and matrices) |
+|---|---|---|---|---|---|
+| | ROLE-### | | OUT-## | | |
 
-## 8. Non-functional requirements (ISO/IEC 25010:2023)
+*Optional — Figure 2 (D10): user journey for the main persona.*
 
-| REQ-NFR-ID | Characteristic | Requirement (measurable) | Verification | Priority |
-|---|---|---|---|---|
+```mermaid
+journey
+  title Persona role handles the main task
+  section Before the Pod
+    Step today as evidenced by CLM-001: 2: ROLE-001
+  section With the Pod
+    Step with the Pod at PS-003: 4: ROLE-001
+```
 
-## 9. AI and agent constraints
+*Figure 2 — User journey (D10): steps, touchpoints and how the persona feels at each (score 1 = painful, 5 = good).*
+
+## 6. Context
+
+The Pod as one process, its external roles, systems and data stores are in the FDS: see **FDS §3 — Level 0 context (Figure 2 in the FDS)**. <One or two lines naming the main neighbours.>
+
+## 7. Solution overview
+
+Capability decomposition: **FDS §4 — Level 1**. To-be process with human, agent and system lanes: **FDS §5 — swimlane**. <Three lines in plain words: what the Pod does, where people decide, what stays unchanged.>
+
+## 8. Epics and stories
+
+<!-- BEGIN GENERATED:stories -->
+_Run podkit generate._
+<!-- END GENERATED:stories -->
+
+Each story has one card in `stories/st-###.md` (RP-05). Prioritisation is MoSCoW; keep *must* items to about 60% of the effort.
+
+## 9. Requirements by type
+
+<!-- BEGIN GENERATED:requirements -->
+_Run podkit generate._
+<!-- END GENERATED:requirements -->
+
+Types: FR functional · AG agent behaviour and authority · HC human checkpoint · DR data · IR integration · NFR non-functional (ISO/IEC 25010:2023 characteristics) · SEC security · CMP compliance. One *shall* per statement; acceptance criteria sit beside it in the YAML and in `traceability.md`.
+
+## 10. AI and agent constraints
+
+Each row becomes at least one AG, NFR or SEC requirement with an ID. Values are numbers, thresholds or named rules, never adjectives.
 
 | REQ-ID | Constraint | Value | Measured on |
 |---|---|---|---|
@@ -71,23 +141,39 @@ updated: <YYYY-MM-DD>
 | | Citation of sources | | |
 | | Missing / conflicting source behaviour | | |
 | | Refusal and out-of-scope behaviour | | |
-| | Maximum authority per action (proposed) | | confirmed at make-pod G3 |
+| | Maximum authority per action (proposed — confirm) | | confirmed at make-pod G3 |
 | | Data handling (read, copy, log, retain) | | |
 | | Latency and cost budget | | |
 
-## 10. Assumptions and dependencies
+## 11. Acceptance and release criteria
 
-| ID | Assumption or dependency | Owner | If false |
-|---|---|---|---|
+Objective acceptance criteria, golden-set strata, thresholds and the acceptance authority are in **RP-06 Acceptance plan**. <Release criterion in one sentence, e.g. every must requirement has verification status *verified*.>
 
-## 11. Release and acceptance criteria
+## 12. Dependencies, assumptions and risks
 
-<Objective criteria referencing RP-05; acceptance authority; review period.>
+| ID | Type (dependency / assumption / risk) | Statement | Owner (role) | Trigger or validation | Mitigation / if false | Linked |
+|---|---|---|---|---|---|---|
+| ASM-### | assumption | | | | | RSK-### |
+| RSK-### | risk | | | | | |
 
-## 12. Open items and clarification log
+Every assumption has an owner and a validation step and reappears as a risk; every risk has an owner, a trigger and a mitigation ("monitor" alone is not a mitigation).
 
-| ID | Item | Owner | Due | Status |
-|---|---|---|---|---|
+## 13. Open items and decisions
+
+<!-- BEGIN GENERATED:open-items -->
+_Run podkit generate._
+<!-- END GENERATED:open-items -->
+
+Decisions recorded as DEC-### appear in the YAML `decisions_log`; list the ones that shaped scope here with their reason.
+
+## 14. Traceability summary
+
+Coverage numbers and the full matrix: **RP-07 Traceability** (`traceability.md`, generated). Coverage today: <n>% of needs traced · <n>% of requirements with acceptance criteria · <n>% of acceptance criteria with tests.
+
+## Open items
+
+| ID | Item | Owner | Due | Blocking | Status |
+|---|---|---|---|---|---|
 
 ## Approval
 

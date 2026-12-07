@@ -1,0 +1,617 @@
+"""podkit: init, index, validators, generate, baseline, diff and handover on a minimal valid project."""
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[2]
+PODKIT = REPO / 'shared/podkit/podkit.py'
+FIXTURE = Path(__file__).parent / 'fixtures/podkit/valid'
+SKILLS = REPO / 'plugins/agensia-harness/skills'
+spec = importlib.util.spec_from_file_location('podkit', PODKIT)
+pk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pk)
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = pk.main([str(a) for a in argv])
+    return code, out.getvalue() + err.getvalue()
+
+
+def edit(path, old, new, count=1):
+    text = Path(path).read_text(encoding='utf-8')
+    assert old in text, 'fixture text not found: %r' % old
+    Path(path).write_text(text.replace(old, new, count), encoding='utf-8', newline='\n')
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def project(self, generate=True):
+        root = self.tmp / 'proj'
+        shutil.copytree(FIXTURE, root)
+        if generate:
+            self.assertEqual(run('generate', root)[0], 0)
+        return root
+
+    def codes(self, root, scope, strict=False):
+        code, _ = run('check', root, '--scope', scope, *(['--strict'] if strict else []))
+        report = json.loads((root / {'research': '0-research', 'spec': '1-requirements', 'pod': '2-pod'}[scope] / '_build' / ('check-%s.json' % scope)).read_text(encoding='utf-8'))
+        found = {}
+        for f in report['findings']:
+            found.setdefault(f['code'], []).append(f)
+        return code, found
+
+    def req(self, root):
+        return root / '1-requirements' / 'requirements.yaml'
+
+
+class InitTests(Base):
+    def test_init_creates_tree_and_refuses_second_run(self):
+        root = self.tmp / 'new'
+        code, out = run('init', root, '--key', 'demo-pod', '--title', 'Demo', '--client', 'Acme')
+        self.assertEqual(code, 0)
+        for rel in ['pod-project.yaml', 'README.md', '0-research/research-log.md', '0-research/inputs/meetings/README.md', '0-research/sources/source-register.md',
+                    '1-requirements/requirements.yaml', '2-pod/workflows/workflows.yaml', '2-pod/upload/.gitkeep', '3-verify/verification-log.md',
+                    '5-evolve/cr-log.md', '5-evolve/steering-log.md', 'handover/README.md', '4-operate/README.md']:
+            self.assertTrue((root / rel).is_file(), rel)
+        self.assertIn('0-research/', out)
+        self.assertIn('<!-- BEGIN GENERATED:status -->', (root / 'README.md').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(p.name for p in (root / '2-pod/upload').iterdir()), ['.gitkeep'])
+        import yaml
+        self.assertEqual(yaml.safe_load((root / 'pod-project.yaml').read_text(encoding='utf-8'))['gates']['G8'], 'open')
+        self.assertEqual(yaml.safe_load((root / '1-requirements/requirements.yaml').read_text(encoding='utf-8'))['requirements'], [])
+        (root / 'README.md').write_text('mine', encoding='utf-8')
+        code, out = run('init', root, '--key', 'demo-pod', '--title', 'Demo', '--client', 'Acme')
+        self.assertEqual(code, 1)
+        self.assertIn('already exists', out)
+        self.assertEqual((root / 'README.md').read_text(encoding='utf-8'), 'mine')
+
+    def test_init_never_overwrites_existing_files(self):
+        root = self.tmp / 'half'
+        (root / '0-research').mkdir(parents=True)
+        (root / '0-research/README.md').write_text('keep me', encoding='utf-8')
+        code, out = run('init', root, '--key', 'k', '--title', 'T', '--client', 'C')
+        self.assertEqual(code, 0)
+        self.assertIn('skipped (exists): 0-research/README.md', out)
+        self.assertEqual((root / '0-research/README.md').read_text(encoding='utf-8'), 'keep me')
+
+    def test_fresh_project_status_and_check(self):
+        root = self.tmp / 'fresh'
+        run('init', root, '--key', 'k', '--title', 'T', '--client', 'C')
+        code, out = run('status', root, '--write')
+        self.assertEqual(code, 0)
+        self.assertIn('Next step: Gate D0 Intake', out)
+        self.assertIn('| D0 | Intake | open |', (root / 'README.md').read_text(encoding='utf-8'))
+        code, found = self.codes(root, 'research')
+        self.assertEqual(code, 0, found)
+        code, found = self.codes(root, 'spec')
+        self.assertEqual(code, 0)
+        self.assertEqual([f['severity'] for f in found['S001']], ['info'])
+
+    def test_bad_key_rejected(self):
+        self.assertEqual(run('init', self.tmp / 'x', '--key', 'Bad Key', '--title', 'T', '--client', 'C')[0], 2)
+
+
+class ParserTests(Base):
+    def test_comments_and_fences_are_not_data(self):
+        text = '<!--\n## CLM-001: in comment\n- statement: no\n-->\n```\n## CLM-002: in fence\n```\n## CLM-003: real\n- statement: yes  # trailing comment\n- evidence: [EV-001, EV-002]\n'
+        blocks = pk.parse_blocks(text, 'f.md')
+        self.assertEqual([b['id'] for b in blocks], ['CLM-003'])
+        self.assertEqual(blocks[0]['fields']['evidence'], ['EV-001', 'EV-002'])
+        self.assertEqual(blocks[0]['fields']['statement'], 'yes')
+
+    def test_real_research_templates_parse_zero_items(self):
+        for path in sorted((SKILLS / 'research-pod/assets').glob('template-*.md')):
+            blocks = pk.parse_blocks(path.read_text(encoding='utf-8'), path.name)
+            live = [b['id'] for b in blocks]
+            # every register template keeps its worked example inside an HTML comment, so a fresh copy is inert
+            self.assertEqual(live, [], path.name)
+
+    def test_placeholder_detection(self):
+        ok = ('- [ ] todo checkbox\n`<inline>` and <br> and <details>\n```\n<not read> TBD\n```\n<!-- TBD <x> -->\n'
+              '<!-- BEGIN GENERATED:a -->\n<Template Text> TBD\n<!-- END GENERATED:a -->\nSee <https://example.com>.\n')
+        self.assertEqual(pk.placeholder_hits(ok), [])
+        hits = pk.placeholder_hits('Fine.\nThe owner is <name here>.\nTBD later\n[NEEDS CLARIFICATION: x]\n')
+        self.assertEqual([h[0] for h in hits], [2, 3, 4])
+
+
+class ResearchTests(Base):
+    def test_valid_fixture_is_clean_and_index_has_items(self):
+        root = self.project()
+        code, out = run('index', root)
+        self.assertEqual(code, 0, out)
+        import yaml
+        idx = yaml.safe_load((root / '0-research/handoff/research-index.yaml').read_text(encoding='utf-8'))
+        self.assertEqual(idx['schema'], 'agensia-research-index/1')
+        self.assertEqual(idx['counts']['CLM'], 3)
+        item = next(i for i in idx['items'] if i['id'] == 'CLM-001')
+        self.assertEqual((item['kind'], item['path'], item['refs'][:2]), ('claim', 'evidence/claims.md#clm-001', ['EV-001', 'EV-002']))
+        self.assertEqual(idx['coverage'][0]['rq'], 'RQ-01')
+        self.assertTrue(any('OQ-001' in n for n in idx['not_done']))
+        self.assertIn('BMK-001', (root / '0-research/benchmark/benchmark-matrix.md').read_text(encoding='utf-8'))
+        code, found = self.codes(root, 'research', strict=True)
+        self.assertEqual((code, found), (0, {}))
+        self.assertIn('no blocking findings', run('check', root, '--scope', 'research')[1])
+
+    def test_mutants(self):
+        root = self.project()
+        r = root / '0-research'
+        edit(r / 'evidence/claims.md', 'evidence: [EV-001, EV-002]', 'evidence: [EV-001, EV-999]')
+        edit(r / 'evidence/evidence-register.md', 'Exceptions usually take us about three days to clear.', ' '.join(['word'] * 30))
+        edit(r / 'evidence/claims.md', '- verification: verified\n- high_impact: no', '- verification: pending\n- high_impact: yes')
+        edit(r / 'benchmark/items/BMK-001-example.md', '- approach: Rule-based matching\n', '')
+        edit(r / 'evidence/claims.md', '## CLM-003', '## CLM-3', 1)
+        code, found = self.codes(root, 'research')
+        self.assertEqual(code, 1)
+        self.assertIn('R002', found)
+        self.assertEqual(found['R004'][0]['id'], 'EV-002')
+        self.assertEqual(found['R005'][0]['severity'], 'warning')
+        self.assertEqual(found['R011'][0]['id'], 'BMK-001')
+        self.assertIn('R001', found)
+        code, found = self.codes(root, 'research', strict=True)
+        self.assertEqual(found['R005'][0]['severity'], 'error')
+
+    def test_r014_must_need_on_weak_tags(self):
+        root = self.project()
+        for f in ('evidence/claims.md', 'synthesis/prd-inputs.md'):
+            text = (root / '0-research' / f).read_text(encoding='utf-8').replace('- tag: DOC', '- tag: INF')
+            (root / '0-research' / f).write_text(text, encoding='utf-8')
+        code, found = self.codes(root, 'research')
+        self.assertEqual(found['R014'][0]['id'], 'NEED-001')
+        self.assertEqual(code, 1)
+
+    def test_r012_r013_and_r008(self):
+        root = self.project()
+        edit(root / '0-research/ideation/directions.md', '## DIR-B', '## Not-a-block')
+        edit(root / '0-research/evidence/open-questions.md', 'blocking: false', 'blocking: true')
+        edit(root / '0-research/evidence/claims.md', '- status: confirmed', '- status: contradicted', 2)
+        code, found = self.codes(root, 'research', strict=True)
+        self.assertIn('R012', found)
+        self.assertIn('R013', found)
+        self.assertEqual(found['R008'][0]['id'], 'NEED-001')
+
+    def test_r009_matches_exact_location_only(self):
+        root = self.project()
+        (root / '0-research/inputs/client-docs/policy.md').write_text('x', encoding='utf-8')  # substring of a registered name
+        code, found = self.codes(root, 'research')
+        self.assertEqual([f['file'] for f in found['R009']], ['0-research/inputs/client-docs/policy.md'])
+
+    def test_tension_assessment_labels(self):
+        root = self.project()
+        t = root / '0-research/evidence/tensions.md'
+        t.write_text('## TEN-001: x\n- claims: [CLM-001, CLM-002]\n- assessment: condition_dependent\n- resolution: resolved\n\n## TEN-002: y\n- claims: [CLM-001]\n- assessment: contradiction\n- resolution: resolved\n', encoding='utf-8')
+        code, found = self.codes(root, 'research')
+        self.assertEqual([f['id'] for f in found['R003']], ['TEN-002'])
+
+
+class SpecTests(Base):
+    def test_valid_fixture_clean_after_generate(self):
+        root = self.project()
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual((code, found), (0, {}))
+        self.assertIn('no blocking findings', run('check', root, '--scope', 'spec')[1])
+        trace = (root / '1-requirements/traceability.md').read_text(encoding='utf-8')
+        self.assertIn('flowchart LR', trace)
+        self.assertIn('100%', trace)
+        um = (root / '1-requirements/user-matrix.md').read_text(encoding='utf-8')
+        self.assertIn('Accountable', um)
+        self.assertIn('HL2 (proposed)', um)
+        before = (root / '1-requirements/prd.md').read_text(encoding='utf-8')
+        run('generate', root)
+        self.assertEqual(before, (root / '1-requirements/prd.md').read_text(encoding='utf-8'))
+        self.assertIn('# Invoice Pod PRD', before)  # text outside the markers untouched
+
+    def test_s006_drift_and_code_report_files(self):
+        root = self.project()
+        edit(root / '1-requirements/prd.md', '_Generated from', '_Edited by hand, from')
+        code, found = self.codes(root, 'spec')
+        self.assertEqual(code, 1)
+        self.assertEqual(found['S006'][0]['id'], 'prd.md:needs-kpis')
+        self.assertTrue((root / '1-requirements/_build/check-spec.md').is_file())
+        run('generate', root)
+        self.assertEqual(self.codes(root, 'spec')[0], 0)
+
+    def test_statement_rules(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'the Intake Agent shall compare the invoice amount with the purchase order amount.', 'the Intake Agent shall quickly compare the invoice amount and/or the purchase order amount, and the Intake Agent shall log it.')
+        edit(y, 'Process owner shall approve or reject the posting.', 'Process owner should approve the posting.')
+        code, found = self.codes(root, 'spec')
+        self.assertEqual(code, 1)
+        q2 = [f['id'] for f in found['Q002']]
+        self.assertIn('FR-002', q2)
+        self.assertTrue(any('Vague word "quickly"' in f['message'] for f in found['Q004']))
+        self.assertTrue(any('modal "should"' in f['message'] for f in found['Q004'] if f['id'] == 'HC-001'))
+
+    def test_acceptance_rules(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'when: "the agent extracts fields"', 'when: ["the agent extracts fields", "the agent retries"]')
+        edit(y, 'metric: {metric: extraction time, operator: \'<=\', target: 60, unit: seconds at the 95th percentile, method: agent run logs}', 'metric: {metric: extraction time, operator: \'<=\', target: 60}')
+        edit(y, 'then: "the result is match"', 'then: "the result is a good match"')
+        code, found = self.codes(root, 'spec')
+        self.assertEqual(found['Q005'][0]['id'], 'AC-AG-001-01')
+        self.assertEqual(found['Q006'][0]['id'], 'AC-NFR-001-01')
+        self.assertTrue(any(f['id'] == 'AC-FR-002-01' and 'good' in f['message'] for f in found['Q004']))
+
+    def test_traceability_rules(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, '  - {id: TC-002, ac: [AC-FR-001-01], polarity: negative', '  - {id: TC-002, ac: [AC-FR-001-01], polarity: positive')
+        edit(y, '  - {id: TC-004, ac: [AC-AG-001-01]', '  - {id: TC-004, ac: []')
+        code, found = self.codes(root, 'spec')
+        self.assertEqual({f['severity'] for f in found['T004']}, {'warning'})
+        msgs = ' '.join(f['message'] for f in found['T004'])
+        self.assertIn('no negative test case', msgs)
+        self.assertIn('orphan', msgs)
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(code, 1)
+        self.assertEqual({f['severity'] for f in found['T004']}, {'error'})
+
+    def test_t007_commitment_strengthening_and_t010(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'sources: [CLM-001]\n    tag: DOC\n    commitment: requirement', 'sources: [CLM-001]\n    tag: INF\n    commitment: wish')
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(found['T007'][0]['id'], 'AG-001')
+        self.assertEqual(found['T010'][0]['id'], 'AG-001')
+        self.assertEqual(found['T010'][0]['severity'], 'error')
+
+    def test_agent_authority_and_raci(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'autonomy: HL2', 'autonomy: HL3')
+        edit(y, '{activity: PS-006, R: [ROLE-002], A: ROLE-001', '{activity: PS-006, R: [ROLE-001], A: ROLE-002')
+        edit(y, 'next: ["PS-004: match", "PS-005: mismatch"]', 'next: ["PS-004: match"]')
+        code, found = self.codes(root, 'spec')
+        a1 = found['A001'][0]
+        self.assertEqual(a1['id'], 'AG-002')
+        self.assertIn('irreversible', a1['message'])
+        self.assertEqual(found['A006'][0]['id'], 'RACI:PS-006')
+        self.assertEqual(found['V002'][0]['id'], 'PS-003')
+
+    def test_a002_missing_checkpoint_and_readback(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'next: [PS-006], requirements: [HC-001]', 'next: [PS-006], requirements: [FR-003]')
+        code, found = self.codes(root, 'spec')
+        self.assertTrue(any('human checkpoint' in f['message'] for f in found['A002']))
+
+    def test_s002_id_prefix_and_duplicates(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, '- id: FR-003\n    type: functional', '- id: FR-003\n    type: agent')
+        edit(y, '  - {id: ROLE-004,', '  - {id: ROLE-003,')
+        code, found = self.codes(root, 'spec')
+        self.assertTrue(any('needs a AG- ID' in f['message'] for f in found['S002']))
+        self.assertTrue(any(f['id'] == 'ROLE-003' and 'more than once' in f['message'] for f in found['S002']))
+
+    def test_waivers_and_non_waivable_rules(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'Process owner shall approve or reject the posting.', 'Process owner shall approve or reject the posting quickly.')
+        edit(y, 'waivers: []', 'waivers:\n  - {rule: Q004, id: HC-001, reason: client wording, approved_by: ROLE-001, expires: 2999-01-01}\n  - {rule: A001, id: AG-002, reason: x, approved_by: ROLE-001, expires: 2999-01-01}')
+        edit(y, 'autonomy: HL2', 'autonomy: HL3')
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertNotIn('HC-001', [f['id'] for f in found.get('Q004', [])])
+        self.assertEqual(found['A001'][0]['id'], 'AG-002')
+        self.assertEqual(found['S008'][0]['severity'], 'error')
+
+    def test_placeholders_in_documents(self):
+        root = self.project()
+        edit(root / '1-requirements/prd.md', '- [ ] confirm', 'The owner is <name here>. TBD\n- [ ] confirm')
+        code, found = self.codes(root, 'spec')
+        self.assertEqual(found['S007'][0]['severity'], 'warning')
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(found['S007'][0]['severity'], 'error')
+
+    def test_s003_baseline_continuity(self):
+        root = self.project()
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+        edit(self.req(root), 'baseline: null', 'baseline: 1.0.0')
+        text = self.req(root).read_text(encoding='utf-8')
+        text = re.sub(r'  - id: FR-003\n(?:    .*\n|      .*\n)+?(?=  - id: AG-002)', '', text)
+        self.req(root).write_text(text, encoding='utf-8')
+        code, found = self.codes(root, 'spec')
+        self.assertTrue(any(f['id'] == 'FR-003' for f in found['S003']))
+
+    def test_a002_branch_bypassing_the_checkpoint(self):
+        root = self.project()
+        edit(self.req(root), 'next: [PS-008], requirements: [FR-003]', 'next: [PS-006], requirements: [FR-003]')
+        code, found = self.codes(root, 'spec')
+        self.assertEqual(code, 1)
+        self.assertTrue(any('without passing a human checkpoint' in f['message'] for f in found['A002']))
+
+    def test_a002_cannot_be_waived(self):
+        root = self.project()
+        edit(self.req(root), 'next: [PS-008], requirements: [FR-003]', 'next: [PS-006], requirements: [FR-003]')
+        edit(self.req(root), 'waivers: []', 'waivers:\n  - {rule: A002, id: AG-002, reason: x, approved_by: ROLE-001, expires: 2999-01-01}')
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertIn('A002', found)
+        self.assertEqual(found['S008'][0]['severity'], 'error')
+
+    def test_formatting_bypasses(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, 'autonomy: HL1', 'autonomy: HL 3')
+        edit(y, '    tag: DOC\n', '', 1)
+        code, found = self.codes(root, 'spec', strict=True)
+        msgs = ' '.join(f['message'] for f in found['S001'])
+        self.assertIn('autonomy "HL 3"', msgs)
+        self.assertIn('missing "tag"', msgs)
+        self.assertTrue(any('(nothing)' in f['message'] for f in found['T010']))
+        root2 = self.tmp / 'p2'
+        shutil.copytree(FIXTURE, root2)
+        run('generate', root2)
+        edit(root2 / '1-requirements/requirements.yaml', 'hl: HL1, hl_status', 'hl: HL one, hl_status')
+        self.assertTrue(any('hl "HL one"' in f['message'] for f in self.codes(root2, 'spec')[1]['S001']))
+
+    def test_raci_row_rules(self):
+        root = self.project()
+        y = self.req(root)
+        edit(y, "  - {activity: PS-008, R: [ROLE-001], A: ROLE-001, C: [], I: []}", "  - {activity: PS-007, R: [ROLE-002], A: ROLE-001, C: [], I: []}")
+        code, found = self.codes(root, 'spec')
+        msgs = ' '.join(f['message'] for f in found['A006'])
+        self.assertIn('2 RACI rows', msgs)
+        self.assertIn('no RACI row', msgs)
+
+    def test_diff_flags_authority_fields_as_major(self):
+        self.assertIn('direction', pk.MAJOR_FIELDS)
+        old = {'requirements': [{'id': 'IR-001', 'type': 'integration', 'direction': 'read'}]}
+        new = {'requirements': [{'id': 'IR-001', 'type': 'integration', 'direction': 'write'}]}
+        self.assertEqual(pk.compute_diff(old, new, [])['major'], {'IR-001': ['direction']})
+
+
+class RealTemplateTests(Base):
+    def test_generate_and_check_on_real_spec_templates(self):
+        assets = SKILLS / 'spec-pod/assets'
+        root = self.tmp / 'tpl'
+        run('init', root, '--key', 'tpl', '--title', 'T', '--client', 'C')
+        q = root / '1-requirements'
+        shutil.copy(assets / 'template-requirements.yaml', q / 'requirements.yaml')
+        for src, dst in (('template-prd.md', 'prd.md'), ('template-fds.md', 'fds.md'), ('template-user-matrix.md', 'user-matrix.md'), ('template-rtm.md', 'traceability.md')):
+            shutil.copy(assets / src, q / dst)
+        code, out = run('generate', root)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('no marker pair', out)
+        for dst in ('prd.md', 'fds.md', 'user-matrix.md', 'traceability.md'):
+            text = (q / dst).read_text(encoding='utf-8')
+            for name in re.findall(r'BEGIN GENERATED:([\w-]+)', text):
+                self.assertTrue(pk.get_block(text, name), '%s:%s empty after generate' % (dst, name))
+        code, found = self.codes(root, 'spec')
+        self.assertIn(code, (0, 1))  # must not crash; an empty pack is reported as info
+        self.assertEqual([f['severity'] for f in found['S001']], ['info'])
+
+
+class BaselineDiffTests(Base):
+    def test_baseline_pending_then_finalise_and_refuse_overwrite(self):
+        root = self.project()
+        code, out = run('baseline', root, '--version', '1.0.0')
+        self.assertEqual(code, 0, out)
+        snap = root / '1-requirements/_versions/v1.0.0'
+        receipt = (snap / 'receipt.sha256').read_text(encoding='utf-8')
+        self.assertIn('status: pending-signature', receipt)
+        self.assertIn('normalised-requirements.yaml', receipt)
+        self.assertRegex(receipt, r'[0-9a-f]{64}  requirements.yaml')
+        self.assertTrue((snap / 'prd.md').is_file())
+        self.assertFalse((snap / '_versions').exists())
+        self.assertIn('pending-signature', (root / 'pod-project.yaml').read_text(encoding='utf-8'))
+        code, out = run('baseline', root, '--version', '1.0.0')
+        self.assertEqual(code, 1)
+        self.assertIn('refusing to overwrite', out)
+        self.assertEqual(run('baseline', root, '--version', '1.0.0', '--finalise')[0], 1)  # no signoff yet
+        edit(self.req(root), 'signoff: []', 'signoff:\n  - {role: ROLE-001, name: A. Owner, org: client, date: 2026-02-01, method: email, evidence: message id 123}')
+        self.assertEqual(run('baseline', root, '--version', '1.0.0', '--finalise')[0], 0)
+        self.assertIn('status: baselined', self.req(root).read_text(encoding='utf-8'))
+        self.assertIn('baseline: 1.0.0', self.req(root).read_text(encoding='utf-8'))
+        self.assertIn('B1: v1.0.0', (root / 'pod-project.yaml').read_text(encoding='utf-8'))
+        self.assertIn('status: baselined', (snap / 'receipt.sha256').read_text(encoding='utf-8'))
+        self.assertIn('message id 123', (snap / 'requirements.yaml').read_text(encoding='utf-8'))
+
+    def test_baseline_signed_directly_and_refused_when_not_clean(self):
+        root = self.project()
+        edit(self.req(root), 'signoff: []', 'signoff:\n  - {role: ROLE-001, name: A. Owner, org: client, date: 2026-02-01, method: email, evidence: message id 123}')
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+        self.assertIn('status: baselined', self.req(root).read_text(encoding='utf-8'))
+        root2 = self.tmp / 'dirty'
+        shutil.copytree(FIXTURE, root2)
+        run('generate', root2)
+        edit(root2 / '1-requirements/requirements.yaml', 'priority: should\n    needs: [NEED-001]\n    sources: [CLM-001]', 'priority: should\n    needs: [NEED-001]\n    sources: []')
+        code, out = run('baseline', root2, '--version', '1.0.0')
+        self.assertEqual(code, 1)
+        self.assertFalse((root2 / '1-requirements/_versions').exists())
+
+    def test_finalise_refuses_when_content_changed(self):
+        root = self.project()
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+        edit(self.req(root), 'signoff: []', 'signoff:\n  - {role: ROLE-001, name: A. Owner, org: client, date: 2026-02-01, method: email, evidence: message id 123}')
+        edit(self.req(root), 'The ERP shall accept one invoice posting per purchase order line.', 'The ERP shall accept two invoice postings per purchase order line.')
+        code, out = run('baseline', root, '--version', '1.0.0', '--finalise')
+        self.assertEqual(code, 1)
+        self.assertIn('content changed', out)
+
+    def test_diff_and_out_paths_are_confined(self):
+        root = self.project()
+        self.assertEqual(run('diff', root, '--from', '../../etc')[0], 2)
+        self.assertEqual(run('diff', root, '--from', '1.0.0', '--to', '../x')[0], 2)
+        self.assertEqual(run('handover', root, '--out', '../escape.html')[0], 2)
+        self.assertEqual(run('handover', root, '--out', str(self.tmp / 'abs.html'))[0], 2)
+        self.assertFalse((self.tmp / 'escape.html').exists())
+
+    def test_diff_added_modified_withdrawn_and_major(self):
+        root = self.project()
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+        y = self.req(root)
+        edit(y, 'priority: should\n    needs: [NEED-001]\n    sources: [CLM-001]\n    tag: DOC\n    commitment: requirement\n    verification: test\n    status: draft\n    acceptance:\n      - id: AC-FR-003-01',
+              'priority: must\n    needs: [NEED-001]\n    sources: [CLM-001]\n    tag: DOC\n    commitment: requirement\n    verification: test\n    status: draft\n    acceptance:\n      - id: AC-FR-003-01')
+        edit(y, 'autonomy: HL1', 'autonomy: HL2')
+        edit(y, '  - id: FR-004\n    type: functional', '  - id: FR-005\n    type: functional\n    statement: "The ERP shall log every posting."\n    status: draft\n  - id: FR-004\n    type: functional')
+        text = y.read_text(encoding='utf-8')
+        text = text.replace('verification: test\n    status: draft\n    acceptance:\n      - id: AC-NFR-001-01', 'verification: test\n    status: withdrawn\n    acceptance:\n      - id: AC-NFR-001-01')
+        y.write_text(text, encoding='utf-8')
+        code, out = run('diff', root, '--from', '1.0.0')
+        self.assertEqual(code, 0, out)
+        report = (root / '1-requirements/_build/diff-1.0.0..current.md').read_text(encoding='utf-8')
+        self.assertIn('FR-005', report.split('## Withdrawn')[0])  # added
+        self.assertIn('NFR-001', report.split('## Withdrawn')[1].split('## Modified')[0])
+        self.assertIn('### FR-003 - MAJOR (priority)', report)
+        self.assertIn('### AG-001 - MAJOR (autonomy)', report)
+        self.assertIn('## Impact', report)
+        self.assertIn('AC-FR-003-01', report)
+
+    def test_diff_missing_version_is_exit_2(self):
+        root = self.project()
+        self.assertEqual(run('diff', root, '--from', '9.9.9')[0], 2)
+
+
+class PodTests(Base):
+    def test_valid_pod_scope(self):
+        root = self.project()
+        code, found = self.codes(root, 'pod', strict=True)
+        self.assertEqual((code, found), (0, {}))
+
+    def test_p002_p003_p006_and_p001(self):
+        root = self.project()
+        wf = root / '2-pod/workflows/workflows.yaml'
+        edit(wf, 'kind: human_request', 'kind: analysis')
+        edit(wf, 'read_back: query the ERP document and compare it with the approved record', 'read_back: n/a')
+        edit(wf, 'stories: [ST-001]', 'stories: [ST-099]')
+        up = root / '2-pod/upload'
+        (up / 'sub').mkdir()
+        (up / 'sub/x.md').write_text('x', encoding='utf-8')
+        (up / 'flow.png').write_bytes(b'png')
+        (up / 'note.md').write_text('see [other](folder/other.md) and [ok](ontology-invoice.md)', encoding='utf-8')
+        edit(root / 'pod-project.yaml', 'G2: open', 'G2: approved 2026-02-01 Owner')
+        code, found = self.codes(root, 'pod')
+        self.assertEqual(code, 1)
+        self.assertEqual(len(found['P002']), 2)
+        self.assertTrue(any('subfolder' in f['message'] for f in found['P003']))
+        self.assertTrue(any('png' in f['message'] for f in found['P003']))
+        self.assertTrue(any('bare filename' in f['message'] for f in found['P003']))
+        self.assertEqual(found['P006'][0]['id'], 'G2')
+        self.assertEqual(found['P001'][0]['id'], 'WF-001')
+
+    def test_p005_harness_gaps(self):
+        root = self.project()
+        edit(root / '2-pod/harness.md', '| GS-001 | guide | Matching rule | FM-001 |\n| GS-002 | sensor | Read-back check | FM-001 |', '| GS-001 | guide | Matching rule | none |')
+        edit(root / '2-pod/harness.md', '| G Governance | approval gate | approval-bypass test |\n', '')
+        code, found = self.codes(root, 'pod')
+        self.assertEqual(found['P005'][0]['id'], 'Governance')
+        self.assertTrue(any(f['id'] == 'FM-001' and f['severity'] == 'warning' for f in found['P005']))
+
+    def test_check_all_and_json(self):
+        root = self.project()
+        code, out = run('check', root, '--scope', 'all', '--json')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(set(json.loads(out)['results']), {'research', 'spec', 'pod'})
+
+    def test_upload_extensions_and_pdf_warning(self):
+        root = self.project()
+        up = root / '2-pod/upload'
+        (up / 'flow.bpmn').write_text('x', encoding='utf-8')
+        (up / 'policy.pdf').write_bytes(b'%PDF')
+        code, found = self.codes(root, 'pod')
+        sev = {f['id']: f['severity'] for f in found['P003']}
+        self.assertEqual(sev, {'flow.bpmn': 'error', 'policy.pdf': 'warning'})
+
+
+class HandoverTests(Base):
+    TEMPLATE = '<html><title>{{TITLE}}</title><nav>{{NAV}}</nav><p>{{SUBTITLE}}</p><div>{{HERO}}</div><i>{{GENERATED}}</i><script type="application/json" id="d">{{DOCS_JSON}}</script></html>'
+
+    def skill_layout(self, with_template=True):
+        skill = self.tmp / 'skill'
+        (skill / 'scripts').mkdir(parents=True)
+        shutil.copy(PODKIT, skill / 'scripts/podkit.py')
+        if with_template:
+            (skill / 'assets').mkdir()
+            (skill / 'assets/handover-template.html').write_text(self.TEMPLATE, encoding='utf-8')
+        return skill / 'scripts/podkit.py'
+
+    def test_handover_builds_html_via_vendored_layout(self):
+        root = self.project()
+        (root / '1-requirements/diagrams').mkdir()
+        (root / '1-requirements/diagrams/ctx.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding='utf-8')
+        (root / '1-requirements/diagrams/flow.html').write_text('<html><body>"flow"</body></html>', encoding='utf-8')
+        edit(root / '1-requirements/prd.md', '*Figure 1 - Pod overview.*', '![Context](diagrams/ctx.svg)\n\n![Flow](diagrams/flow.html)\n\nEnd </script> text\n\n*Figure 1 - Pod overview.*')
+        script = self.skill_layout()
+        proc = subprocess.run([sys.executable, '-I', str(script), 'handover', str(root), '--title', 'My <pack>'], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        html_text = (root / 'handover/handover.html').read_text(encoding='utf-8')
+        self.assertIn('Invoice Pod PRD', html_text)
+        self.assertIn('Invoice Pod functional design', html_text)
+        self.assertIn('My &lt;pack&gt;', html_text)
+        for ph in ('TITLE', 'SUBTITLE', 'NAV', 'HERO', 'DOCS_JSON', 'GENERATED'):
+            self.assertNotIn('{{%s}}' % ph, html_text)
+        self.assertEqual(html_text.count('</script>'), 1)  # embedded text cannot close the script
+        self.assertIn('data:image/svg+xml;base64,', html_text)
+        self.assertIn('srcdoc=', html_text)
+        data = json.loads(re.search(r'id="d">(.*)</script>', html_text, re.S).group(1))
+        self.assertEqual([d['id'] for d in data][:2], ['prd', 'user-matrix'])
+        self.assertIn('</script>', data[0]['markdown'])
+
+    def test_handover_without_template_exits_2(self):
+        root = self.project()
+        script = self.skill_layout(with_template=False)
+        proc = subprocess.run([sys.executable, '-I', str(script), 'handover', str(root)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('template not found', proc.stderr)
+
+    def test_handover_with_real_shared_template(self):
+        template = REPO / 'shared/podkit/assets/handover-template.html'
+        if not template.is_file():
+            self.skipTest('shared template not written yet')
+        root = self.project()
+        code, out = run('handover', root, '--include', 'prd,fds,user-matrix')
+        self.assertEqual(code, 0, out)
+        text = (root / 'handover/handover.html').read_text(encoding='utf-8')
+        for ph in ('TITLE', 'SUBTITLE', 'NAV', 'HERO', 'DOCS_JSON', 'GENERATED'):
+            self.assertNotIn('{{%s}}' % ph, text)
+        for title in ('Invoice Pod PRD', 'Invoice Pod functional design', 'User and role matrix'):
+            self.assertIn(title, text)
+        self.assertIn('class="nav-link" href="#doc-prd"', text)
+        self.assertIn('<dl class="facts">', text)
+        self.assertIn('chip gate approved', text)
+        self.assertIn('Invoice exceptions demo', text)
+        self.assertEqual(text.count('</script>'), template.read_text(encoding='utf-8').count('</script>'))
+
+    def test_hostile_gate_value_cannot_inject_markup(self):
+        root = self.project()
+        edit(root / 'pod-project.yaml', 'D2: open', "D2: 'x\"><svg/onload=alert(1)>'")
+        script = self.skill_layout()
+        proc = subprocess.run([sys.executable, '-I', str(script), 'handover', str(root)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        text = (root / 'handover/handover.html').read_text(encoding='utf-8')
+        self.assertNotIn('<svg', text)
+        self.assertIn('chip gate unknown', text)
+        self.assertNotIn('sandbox="allow-scripts"', text)
+
+    def test_unknown_volume_is_exit_2(self):
+        root = self.project()
+        self.assertEqual(run('handover', root, '--include', 'nope')[0], 2)
+
+
+class CliTests(Base):
+    def test_runs_isolated(self):
+        proc = subprocess.run([sys.executable, '-I', str(PODKIT), '--help'], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn('handover', proc.stdout)
+
+    def test_not_a_project_is_exit_2(self):
+        self.assertEqual(run('status', self.tmp)[0], 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

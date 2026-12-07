@@ -4,14 +4,44 @@ All artifacts: UTF-8 markdown + YAML frontmatter. Frontmatter = machine contract
 
 ## Contents
 
-- Repository layout
+- Project layout
+- Upload set (flat — no subfolders)
 - Common frontmatter
 - Per-artifact fields
 - Runtime trace records
 - Validation rules
 - Target boundary
 
-## Repository layout (flat — no subfolders)
+## Project layout
+
+A Pod built inside an Agensia Harness Lifecycle project keeps its Phase 2–5 files in fixed folders. The full tree, ownership and rules are in [project-layout.md](project-layout.md). Compact view of the make-pod folders:
+
+```
+<project-root>/
+├── 2-pod/
+│   ├── pod-spec.md  harness.md  process.md  pod-charter.md  sipoc-raci.md
+│   ├── data-connector.md  role-binding.md
+│   ├── ontology/ontology-<outcome>.md      # authoring view of each pack
+│   ├── workflows/workflows.yaml            # Workflow registry (agensia-workflows/1)
+│   └── upload/…                            # flat upload set, exactly as uploaded
+├── 3-verify/
+│   ├── goldens/goldens-<outcome>.md
+│   ├── runs/YYYYMMDD-<run>.md              # run records with readiness metadata
+│   └── verification-log.md
+├── 4-operate/
+│   ├── pod-contract.md  deployment-handoff.md  operating-playbook.md
+│   └── trace-ledger.md
+└── 5-evolve/
+    ├── cr-log.md  change-requests/CR-###.md
+    ├── steering-log.md
+    └── hl-history.md
+```
+
+Project documents may use project-relative links. Only the upload set and the references inside uploaded sources must be flat bare filenames. Without a project folder, use the flat list in the next section.
+
+## Upload set (flat — no subfolders)
+
+The upload set is `2-pod/upload/` in a project, or the single working folder in legacy use. The names below are the naming list for uploaded sources and for legacy flat repositories. `podkit init` leaves a `.gitkeep` in `2-pod/upload/` so the empty folder survives sync tools; it is not part of the upload set and `podkit check` ignores dotfiles.
 
 ```
 <company-process-repo>/
@@ -36,20 +66,21 @@ All artifacts: UTF-8 markdown + YAML frontmatter. Frontmatter = machine contract
 ├── pod-contract-<slug>.md        # playback log + signed design agreement (TOGAF G)
 ├── discovery-brief-<slug>.md     # research-pod Step 1: brief, claim register, clarification log
 ├── discovery-playback-<slug>.md  # research-pod Step 1: client confirm-or-correct playback
-├── prd-<slug>.md                 # spec-pod Step 2: RP-01 Pod requirements document
-├── fds-<slug>.md                 # spec-pod Step 2: RP-02 functional design (swimlanes, RACI, permissions)
-├── output-spec-<slug>.md         # spec-pod Step 2: RP-03 wireframes, document, chart and output specs
-├── story-workflows-<slug>.md     # spec-pod Step 2: RP-04 story-workflow cards
-├── acceptance-plan-<slug>.md     # spec-pod Step 2: RP-05 acceptance and evaluation plan
-├── rtm-<slug>.md                 # spec-pod Step 2: RP-06 traceability matrix
-├── baseline-<slug>.md            # spec-pod Step 2: RP-07 baseline B1 record and manifest
+├── prd-<slug>.md                 # 1.3 legacy name, spec-pod Step 2 (1.4: RP-01 PRD)
+├── user-matrix-<slug>.md         # 1.3 legacy name (1.4: RP-02 User and Role Matrix)
+├── fds-<slug>.md               # 1.3 legacy name (1.4: RP-03 FDS: swimlanes, RACI, permissions)
+├── output-spec-<slug>.md         # 1.3 legacy name (1.4: RP-04 output specs)
+├── story-workflows-<slug>.md     # 1.3 legacy name (1.4: RP-05 story cards)
+├── acceptance-plan-<slug>.md     # 1.3 legacy name (1.4: RP-06 acceptance plan)
+├── rtm-<slug>.md                 # 1.3 legacy name (1.4: RP-07 traceability)
+├── baseline-<slug>.md            # 1.3 legacy name (1.4: RP-08 baseline B1 record and CR log)
 ├── cr-log-<slug>.md              # spec-pod change requests against the baseline
 ├── data-object-<slug>.md
 ├── system-<slug>.md
 └── decisions-log.md              # append-only ADRs
 ```
 
-**Flat means flat.** Every cross-reference between artifacts is a bare filename in this directory — `as9100.md`, never `./ontology/as9100.md` or `standards/as9100.md`. Names must be unique repo-wide: standards take the instrument's short name and are shared across packs; pack-local sources are suffixed with the outcome slug.
+**Flat means flat.** Every cross-reference between uploaded sources is a bare filename in this directory — `as9100.md`, never `./ontology/as9100.md` or `standards/as9100.md`. Names must be unique repo-wide: standards take the instrument's short name and are shared across packs; pack-local sources are suffixed with the outcome slug.
 
 Link chain: `capability ─contains→ process ─governed-by→ harness ─deployed-as→ pod ─knows-via→ ontology ─proven-by→ golden-set`.
 
@@ -117,7 +148,7 @@ timestamp: ""
 9. Every ontology pack has a named `owner` and a `review_due` date; every source item in Part 1E has an authority rank 1–5.
 10. Every competency question in Part 1A maps to ≥1 source item, or is listed as a coverage gap in Open items.
 11. No `.drawio`/diagram file appears in an upload set.
-12. Every file reference in any artifact is a bare filename — no `./`, no folder segment, no absolute path. Filenames are unique repo-wide.
+12. Every file reference inside the upload set, and every reference inside an uploaded source, is a bare filename — no `./`, no folder segment, no absolute path. Filenames are unique across the upload set. (Project documents outside the upload set may use project-relative paths.)
 13. Every outcome has exactly one golden set; every golden set names one `serves_outcome` and references an existing ontology pack for that same outcome.
 14. No pod-spec may be `active` while any of its golden sets has `baseline_run: none`, an unsigned goal (`signed_by` empty), or no `target` and `floor`.
 15. Run-log rows are append-only. Every row records golden-set version, pack version, harness version, model + provider version, `b`, `c`, verdict and gate decision.
@@ -128,6 +159,11 @@ timestamp: ""
 20. A pod-spec changed after G8 returns to `draft`, and the gates its change touches reopen.
 21. Every outcome has all seven framework coverage rows, linked to canonical requirements and verification cases or explicit Open items; no framework label implies an approval or permission.
 22. A required control is `verified` only with observed enforcement/state evidence for the relevant configuration/version. Unverified required controls and unrun baselines prevent claiming the dependent capability is ready for go-live; a draft or reviewed design may record them as pending.
+23. `workflows.yaml` integrity: every reference resolves (outputs, stories, requirements, checkpoints, tests), and every irreversible or consequential write task has a preceding `human_request` and a recorded read-back (podkit P001, P002).
+24. The upload folder is flat, holds no diagrams and has unique filenames (podkit P003). Diagram and image formats (`.png .jpg .jpeg .gif .webp .svg .drawio .bpmn .vsdx .mmd .html`) are errors; `.pdf` gives a warning (confirm it is a source, not a diagram).
+25. `harness.md` contains the ETCLOVG layers table with all seven layers and a guides and sensors register (GS ids). Every failure mode (FM-###) from research appears in at least one guide row and one sensor row; one-sided coverage is an open item (podkit P005).
+26. Every run record carries readiness metadata, checked before the run; a run with stale readiness is not a measurement of the Pod.
+27. Every steering-log entry references an FM id and, where a control is created or changed, the GS id.
 
 The Operating playbook records each applicable component, trigger, scoped inputs, output/destination, authority, status/evidence, stop/recovery owner and bound sequential prompts. Include data/transition contracts, dashboard freshness, diagnostics and acceptance checks; unverified controls remain blocked.
 

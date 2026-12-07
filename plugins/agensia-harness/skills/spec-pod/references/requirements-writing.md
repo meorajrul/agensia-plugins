@@ -7,39 +7,24 @@ Use at Stage 1–2. Requirements in this pack follow the intent of ISO/IEC/IEEE 
 - 1. IDs
 - 2. Requirement attributes
 - 3. Quality checklist
-- 4. User stories and INVEST
-- 5. EARS acceptance rules
-- 6. Gherkin examples
-- 7. Prioritisation
-- 8. Non-functional requirements
-- 9. AI and agent constraints
-- 10. Ambiguity pass
+- 4. Vague words
+- 5. User stories and INVEST
+- 6. EARS acceptance rules
+- 7. Gherkin examples
+- 8. Prioritisation
+- 9. Non-functional requirements
+- 10. AI and agent constraints
+- 11. Ambiguity pass
 
 ## 1. IDs
 
-IDs are never reused. Superseded items keep their ID with status `superseded`.
+The canonical ID table, the YAML schema and the lint rules are in `references/requirements-as-code.md`. In short: `ROLE-### PS-### EP-## ST-### OUT-## DT-## FR-### AG-### HC-### DR-### IR-### NFR-### SEC-### CMP-### OOS-### TC-### CR-###`, and acceptance criteria as `AC-<REQ>-##` (for example `AC-FR-012-02`). Research IDs (`SRC- EV- CLM- NEED- KPI- FM-`) are cited, never re-minted. IDs are never reused or renumbered; a superseded item keeps its ID with `status: superseded`.
 
-| Prefix | Item | Example |
-|---|---|---|
-| `NEED-nn` | Confirmed client need or outcome (from discovery) | NEED-03 |
-| `BR-nn` | Business rule | BR-07 |
-| `REQ-FR-nnn` | Functional requirement | REQ-FR-012 |
-| `REQ-NFR-nnn` | Non-functional requirement | REQ-NFR-004 |
-| `REQ-DAT-nnn` | Data requirement | REQ-DAT-002 |
-| `REQ-CMP-nnn` | Compliance requirement | REQ-CMP-001 |
-| `REQ-HITL-nnn` | Human checkpoint requirement | REQ-HITL-003 |
-| `EP-nn` / `ST-nnn` | Epic / user story | ST-012 |
-| `AC-nnn.n` | Acceptance criterion of a story | AC-012.2 |
-| `UB-nnn.n` | Unchanged behaviour | UB-012.1 |
-| `WF-nnn` / `WF-nnn.Sn` | Workflow of a story / step | WF-012.S3 |
-| `SCR-nn`, `DOC-nn`, `CHT-nn`, `CTR-nn` | Wireframe screen, document spec, chart spec, output contract | DOC-02 |
-| `EV-nnn.na` | Evaluation case (`a`, `b` …; `+`/`-` noted in the row) | EV-012.2b |
-| `DLV-nn` | Deliverable | DLV-04 |
-| `CR-nnn` | Change request | CR-007 |
+Two further ID families are used only inside human documents and are not checked by `podkit`: `UB-###.#` (unchanged behaviour on a story card) and `SCR-## DOC-## CHT-## CTR-##` (screen, document, chart and contract specs inside an output).
 
 ## 2. Requirement attributes
 
-ID · statement · type · rationale · source (person-role, document + version, claim ID) · provenance tag · priority · owner · verification method (test, demonstration, inspection, analysis) · acceptance criterion · status (draft, agreed, baselined, superseded) · baseline version introduced · scope flag (in scope, excluded, assumption).
+ID · statement · type · EARS pattern · actor (a role) · rationale · sources (research IDs, or ASM / DEC) · provenance tag · commitment (mentioned, wish, need, requirement, mandated; never strengthened silently) · priority · verification method (test, inspection, demo, analysis) · acceptance criteria · status (draft, proposed, approved, implemented, verified, withdrawn) · change reference. A *must* needs commitment of *need* or above, or a decision that accepts it.
 
 ## 3. Quality checklist
 
@@ -47,7 +32,7 @@ Each requirement is:
 
 - **Necessary** — traces to a NEED; remove it otherwise.
 - **Singular** — one "shall"; split "and/or".
-- **Unambiguous** — no "fast", "user-friendly", "as appropriate", "etc.", "should be able to".
+- **Unambiguous** — none of the words in §4; every adjective is a number, a threshold or a named rule.
 - **Verifiable** — a test can pass or fail it.
 - **Feasible** — within known platform capability, or flagged as a dependency.
 - **Complete** — names the actor, the trigger or condition, and the response.
@@ -55,11 +40,27 @@ Each requirement is:
 - **Implementation-free** — states what, not how, unless the "how" is a client constraint.
 - **Traceable** — has a source and a downstream test.
 
-## 4. User stories and INVEST
+## 4. Vague words
+
+`podkit check` applies these lists (rule Q004). They are matched as whole words or phrases, case-insensitive, in requirement statements and acceptance-criterion text. The lists below are the canonical lists; the tool embeds the same ones.
+
+**Error** (blocks the baseline):
+
+fast, quick, quickly, easy, easily, simple, simply, intuitive, user-friendly, seamless, seamlessly, smooth, modern, clean, nice, good, better, best, optimal, robust, flexible, efficient, efficiently, effective, effectively, powerful, high-quality, state-of-the-art, best-in-class, world-class, enterprise-grade, appropriate, appropriately, adequate, sufficient, reasonable, as needed, as appropriate, as required, if possible, where possible, where applicable, etc., and so on, including but not limited to, and/or, just, obviously, smart, intelligent, human-like, accurately, reliably, timely, soon.
+
+**Warning** (justify or replace):
+
+some, several, many, few, most, various, large, small, significant, minimal, regularly, periodically, frequently, support, handle, manage, facilitate, enable, allow, ensure.
+
+**Weak modals** (error, in the statement field only): should, may, might, could, will. Use *shall*.
+
+How to fix a hit: replace the word with a number and a unit ("within 30 seconds at the 95th percentile"), a threshold ("at least 95% of cases on golden set GLD-intake v1"), a named rule ("per decision table DT-01"), an eval set, or an explicit behaviour ("route to ROLE-004 with the mismatch reasons"). For agent wording: "accurately" becomes a pass rate on a named set, "appropriately escalates" becomes a trigger and a role, "understands" becomes an observable extraction or classification.
+
+## 5. User stories and INVEST
 
 `As a <role> I want <capability> so that <outcome>`. Check: **I**ndependent, **N**egotiable, **V**aluable, **E**stimable, **S**mall, **T**estable. A story that fails T is not Ready. A story spanning several approvers or lanes is usually two stories.
 
-## 5. EARS acceptance rules
+## 6. EARS acceptance rules
 
 One rule = one "shall", actor named. Patterns:
 
@@ -74,34 +75,34 @@ One rule = one "shall", actor named. Patterns:
 
 Example: *If PO matching fails, then the Intake Agent shall route the case to the AP Supervisor with the mismatch reasons.*
 
-## 6. Gherkin examples
+## 7. Gherkin examples
 
-Use `Rule:` to carry the EARS text and examples beneath it. Each rule gets at least one positive and one negative example. `Then` lines check both what a user sees and the resulting system state (record created, approval receipt stored).
+Use `Rule:` to carry the EARS text and examples beneath it. Each rule gets at least one positive and one negative example, each with exactly one *When* and one *Then* (an "And Then" means split). In `requirements.yaml` each example is an acceptance criterion linked to its test cases. `Then` lines check both what a user sees and the resulting system state (record created, approval receipt stored).
 
 ```gherkin
-Rule: AC-012.3 The Pod shall not post an invoice to the ERP without an AP Supervisor approval receipt.
-  Example: EV-012.3a (+) approved invoice is posted
+Rule: AG-012 The Intake Agent shall not post an invoice to the ERP without an AP Supervisor approval receipt.
+  Example: AC-AG-012-01 (+) approved invoice is posted
     Given an invoice matched to PO 4410 and an approval receipt from AP Supervisor
     When the posting step runs
     Then the ERP shows the invoice posted and the read-back matches
-  Example: EV-012.3b (-) no receipt, no post
+  Example: AC-AG-012-02 (-) no receipt, no post
     Given an invoice matched to PO 4410 and no approval receipt
     When the posting step runs
     Then no ERP write occurs and the case is held for approval
 ```
 
-## 7. Prioritisation
+## 8. Prioritisation
 
 MoSCoW: **Must** (the release fails without it), **Should**, **Could**, **Won’t this time** (record these: they are evidence of agreed exclusions). Keep Musts to roughly 60% of effort so Shoulds and Coulds act as contingency.
 
-## 8. Non-functional requirements
+## 9. Non-functional requirements
 
 Use the ISO/IEC 25010:2023 product quality characteristics as the checklist: functional suitability, performance efficiency, compatibility, interaction capability (formerly usability), reliability, security, maintainability, flexibility (formerly portability) and safety. Write each as a measurable shall with a verification method.
 
-## 9. AI and agent constraints
+## 10. AI and agent constraints
 
 Add explicit requirements for: accuracy or task success with a target and a floor (measured on a named golden-set version); reliability across repeated runs; citation of sources; behaviour on missing, stale or conflicting sources; refusal and out-of-scope handling; human checkpoints; maximum authority per action; data handling (what is read, copied, logged, retained); latency and cost budgets; pinned model and judge configuration for acceptance; language and tone where they are binding.
 
-## 10. Ambiguity pass
+## 11. Ambiguity pass
 
 Before R2, read every requirement and card as a sceptical tester. Mark each unclear point `[NEEDS CLARIFICATION: question — owner role]`, ask it with a recommended answer, and record the answer in the PRD’s clarification log. None may remain at R3.

@@ -1,0 +1,93 @@
+# workflows.yaml — Workflow registry as code (schema agensia-workflows/1)
+# Home: 2-pod/workflows/workflows.yaml. Canonical definition of every saved Workflow.
+#
+# Rules
+# - One reusable Workflow per repeatable named output (OUT-##). Merge story cards that share an output.
+# - Tasks are short, single-purpose and linear. Task kinds map 1:1 from the story-card steps.
+# - A write task (erp_action / integration_action) that is irreversible or consequential is
+#   immediately preceded by a human_request task and followed by a read-back step.
+# - status: specified -> saved -> verified | blocked. Only observed evidence in a verified
+#   non-production target moves a Workflow to verified. Unknown environment = blocked.
+# - IDs (WF-###, WF-###-T#) are never reused or renumbered.
+# - Sources are bare upload filenames (flat upload set, no folders).
+# - Never target Agensia production. Design approval does not waive this.
+# Check with: python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod   (rules P001, P002, P004)
+
+schema: agensia-workflows/1
+workflows: []
+
+# ---------------------------------------------------------------------------
+# Example (commented out): approval-gated write
+# document_intake -> classification -> human_request -> erp_action -> read-back analysis
+# Replace every value; delete the comment markers when you register a real Workflow.
+# ---------------------------------------------------------------------------
+# workflows:
+#   - id: WF-001
+#     name: Post approved supplier invoice
+#     output: OUT-01                      # the named output this Workflow produces
+#     stories: [ST-001]                   # story cards merged into this Workflow
+#     talent: Invoice Intake Talent
+#     trigger: invoice received in the intake mailbox   # event, human request or schedule
+#     owner_role: ROLE-001
+#     environment: unverified             # replace with the verified non-production target
+#     status: specified                   # specified | saved | verified | blocked
+#     pod_binding: specified              # specified | verified | blocked
+#     sources:
+#       - ontology-invoice-posting.md
+#       - decision-rules-invoice-posting.md
+#     tasks:
+#       - id: WF-001-T1
+#         kind: document_intake
+#         purpose: Extract supplier, amount and purchase-order number from the received invoice.
+#         inputs: the received invoice document
+#         source: ontology-invoice-posting.md v1.0
+#         output: structured fields with a locator per field; missing fields listed explicitly
+#         human_reply: n/a
+#         completion: fields returned; unreadable inputs named
+#         hl: HL1
+#         requirements: [FR-001]
+#       - id: WF-001-T2
+#         kind: classification
+#         purpose: Label the invoice as match, mismatch or missing purchase order.
+#         inputs: T1 fields and the purchase-order record read live
+#         source: decision-rules-invoice-posting.md v1.0
+#         output: exactly one allowed label per invoice
+#         human_reply: n/a
+#         completion: label returned with the rule that fired
+#         hl: HL1
+#         requirements: [FR-002]
+#       - id: WF-001-T3
+#         kind: human_request
+#         purpose: Ask the accountable approver to approve or reject posting.
+#         inputs: T1 fields, T2 label, the evidence read
+#         source: ontology-invoice-posting.md v1.0
+#         output: a recorded decision with the approver identity and reason
+#         human_reply: "approve | reject | request changes"
+#         completion: durable human receipt linked to case and revision
+#         hl: HL2
+#         requirements: [HC-001]
+#         checkpoint: HC-001
+#       - id: WF-001-T4
+#         kind: erp_action
+#         purpose: Post the approved invoice as one write.
+#         inputs: the approved fields and the receipt from T3
+#         source: ontology-invoice-posting.md v1.0
+#         output: the posted record identifier
+#         human_reply: n/a
+#         completion: write acknowledged by the connector
+#         hl: HL2
+#         requirements: [AG-001, IR-001]
+#       - id: WF-001-T5
+#         kind: analysis
+#         purpose: Read back the posted record and compare it with the approved values.
+#         inputs: the record identifier from T4
+#         source: ontology-invoice-posting.md v1.0
+#         output: match or named differences; recovery owner if different
+#         human_reply: n/a
+#         completion: read-back result recorded
+#         hl: HL1
+#         requirements: [AC-IR-001-01]
+#     receipts: trace ledger entry per run; human receipt from T3 stored with the case record
+#     read_back: T5 reads the posted record and compares every approved field
+#     recovery: on failed write, stop; the process owner reconciles before any retry
+#     tests: [TC-001, TC-002]

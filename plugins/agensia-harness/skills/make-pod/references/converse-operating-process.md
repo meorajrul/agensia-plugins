@@ -4,6 +4,19 @@
 
 Use at G0 to identify dependencies, G3–G6 to define controls and data, and G8 to prepare the operating handoff. This is a client-neutral design and acceptance procedure. It adds no permissions and does not replace G0–G8. Pair with [copy-and-paste prompts](converse-prompt-playbook.md).
 
+## Contents
+
+- 1. Define the process before the Pod
+- 2. Establish the data contract
+- 3. Verify access before dependent work
+- 4. Construct and persist consistently
+- 5. Human decisions within chat
+- 6. Central workspace and dashboard contract
+- 7. Allocate work to platform components
+- 8. Diagnostics and repeatable acceptance
+- Workflow acceptance
+- Operate and evolve
+
 ## 1. Define the process before the Pod
 
 Map SIPOC or BPMN first; use RACI and the supplied enterprise operating model to distinguish human appointments from AI responsibilities. Record beneficiary, accountable owner, trigger, named output, success criteria, stages, exceptions, evidence and next actor. Select the smallest useful end-to-end case. Separate the normal path from missing evidence, rejected, changes requested, expired and integration failure paths. Define precedence: missing mandatory evidence cannot be disguised by a favourable recommendation.
@@ -93,3 +106,14 @@ Record findings in the existing Kanban: ID, lane, expectation, observation, envi
 ## Workflow acceptance
 
 Use the [Workflow execution contract](workflow-execution-contract.md) before expanding configuration. Prove actual content reading separately from Connected/source-association/open-handle states. Compare the same bounded action in native chat and the exact Workflow; a chat read pass does not pass Workflow authorisation. Inspect each saved task's Sources and Pods independently; builder narrative does not establish bindings, type or enforced stopping. Definition publication, run authority and runtime acceptance remain separate. Preserve valid decisions while resolving retrieval failures. Unresolved read gates and Desk returns are blocked, not completed business stages.
+
+## Operate and evolve
+
+After G8 the Pod is operated and improved through records, not memory. These are design patterns for the operating handoff; they add no permissions.
+
+- **Trace ledger** (`assets/template-trace-ledger.md`, home `4-operate/trace-ledger.md`): per run or case, what the Pod saw, decided, called and changed, what a human approved, and a completeness check. Mark unavailable telemetry Not exposed.
+- **Steering log** (`assets/template-steering-log.md`, home `5-evolve/steering-log.md`): an issue seen twice becomes an entry, promoted from note to rule text to a validator or approval gate to a golden regression case. Re-test through the promotion gate in [pod-evaluation.md](pod-evaluation.md).
+- **HL history** (`5-evolve/hl-history.md`): every harness-level change with date, skill, from and to, and the evidence and approver. An increase needs the evidence in the promotion gate.
+- **Ontology freshness review** ("doc-gardening"): at each review cadence list sources past `review_due` or `effective_to`, renew, replace or retire them, and log the review as a steering-log row. A pack past `effective_to` leaves the upload set.
+
+Changes that touch a baselined requirement go through change control first; changes to the design reopen the gates they affect.

@@ -1,0 +1,2781 @@
+#!/usr/bin/env python3
+"""podkit - project toolkit for the Agensia Harness Lifecycle.
+
+One file, Python 3.10+, standard library plus PyYAML. Run it isolated:
+
+    python3 -I scripts/podkit.py <command> [options]
+
+Commands (paths are relative to the current working directory):
+
+    init <dir> --key <slug> --title <t> --client <c> [--pod --vertical --tier --owner-role]
+        Create the project folder tree. Never overwrites; refuses if pod-project.yaml exists.
+    status <dir> [--write]
+        Print phase, gates, ID counts, check summary and the next step. --write refreshes
+        the GENERATED status block in the root README.md.
+    index <dir>
+        Parse the 0-research registers into handoff/research-index.yaml and refresh the
+        benchmark matrix block.
+    check <dir> --scope research|spec|pod|all [--strict] [--json]
+        Run the validators. Exit 0 = no errors, 1 = errors (or warnings with --strict),
+        2 = could not assess. A clean check is not approval.
+    generate <dir>
+        Rewrite the GENERATED blocks (traceability, user matrix, PRD and FDS tables and
+        Mermaid diagrams) from 1-requirements/requirements.yaml.
+    baseline <dir> --version X.Y.Z [--finalise]
+        Snapshot 1-requirements into _versions/vX.Y.Z with a sha256 receipt.
+    diff <dir> --from <version> [--to current]
+        ID-level semantic diff of requirements.yaml with an impact list.
+    handover <dir> [--out handover/handover.html] [--title T] [--include ids]
+        Build the single-file HTML handover pack from the vendored template.
+
+Exit codes for every command: 0 done, 1 refused or findings, 2 could not run.
+Everything is written as UTF-8 with LF newlines. The file is grouped by command; the
+shared helpers come first.
+
+Sections: helpers - register parsing - init - status - index - research checks -
+spec checks - pod checks - check command - generate - baseline - diff - handover - CLI.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import copy
+import datetime as dt
+import hashlib
+import html
+import json
+import mimetypes
+import re
+import shutil
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+try:
+    import yaml
+except ImportError:  # friendly message instead of a traceback
+    sys.stderr.write('podkit needs PyYAML. Install it with: pip install pyyaml\n')
+    raise SystemExit(2)
+
+LAYOUT = 'agensia-harness-lifecycle/1'
+PHASE_DIRS = ['0-research', '1-requirements', '2-pod', '3-verify', '4-operate', '5-evolve']
+RESEARCH, REQS, POD, VERIFY, OPERATE, EVOLVE = PHASE_DIRS
+REQ_FILE = 'requirements.yaml'
+WF_FILE = 'workflows.yaml'
+GATE_ORDER = ['D0', 'D1', 'D2', 'D3', 'R0', 'R1', 'R2', 'R3'] + ['G%d' % i for i in range(9)]
+
+
+class PodkitError(Exception):
+    """A user-facing failure. `code` is the process exit code (1 refused, 2 could not run)."""
+
+    def __init__(self, message, code=2):
+        super().__init__(message)
+        self.code = code
+
+
+# --------------------------------------------------------------------------- helpers
+def read(path):
+    with open(path, encoding='utf-8') as fh:
+        return fh.read()
+
+
+def write(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(text)
+
+
+def rel(path, root):
+    try:
+        return Path(path).relative_to(root).as_posix()
+    except ValueError:
+        return Path(path).name
+
+
+def natkey(s):
+    return [int(p) if p.isdigit() else p for p in re.split(r'(\d+)', str(s))]
+
+
+def now_iso():
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
+
+
+def today():
+    return dt.date.today().isoformat()
+
+
+def load_yaml(path, what=None):
+    path = Path(path)
+    if not path.is_file():
+        raise PodkitError('%s not found' % (what or path.name), 2)
+    try:
+        data = yaml.safe_load(read(path))
+    except yaml.YAMLError as exc:
+        raise PodkitError('%s is not valid YAML: %s' % (what or path.name, str(exc).splitlines()[0]), 2)
+    return data
+
+
+def project_root(arg):
+    root = Path(arg)
+    if not root.is_dir():
+        raise PodkitError('project folder not found: %s' % arg, 2)
+    return root
+
+
+def load_manifest(root):
+    data = load_yaml(root / 'pod-project.yaml', 'pod-project.yaml')
+    if not isinstance(data, dict) or not isinstance(data.get('project'), dict):
+        raise PodkitError('pod-project.yaml has no project mapping', 2)
+    return data
+
+
+def as_list(v):
+    if v is None or v == '':
+        return []
+    return list(v) if isinstance(v, (list, tuple)) else [v]
+
+
+def empty(v):
+    return v is None or (isinstance(v, (str, list, dict)) and len(v) == 0) or str(v).strip().lower() in ('null', 'none', '~')
+
+
+def truthy(v):
+    return str(v).strip().lower() in ('yes', 'true', 'y', '1')
+
+
+def words(s):
+    return len(re.findall(r'\S+', str(s or '')))
+
+
+def short(s, n=60):
+    s = re.sub(r'\s+', ' ', str(s if s is not None else '')).strip()
+    return s if len(s) <= n else s[: n - 1].rstrip() + '...'
+
+
+def pct(a, b):
+    return 'n/a' if not b else '%d%%' % round(100.0 * a / b)
+
+
+def sha256_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def gate_state(value):
+    parts = str(value if value is not None else 'open').strip().split()
+    return parts[0].lower() if parts else 'open'
+
+
+# -- masking: fenced code and HTML comments are never data -------------------------------
+FENCE_RE = re.compile(r'^\s{0,3}(```|~~~)')
+
+
+def mask(text):
+    """Blank out fenced code blocks and HTML comments, keeping line numbers stable."""
+    out, fence = [], None
+    for line in text.split('\n'):
+        m = FENCE_RE.match(line)
+        if fence:
+            out.append('')
+            if m and m.group(1) == fence:
+                fence = None
+        elif m:
+            fence = m.group(1)
+            out.append('')
+        else:
+            out.append(line)
+    joined = '\n'.join(out)
+    return re.sub(r'<!--.*?-->', lambda m: re.sub(r'[^\n]', '', m.group(0)), joined, flags=re.S)
+
+
+def strip_frontmatter(text):
+    m = re.match(r'\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)', text, re.S)
+    return (text[m.end():], m.group(1)) if m else (text, '')
+
+
+def block_pattern(name):
+    return re.compile(r'(<!-- BEGIN GENERATED:%s -->)(.*?)(<!-- END GENERATED:%s -->)' % (re.escape(name), re.escape(name)), re.S)
+
+
+def get_block(text, name):
+    m = block_pattern(name).search(text)
+    return None if not m else m.group(2).strip()
+
+
+def replace_block(text, name, content):
+    """Replace only the text between a marker pair. Returns (new_text, marker_pair_found)."""
+    pat = block_pattern(name)
+    if not pat.search(text):
+        return text, False
+    new = pat.sub(lambda m: m.group(1) + '\n' + content.strip('\n') + '\n' + m.group(3), text, count=1)
+    return new, True
+
+
+def wrap_block(name, content):
+    return '<!-- BEGIN GENERATED:%s -->\n%s\n<!-- END GENERATED:%s -->' % (name, content.strip('\n'), name)
+
+
+def md_table(headers, rows):
+    def cell(v):
+        s = '-' if v is None or v == '' else str(v)
+        return s.replace('|', '\\|').replace('\n', ' ')
+    out = ['| ' + ' | '.join(headers) + ' |', '|' + '|'.join('---' for _ in headers) + '|']
+    out += ['| ' + ' | '.join(cell(c) for c in r) + ' |' for r in rows]
+    return '\n'.join(out)
+
+
+def mm(s, n=48):
+    """Make text safe inside a double-quoted Mermaid label."""
+    s = short(s, n).replace('"', "'").replace('#', '').replace('`', "'")
+    return s
+
+
+def mid(prefix, ident):
+    return prefix + re.sub(r'\W', '_', str(ident))
+
+
+# --------------------------------------------------------------------------- register parsing
+RES_ID = {
+    'SRC': r'SRC-(?:UR|MTG|DOC|WEB|INT)-\d{3}', 'P': r'P-\d{2}', 'STK': r'STK-\d{2}', 'RQ': r'RQ-\d{2}',
+    'EV': r'EV-\d{3}', 'CLM': r'CLM-\d{3}', 'TEN': r'TEN-\d{3}', 'OQ': r'OQ-\d{3}', 'BMK': r'BMK-\d{3}',
+    'PAT': r'PAT-\d{3}', 'FM': r'FM-\d{3}', 'NEED': r'NEED-\d{3}', 'CON': r'CON-\d{3}', 'KPI': r'KPI-\d{3}',
+    'RSK': r'RSK-\d{3}', 'ASM': r'ASM-\d{3}', 'DEC': r'DEC-\d{3}', 'DIR': r'DIR-[ABC]',
+}
+KIND = {
+    'SRC': 'source', 'EV': 'evidence', 'CLM': 'claim', 'TEN': 'tension', 'OQ': 'open_question',
+    'RQ': 'research_question', 'BMK': 'benchmark', 'PAT': 'pattern', 'FM': 'failure_mode', 'NEED': 'need',
+    'CON': 'constraint', 'KPI': 'kpi', 'RSK': 'risk', 'ASM': 'assumption', 'DEC': 'decision',
+    'DIR': 'direction', 'P': 'person', 'STK': 'stakeholder',
+}
+HEAD_RE = re.compile(r'^##\s+([A-Za-z]+(?:-[A-Za-z0-9]+)+)\s*:\s*(.*?)\s*$')
+BULLET_RE = re.compile(r'^\s*[-*]\s+([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$')
+SKIP_RESEARCH_DIRS = {'inputs', '_build', 'handoff', '_concepts'}
+
+
+def id_type(ident):
+    up = str(ident).upper()
+    return 'SRC' if up.startswith('SRC-') else up.split('-')[0]
+
+
+def _unquote(s):
+    s = s.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in '"\'':
+        return s[1:-1]
+    return s
+
+
+def parse_value(raw):
+    raw = re.sub(r'\s+#(?:\s.*)?$', '', raw).strip()
+    if raw.startswith('[') and raw.endswith(']'):
+        inner = raw[1:-1].strip()
+        return [_unquote(p) for p in inner.split(',') if p.strip()] if inner else []
+    return _unquote(raw)
+
+
+def parse_blocks(text, file):
+    """Parse `## <ID>: title` + `- key: value` blocks (fences and comments ignored)."""
+    blocks, cur = [], None
+    for n, line in enumerate(mask(text).split('\n'), 1):
+        m = HEAD_RE.match(line)
+        if m:
+            raw = m.group(1)
+            if id_type(raw) in RES_ID:
+                cur = {'id': raw, 'type': id_type(raw), 'title': m.group(2), 'fields': {}, 'file': file, 'line': n}
+                blocks.append(cur)
+            else:
+                cur = None
+            continue
+        if re.match(r'#{1,6}\s', line):
+            cur = None
+            continue
+        if cur is not None:
+            b = BULLET_RE.match(line)
+            if b:
+                cur['fields'][b.group(1).lower()] = parse_value(b.group(2))
+    return blocks
+
+
+class Research:
+    """All register blocks found under 0-research (raw inputs, builds and handoff excluded)."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.base = self.root / RESEARCH
+        self.present = self.base.is_dir()
+        self.blocks = []
+        if self.present:
+            for path in sorted(self.base.rglob('*.md')):
+                parts = path.relative_to(self.base).parts
+                if parts[0] in SKIP_RESEARCH_DIRS or path.name == 'README.md':
+                    continue
+                text = read(path)
+                found = parse_blocks(text, rel(path, self.root))
+                if not found and parts[0] == 'benchmark' and len(parts) > 1 and parts[1] == 'items':
+                    fm = strip_frontmatter(text)[1]
+                    try:
+                        meta = yaml.safe_load(fm) if fm else None
+                    except yaml.YAMLError:
+                        meta = None
+                    if isinstance(meta, dict) and meta.get('id'):
+                        found = [{'id': str(meta['id']), 'type': id_type(meta['id']), 'title': str(meta.get('title', '')),
+                                  'fields': {k.lower(): v for k, v in meta.items() if k != 'id'},
+                                  'file': rel(path, self.root), 'line': 1}]
+                self.blocks += found
+        self.by_id = {}
+        self.dups = defaultdict(list)
+        for b in self.blocks:
+            if b['id'] in self.by_id:
+                self.dups[b['id']].append(b)
+            else:
+                self.by_id[b['id']] = b
+
+    def of(self, *types):
+        return [b for b in self.blocks if b['type'] in types]
+
+    def counts(self):
+        c = defaultdict(int)
+        for b in self.blocks:
+            c[b['type']] += 1
+        return dict(sorted(c.items()))
+
+    def f(self, b, key, default=''):
+        v = b['fields'].get(key, default)
+        return v
+
+
+def research_log_entries(root):
+    """Parse `date | type | summary | gate` lines from research-log.md."""
+    path = Path(root) / RESEARCH / 'research-log.md'
+    out = []
+    if path.is_file():
+        for line in mask(read(path)).split('\n'):
+            parts = [p.strip() for p in line.strip().strip('|').split('|')]
+            if len(parts) >= 3 and re.match(r'\d{4}-\d{2}-\d{2}', parts[0]):
+                out.append({'date': parts[0], 'type': parts[1], 'summary': parts[2], 'gate': parts[3] if len(parts) > 3 else ''})
+    return out
+
+
+# --------------------------------------------------------------------------- requirements model
+def load_requirements(root):
+    path = Path(root) / REQS / REQ_FILE
+    data = load_yaml(path, '%s/%s' % (REQS, REQ_FILE))
+    if not isinstance(data, dict):
+        raise PodkitError('%s/%s must be a YAML mapping' % (REQS, REQ_FILE), 2)
+    return data
+
+
+def dl(data, key):
+    """List of dict items under `key` (non-dict items are ignored; S001 reports them)."""
+    v = data.get(key)
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def by_id(items):
+    return {str(x.get('id')): x for x in items if x.get('id')}
+
+
+def role_label(data, rid):
+    r = by_id(dl(data, 'roles')).get(str(rid))
+    return '%s %s' % (rid, r.get('name', '')) if r else str(rid)
+
+
+def reqs_active(data):
+    return sorted([r for r in dl(data, 'requirements') if r.get('status') != 'withdrawn'], key=lambda r: natkey(r.get('id', '')))
+
+
+def all_acs(data):
+    out = []
+    for r in dl(data, 'requirements'):
+        for ac in r.get('acceptance') or []:
+            if isinstance(ac, dict):
+                out.append((r, ac))
+    return out
+
+
+def link_target(v):
+    """`PS-004: yes` -> ('PS-004', 'yes')."""
+    s = str(v)
+    if ':' in s:
+        a, b = s.split(':', 1)
+        return a.strip(), b.strip()
+    return s.strip(), ''
+
+
+def tc_links(data):
+    """AC id -> set of TC ids, from tests[].ac and acceptance[].tests."""
+    links = defaultdict(set)
+    for t in dl(data, 'tests'):
+        for a in as_list(t.get('ac')):
+            links[str(a)].add(str(t.get('id')))
+    for _, ac in all_acs(data):
+        for t in as_list(ac.get('tests')):
+            links[str(ac.get('id'))].add(str(t))
+    return links
+
+
+def research_status_map(root):
+    """id -> (status, commitment, tag) for research items, from registers or the index file."""
+    res = Research(root)
+    out = {}
+    for b in res.blocks:
+        out[b['id']] = (str(b['fields'].get('status', '')), str(b['fields'].get('commitment', '')), str(b['fields'].get('tag', '')))
+    if not out:
+        idx = Path(root) / RESEARCH / 'handoff' / 'research-index.yaml'
+        if idx.is_file():
+            try:
+                d = yaml.safe_load(read(idx)) or {}
+                for it in d.get('items', []):
+                    out[str(it.get('id'))] = (str(it.get('status', '')), str(it.get('commitment', '')), str(it.get('tag', '')))
+            except yaml.YAMLError:
+                pass
+    return out
+
+
+# --------------------------------------------------------------------------- init
+PHASE_README = {
+    RESEARCH: ('Phase 0 - Discover (research-pod)',
+               'Evidence-first research: what is true about the client, the process and the options, before anyone writes requirements.',
+               'inputs/ holds raw material and is never edited. Registers (sources, evidence, claims, tensions, stakeholders, open questions) hold one block per item. synthesis/ turns claims into needs, constraints, KPIs, risks and failure modes. playback/ records what the client confirmed.',
+               'Skill: research-pod. Gates D0 Intake, D1 Research plan locked, D2 Evidence and directions, D3 Playback confirmed. Run `podkit index` after edits and `podkit check --scope research` before D2.'),
+    REQS: ('Phase 1 - Specify (spec-pod)',
+           'Requirements as code: requirements.yaml is the canonical source; the human documents are rendered from it and from narrative.',
+           'requirements.yaml, prd.md, user-matrix.md, fds.md, output-specs.md, stories/, acceptance-plan.md, traceability.md, baseline/, diagrams/. GENERATED blocks are rewritten by `podkit generate`; text outside the markers is yours.',
+           'Skill: spec-pod. Gates R0 to R3. Run `podkit generate`, then `podkit check --scope spec` (add `--strict` before R3), then `podkit baseline`.'),
+    POD: ('Phase 2 - Build the Pod (make-pod)',
+          'The Pod design pack: spec, ETCLOVG harness, ontology packs, Workflow registry and the flat upload set.',
+          'pod-spec.md, harness.md, process.md, pod-charter.md, sipoc-raci.md, data-connector.md, role-binding.md, ontology/, workflows/workflows.yaml, upload/ (flat files only, exactly as uploaded), platform-fields.json.',
+          'Skill: make-pod. Gates G0 to G8. Run `podkit check --scope pod`. Note: upload/ holds a hidden .gitkeep so the empty folder survives version control; it is not part of the upload set.'),
+    VERIFY: ('Phase 3 - Verify',
+             'Owner goals, golden sets and run records that show the Pod meets its acceptance criteria.',
+             'goldens/ (blind content stays with the owner), runs/ (one record per run), verification-log.md (append-only AC and TC results with evidence).',
+             'Skill: make-pod, gate G7.'),
+    OPERATE: ('Phase 4 - Operate',
+              'What the live Pod needs to be run and observed: contract, handoff, playbook and trace ledger.',
+              'pod-contract.md (baseline B2), deployment-handoff.md, operating-playbook.md, trace-ledger.md.',
+              'Skill: make-pod, gate G8 and the handoff.'),
+    EVOLVE: ('Phase 5 - Evolve',
+             'Change control and the steering loop after launch.',
+             'cr-log.md, change-requests/CR-###.md, steering-log.md, hl-history.md.',
+             'Change control from spec-pod and make-pod. An issue seen twice becomes a steering-log entry.'),
+}
+
+REG_NOTE = ('Block grammar (read by `podkit index`): one block per item. A level-2 heading `## <ID>: <short title>` '
+            'followed by `- key: value` bullets. Lists use `[A, B]`. Unknown keys are kept. Code fences and HTML comments are never read as data.')
+
+
+def reg_header(title, purpose, required, example):
+    return ('# %s\n\n%s\n\n%s\n\nRequired keys: %s.\n\n<!--\nExample (inside a comment, so it is not read as data):\n\n%s\n-->\n'
+            % (title, purpose, REG_NOTE, required, example))
+
+
+REGISTERS = {
+    '%s/sources/source-register.md' % RESEARCH: reg_header(
+        'Source register', 'Every source (SRC-*) is defined here once. Evidence and claims point back to it.',
+        'title, type, source_role, date, accessed, location, access_level (full|notes_only|summary_only|excerpt|inaccessible), confidentiality',
+        '## SRC-DOC-001: Invoice handling policy\n- title: Invoice handling policy v3\n- type: document\n- source_role: client_document\n- date: 2026-01-05\n- accessed: 2026-01-06\n- location: inputs/client-docs/invoice-policy.pdf\n- access_level: full\n- confidentiality: client_confidential'),
+    '%s/evidence/evidence-register.md' % RESEARCH: reg_header(
+        'Evidence register', 'Short verbatim excerpts (25 words at most) with a locator.',
+        'source, locator, quote, speaker (P-## or n/a), rq',
+        '## EV-001: Exceptions take three days\n- source: SRC-MTG-001\n- locator: transcript 00:14:20\n- quote: Exceptions usually take us about three days to clear.\n- speaker: P-01\n- rq: [RQ-01]'),
+    '%s/evidence/claims.md' % RESEARCH: reg_header(
+        'Claims', 'One atomic finding per block, tied to evidence.',
+        'statement, kind, evidence, tag (OWN|DOC|SME|OBS|WEB|INF|ASM|SIM), status, commitment (mentioned|wish|need|requirement|mandated), confidence, verification, high_impact, rq',
+        '## CLM-001: Invoice exceptions take about three days\n- statement: AP clerks report exceptions typically take about three days to clear.\n- kind: current_process\n- evidence: [EV-001]\n- tag: SME\n- status: unconfirmed\n- commitment: mentioned\n- confidence: medium\n- verification: verified\n- high_impact: yes\n- rq: [RQ-01]'),
+    '%s/evidence/tensions.md' % RESEARCH: reg_header(
+        'Tensions', 'Claims that disagree or only partly overlap.',
+        'claims, assessment (conflict|condition_dependent|consistent|not_comparable), resolution (resolved|flagged_for_playback|not_applicable)',
+        '## TEN-001: Clearing time differs by team\n- claims: [CLM-001, CLM-002]\n- assessment: condition_dependent\n- resolution: flagged_for_playback'),
+    '%s/evidence/stakeholders.md' % RESEARCH: reg_header(
+        'People and stakeholder groups', 'People (P-##, by role and organisation) and groups (STK-##).',
+        'role, org',
+        '## P-01: Head of Accounts Payable\n- role: Head of Accounts Payable\n- org: client'),
+    '%s/evidence/open-questions.md' % RESEARCH: reg_header(
+        'Open questions', 'What we still do not know. A blocking question stops gate D2.',
+        'question, owner, blocking, status (open|closed), rq',
+        '## OQ-001: Who owns supplier master data?\n- question: Which team can change supplier bank details?\n- owner: Consultant (role)\n- blocking: false\n- status: open\n- rq: [RQ-02]'),
+    '%s/synthesis/prd-inputs.md' % RESEARCH: reg_header(
+        'PRD inputs', 'Needs, constraints, KPIs, risks, assumptions and decisions that Step 2 will use.',
+        'statement, claims (at least one CLM unless the tag is ASM), tag, status. KPI also needs baseline, target, unit, timeframe',
+        '## NEED-001: Clear invoice exceptions faster\n- statement: Exceptions are cleared inside one working day.\n- claims: [CLM-001]\n- tag: SME\n- status: unconfirmed\n- commitment: need'),
+    '%s/synthesis/failure-modes.md' % RESEARCH: reg_header(
+        'Failure modes', 'How the process or an agent could fail. Each one needs a guide and a sensor in the Pod harness.',
+        'description, layer (E|T|C|L|O|V|G), claims, severity',
+        '## FM-001: Wrong purchase order matched\n- description: The agent matches an invoice to the wrong purchase order.\n- layer: V\n- claims: [CLM-001]\n- severity: high'),
+    '%s/ideation/directions.md' % RESEARCH: reg_header(
+        'Candidate directions', 'Two or three candidate directions (DIR-A, DIR-B, DIR-C). Rejected ones move to _concepts/ with a kill reason.',
+        'pitch, needs, assumptions, kill_evidence, pilot, provenance (ai-suggested|consultant-chosen|client-chosen)',
+        '## DIR-A: Triage first\n- pitch: Classify and route exceptions before any automation.\n- needs: [NEED-001]\n- assumptions: [ASM-001]\n- kill_evidence: Fewer than 20 percent of exceptions are routable.\n- pilot: Four weeks on one supplier group.\n- provenance: consultant-chosen'),
+    '%s/research-brief.md' % RESEARCH: reg_header(
+        'Research brief', 'Research questions (RQ-##), scope, plan, benchmark outline and budget (gate D1).',
+        'question, coverage',
+        '## RQ-01: How are invoice exceptions handled today?\n- question: How are invoice exceptions detected, routed and cleared today?\n- coverage: current process'),
+}
+
+PLAIN_FILES = {
+    '%s/research-log.md' % RESEARCH: '# Research log\n\nAppend-only. One line per entry: `date | type | summary | gate`. Use type `not_done` for work that was planned and not done.\n\n| date | type | summary | gate |\n|---|---|---|---|\n',
+    '%s/evidence/glossary.md' % RESEARCH: '# Glossary\n\nClient terms and what they mean here.\n\n| Term | Meaning | Source |\n|---|---|---|\n',
+    '%s/benchmark/outline.yaml' % RESEARCH: '# Benchmark outline: items to compare and the fields to fill (gate D1).\nitems: []\n',
+    '%s/benchmark/fields.yaml' % RESEARCH: '# Benchmark fields. A required field that is missing needs `uncertain: <reason>` on the item.\nfields: []\n',
+    '%s/benchmark/selection-rationale.md' % RESEARCH: '# Benchmark selection rationale\n\nWhy these items were chosen and what was left out.\n',
+    '%s/benchmark/benchmark-matrix.md' % RESEARCH: '# Benchmark matrix\n\n' + wrap_block('matrix', '_Run `podkit index` to fill this table._') + '\n',
+    '%s/synthesis/problem-map.md' % RESEARCH: '# Problem map\n\nPains and causes, each tied to claims (CLM-###).\n',
+    '%s/synthesis/harnessability.md' % RESEARCH: '# Harnessability audit\n\nHow well the process can be guided and checked by an agent.\n',
+    '%s/synthesis/findings.md' % RESEARCH: '# Findings\n\nThe short list of findings the client should see.\n',
+    '%s/playback/discovery-brief.md' % RESEARCH: '# Discovery brief\n\nWritten at D2 from the registers. Uses the shared document skeleton.\n',
+    '%s/playback/validation-log.md' % RESEARCH: '# Validation log\n\nClient reply recorded per item, with evidence, at D3.\n',
+    '%s/%s' % (REQS, 'CHANGELOG.md'): '# Changelog\n\nOne entry per baselined version.\n',
+    '%s/verification-log.md' % VERIFY: '# Verification log\n\nAppend-only. One row per acceptance criterion or test result, with evidence.\n\n| date | AC / TC | result | evidence |\n|---|---|---|---|\n',
+    '%s/cr-log.md' % EVOLVE: '# Change request log\n\n| CR | date | summary | impact | decision | baseline |\n|---|---|---|---|---|---|\n',
+    '%s/steering-log.md' % EVOLVE: '# Steering log\n\nAn issue seen twice becomes an entry (STR-###) and is promoted: note, rule text, validator or gate, golden case.\n\n| STR | date | issue | promoted to |\n|---|---|---|---|\n',
+    '%s/hl-history.md' % EVOLVE: '# Harness level history\n\n| date | scope | from | to | approver role | evidence |\n|---|---|---|---|---|---|\n',
+}
+
+LEAF_DIRS = {
+    '%s/inputs/user-research' % RESEARCH: 'Your own interviews, surveys and observation notes. Raw, never edited.',
+    '%s/inputs/meetings' % RESEARCH: 'One folder per meeting: YYYYMMDD-slug/ with meeting.yaml, transcript.md and notes.md. Raw, never edited.',
+    '%s/inputs/client-docs' % RESEARCH: 'Client documents exactly as received. Never edited.',
+    '%s/inputs/web-captures' % RESEARCH: 'A snapshot of each cited web page: SRC-WEB-###-slug.md.',
+    '%s/benchmark/items' % RESEARCH: 'One file per benchmark item: BMK-###-slug.md.',
+    '%s/ideation/_concepts' % RESEARCH: 'Rejected directions, each with its kill reason.',
+    '%s/handoff' % RESEARCH: 'research-index.yaml is written here by `podkit index`. Never edit it by hand.',
+    '%s/_build' % RESEARCH: 'Check reports written by `podkit check`.',
+    '%s/stories' % REQS: 'One card per story: st-001.md, st-002.md, ...',
+    '%s/baseline' % REQS: 'baseline-record.md and references to signature evidence.',
+    '%s/diagrams' % REQS: 'Diagram sources and renders. For humans only: never uploaded to the platform.',
+    '%s/_versions' % REQS: 'Snapshots written by `podkit baseline`: vX.Y.Z/ with receipt.sha256.',
+    '%s/_build' % REQS: 'Check and diff reports.',
+    '%s/ontology' % POD: 'Ontology packs (authoring view): ontology-<outcome>.md.',
+    '%s/_build' % POD: 'Build evidence for the Pod pack: scripts, renders, check reports.',
+    '%s/goldens' % VERIFY: 'Golden sets: goldens-<outcome>.md. Blind content stays with the owner.',
+    '%s/runs' % VERIFY: 'One record per evaluation run: YYYYMMDD-run.md.',
+    '%s/change-requests' % EVOLVE: 'One file per change request: CR-###.md.',
+    'handover': 'The rendered human pack: handover.html, plus Word or PDF exports on request.',
+}
+
+
+def readme_text(folder):
+    title, purpose, contents, skill = PHASE_README[folder]
+    return '# %s\n\n**Purpose.** %s\n\n**What goes here.** %s\n\n**Skill and gates.** %s\n' % (title, purpose, contents, skill)
+
+
+def q(v):
+    return json.dumps(v if v is not None else '', ensure_ascii=False)
+
+
+def manifest_text(a):
+    gates = '\n'.join('  %s: open' % g for g in GATE_ORDER)
+    return (
+        'schema: agensia-pod-project/1\nproject:\n  key: %s\n  title: %s\n  client: %s\n  pod: %s\n  vertical: %s\n  tier: %s\n'
+        '  owner_role: %s\n  builder_is_owner: false\n  created: %s\n  layout: %s\nlifecycle:\n  phase: 0-research\n'
+        'gates:                       # open | approved YYYY-MM-DD <approver role> | waived YYYY-MM-DD <reason>\n%s\n'
+        'baselines:\n  B1: null                   # requirements, e.g. v1.0.0\n  B2: null                   # design, e.g. pod-contract v1.0\n'
+        'paths: {research: 0-research, requirements: 1-requirements, pod: 2-pod, verify: 3-verify, operate: 4-operate, evolve: 5-evolve, handover: handover}\n'
+        % (q(a.key), q(a.title), q(a.client), q(a.pod or a.key), q(a.vertical or ''), a.tier, q(a.owner_role), today(), LAYOUT, gates))
+
+
+def requirements_skeleton(a):
+    prefix = re.sub(r'[^A-Z0-9]+', '-', ('%s-%s' % (a.client, a.pod or a.key)).upper()).strip('-')
+    return (
+        'schema: agensia-requirements/1\npack:\n  key: %s\n  doc_prefix: %s\n  title: %s\n  version: 0.1.0-draft   # semver; -draft until baselined\n'
+        '  status: draft            # draft | agreed | baselined | superseded\n  tier: %s\n  owner_role: null         # a ROLE-### id once roles exist\n'
+        '  research_index: ../0-research/handoff/research-index.yaml\n  baseline: null\n'
+        'roles: []\nneeds: []        # only needs NOT already in the research index\nkpis: []\nscope:\n  in: []\n  out: []\n  unchanged: []\n'
+        'epics: []\nstories: []\noutputs: []\nprocess: []\nrequirements: []\nraci: []\npermissions: []\ndecisions: []\ntests: []\n'
+        'risks: []\nassumptions: []\ndecisions_log: []\nopen_questions: []\nwaivers: []\nsignoff: []\n'
+        % (q(a.key), q(prefix), q('%s - requirements pack' % (a.pod or a.title)), a.tier))
+
+
+WORKFLOWS_SKELETON = ('# Workflow registry (make-pod). One reusable Workflow per repeatable named output.\n'
+                      'schema: agensia-workflows/1\nworkflows: []\n')
+
+
+def status_block_text(root):
+    """Content of the GENERATED:status block (also used by `status --write`)."""
+    man = load_manifest(root)
+    proj = man['project']
+    gates = man.get('gates') or {}
+    rows = [(g, str(gates.get(g, 'open'))) for g in GATE_ORDER]
+    lines = ['**Phase:** %s' % (man.get('lifecycle') or {}).get('phase', '-'),
+             '**Project:** %s (%s) - client: %s - tier: %s' % (proj.get('title', ''), proj.get('key', ''), proj.get('client', ''), proj.get('tier', '')),
+             '', md_table(['Gate', 'Name', 'State'], [(g, GATE_NAMES[g], st) for g, st in rows]), '']
+    counts = id_counts(root)
+    lines.append(md_table(['ID type', 'Count'], sorted(counts.items(), key=lambda kv: natkey(kv[0]))) if counts else '_No registered items yet._')
+    lines += ['', '_Refreshed by `podkit status --write`. Do not edit this block._']
+    return '\n'.join(lines)
+
+
+def root_readme(a):
+    return ('# %s\n\nClient: %s. Pod: %s. Tier: %s.\n\nReading order: `0-research/` then `1-requirements/` then `2-pod/` then `3-verify/`, `4-operate/`, `5-evolve/`. '
+            'The human pack is rendered into `handover/`. Run commands as `python3 -I <skill-dir>/scripts/podkit.py <command> <project-root>`, for example `status <project-root>`, for the live board.\n\n'
+            '## Status board\n\n%s\n' % (a.title, a.client, a.pod or a.key, a.tier, wrap_block('status', '_Run `podkit status --write` to fill this block._')))
+
+
+def tree_lines(paths):
+    tree = {}
+    for p in sorted(paths):
+        node = tree
+        for part in p.split('/'):
+            node = node.setdefault(part, {})
+    out = []
+
+    def walk(node, prefix):
+        names = sorted(node, key=lambda n: (not node[n], n))
+        for i, name in enumerate(names):
+            last = i == len(names) - 1
+            out.append('%s%s%s%s' % (prefix, '`-- ' if last else '|-- ', name, '/' if node[name] else ''))
+            walk(node[name], prefix + ('    ' if last else '|   '))
+    walk(tree, '')
+    return out
+
+
+def cmd_init(args):
+    root = Path(args.dir)
+    if (root / 'pod-project.yaml').exists():
+        raise PodkitError('refusing to initialise: %s/pod-project.yaml already exists' % args.dir, 1)
+    if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', args.key or ''):
+        raise PodkitError('--key must be lower-kebab-case (letters, digits, hyphens)', 2)
+    files = {'pod-project.yaml': manifest_text(args), 'README.md': root_readme(args)}
+    for folder in PHASE_DIRS:
+        files['%s/README.md' % folder] = readme_text(folder)
+    files.update(REGISTERS)
+    files.update(PLAIN_FILES)
+    files['%s/%s' % (REQS, REQ_FILE)] = requirements_skeleton(args)
+    files['%s/workflows/%s' % (POD, WF_FILE)] = WORKFLOWS_SKELETON
+    for d, note in LEAF_DIRS.items():
+        files['%s/README.md' % d] = '# %s\n\n%s\n' % (d.split('/')[-1], note)
+    files['%s/upload/.gitkeep' % POD] = ''  # upload/ must stay a flat set of uploaded files: no README here
+    created, skipped = [], []
+    root.mkdir(parents=True, exist_ok=True)
+    for relp in sorted(files):
+        target = root / relp
+        if target.exists():
+            skipped.append(relp)
+            continue
+        write(target, files[relp])
+        created.append(relp)
+    # the status block needs the manifest on disk
+    readme = root / 'README.md'
+    if 'README.md' in created:
+        text, _ = replace_block(read(readme), 'status', status_block_text(root))
+        write(readme, text)
+    print('Created %d files in %s' % (len(created), args.dir))
+    print('\n'.join(tree_lines(created)))
+    for s in skipped:
+        print('skipped (exists): %s' % s)
+    return 0
+
+
+# --------------------------------------------------------------------------- status
+def req_counts(data):
+    c = {}
+    for key, label in (('roles', 'ROLE'), ('needs', 'NEED'), ('kpis', 'KPI'), ('epics', 'EP'), ('stories', 'ST'), ('outputs', 'OUT'),
+                       ('process', 'PS'), ('decisions', 'DT'), ('tests', 'TC'), ('risks', 'RSK'), ('assumptions', 'ASM'),
+                       ('decisions_log', 'DEC'), ('open_questions', 'OQ')):
+        n = len(dl(data, key))
+        if n:
+            c[label] = n
+    for r in dl(data, 'requirements'):
+        p = id_type(r.get('id', '?'))
+        c[p] = c.get(p, 0) + 1
+    n_ac = len(all_acs(data))
+    if n_ac:
+        c['AC'] = n_ac
+    return c
+
+
+def id_counts(root):
+    counts = dict(Research(root).counts())
+    req = Path(root) / REQS / REQ_FILE
+    if req.is_file():
+        try:
+            data = yaml.safe_load(read(req)) or {}
+            if isinstance(data, dict):
+                for k, v in req_counts(data).items():
+                    counts[k] = counts.get(k, 0) + v
+        except yaml.YAMLError:
+            pass
+    return counts
+
+
+GATE_NAMES = {
+    'D0': 'Intake', 'D1': 'Research plan locked', 'D2': 'Evidence and directions', 'D3': 'Playback confirmed',
+    'R0': 'Pack plan', 'R1': 'Outcome and scope', 'R2': 'Design review', 'R3': 'Baseline B1',
+    'G0': 'Intake', 'G1': 'Identity', 'G2': 'Skills \u2192 Talents and Outcomes', 'G3': 'Authority', 'G4': 'Escalation',
+    'G5': 'Persona, audience, format', 'G6': 'Ontology packs', 'G7': 'Golden set', 'G8': 'Emit and submission readiness',
+}
+NEXT_STEP = {
+    'D0': 'research-pod: finish intake (inputs registered, coverage grid, ranked open questions).',
+    'D1': 'research-pod: lock the research plan (RQ-##, scope, source plan, benchmark outline).',
+    'D2': 'research-pod: register sources, verify evidence, write synthesis and 2-3 directions; run `podkit check --scope research --strict`.',
+    'D3': 'research-pod: run the playback, record the client reply per item, run `podkit index`.',
+    'R0': 'spec-pod: agree the pack plan from the research index.',
+    'R1': 'spec-pod: fix the outcome and scope; fill requirements.yaml (roles, needs, process) and the PRD; run `podkit generate`.',
+    'R2': 'spec-pod: hold the design review; run `podkit check --scope spec`.',
+    'R3': 'spec-pod: run `podkit check --scope spec --strict`, collect signoff, run `podkit baseline`.',
+    'G0': 'make-pod: start the Pod pack from the baselined requirements (intake).',
+    'G1': 'make-pod: settle the Pod identity.', 'G2': 'make-pod: turn skills into Talents and Outcomes.',
+    'G3': 'make-pod: decide authority and harness levels.', 'G4': 'make-pod: define escalation.',
+    'G5': 'make-pod: set persona, audience and format.', 'G6': 'make-pod: write the ontology packs and assemble the upload set; run `podkit check --scope pod`.',
+    'G7': 'make-pod: build and run the golden set.', 'G8': 'make-pod: emit the platform fields and confirm submission readiness.',
+}
+
+
+def check_summaries(root):
+    out = []
+    for phase in PHASE_DIRS:
+        build = Path(root) / phase / '_build'
+        if build.is_dir():
+            for p in sorted(build.glob('check-*.json')):
+                try:
+                    d = json.loads(read(p))
+                    s = d.get('summary', {})
+                    out.append('%s: %s errors, %s warnings, %s info (scope %s%s)' % (rel(p, root), s.get('errors', 0), s.get('warnings', 0),
+                               s.get('info', 0), d.get('scope', '?'), ', strict' if d.get('strict') else ''))
+                except (ValueError, OSError):
+                    out.append('%s: unreadable report' % rel(p, root))
+    return out
+
+
+def cmd_status(args):
+    root = project_root(args.dir)
+    man = load_manifest(root)
+    proj, gates = man['project'], man.get('gates') or {}
+    print('Project: %s - %s' % (proj.get('key'), proj.get('title')))
+    print('Phase: %s' % (man.get('lifecycle') or {}).get('phase', '-'))
+    print('\nGates')
+    for g in GATE_ORDER:
+        if g in gates:
+            print('  %-3s %-32s %s' % (g, GATE_NAMES[g], gates[g]))
+    counts = id_counts(root)
+    print('\nCounts per ID type')
+    print('  ' + (', '.join('%s %d' % kv for kv in sorted(counts.items(), key=lambda kv: natkey(kv[0]))) or '(none)'))
+    summ = check_summaries(root)
+    print('\nCheck reports')
+    for s in summ or ['(none yet - run `podkit check`)']:
+        print('  ' + s)
+    nxt = next((g for g in GATE_ORDER if gate_state(gates.get(g, 'open')) == 'open'), None)
+    print('\nNext step: %s' % ('Gate %s %s: %s' % (nxt, GATE_NAMES[nxt], NEXT_STEP[nxt]) if nxt else 'all gates are closed'))
+    if args.write:
+        readme = root / 'README.md'
+        if not readme.is_file():
+            raise PodkitError('README.md not found; cannot write the status block', 2)
+        text, found = replace_block(read(readme), 'status', status_block_text(root))
+        if not found:
+            raise PodkitError('README.md has no GENERATED:status marker pair; add one and run again', 1)
+        write(readme, text)
+        print('Refreshed the status block in README.md')
+    return 0
+
+
+# --------------------------------------------------------------------------- index
+def research_status(root, res, gates):
+    if gate_state(gates.get('D3', 'open')) == 'approved':
+        return 'ready-for-prd'
+    d2 = gate_state(gates.get('D2', 'open')) == 'approved'
+    playback = list((root / RESEARCH / 'playback').glob('*-playback.md')) if (root / RESEARCH / 'playback').is_dir() else []
+    if d2 and playback:
+        return 'playback-pending'
+    if res.of('NEED', 'CON', 'KPI', 'FM'):
+        return 'synthesis-draft'
+    clms = res.of('CLM')
+    if clms and all(truthy(b['fields'].get('high_impact')) is False or b['fields'].get('verification') == 'verified' for b in clms):
+        return 'evidence-verified'
+    if res.of('SRC'):
+        return 'sources-registered'
+    if gate_state(gates.get('D1', 'open')) == 'approved':
+        return 'brief-locked'
+    return 'brief-draft'
+
+
+def block_refs(b):
+    refs = []
+    for k in ('evidence', 'source', 'claims', 'needs', 'rq', 'assumptions', 'speaker'):
+        refs += [str(x) for x in as_list(b['fields'].get(k)) if not empty(x) and str(x).lower() != 'n/a']
+    return refs
+
+
+def cmd_index(args):
+    root = project_root(args.dir)
+    man = load_manifest(root)
+    res = Research(root)
+    if not res.present:
+        raise PodkitError('%s/ not found' % RESEARCH, 2)
+    gates = man.get('gates') or {}
+    items = []
+    for b in sorted(res.blocks, key=lambda b: (natkey(b['type']), natkey(b['id']))):
+        f = b['fields']
+        items.append({
+            'id': b['id'], 'kind': KIND.get(b['type'], b['type'].lower()), 'title': b['title'],
+            'statement': str(f.get('statement') or f.get('question') or f.get('description') or f.get('pitch') or f.get('quote') or ''),
+            'status': str(f.get('status', '')), 'tag': str(f.get('tag', '')), 'commitment': str(f.get('commitment', '')),
+            'confidence': str(f.get('confidence', '')), 'verification': str(f.get('verification', '')),
+            'path': '%s#%s' % (b['file'].split('/', 1)[1] if '/' in b['file'] else b['file'], b['id'].lower()),
+            'refs': block_refs(b), 'superseded_by': (str(f['superseded_by']) if not empty(f.get('superseded_by')) else None),
+        })
+    claims = res.of('CLM')
+    coverage = []
+    for rq in sorted(res.of('RQ'), key=lambda b: natkey(b['id'])):
+        cl = sorted((c['id'] for c in claims if rq['id'] in as_list(c['fields'].get('rq'))), key=natkey)
+        op = sorted([c['id'] for c in claims if rq['id'] in as_list(c['fields'].get('rq')) and str(c['fields'].get('status')) in ('unconfirmed', 'outstanding')]
+                    + [o['id'] for o in res.of('OQ') if rq['id'] in as_list(o['fields'].get('rq')) and str(o['fields'].get('status', 'open')) == 'open'], key=natkey)
+        coverage.append({'rq': rq['id'], 'claims': cl, 'open': op})
+    not_done = ['%s: %s' % (e['date'], e['summary']) for e in research_log_entries(root) if e['type'] == 'not_done']
+    not_done += ['%s: %s' % (o['id'], o['fields'].get('question') or o['title']) for o in res.of('OQ') if str(o['fields'].get('status', 'open')) == 'open']
+    doc = {
+        'schema': 'agensia-research-index/1', 'generated': now_iso(), 'project': man['project'].get('key'),
+        'research_status': research_status(root, res, gates),
+        'gates': {g: str(gates.get(g, 'open')) for g in ('D0', 'D1', 'D2', 'D3')},
+        'counts': res.counts(), 'items': items, 'coverage': coverage, 'not_done': not_done,
+    }
+    out = root / RESEARCH / 'handoff' / 'research-index.yaml'
+    header = '# GENERATED by `podkit index`. Never edit by hand.\n'
+    write(out, header + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=100))
+    matrix = benchmark_matrix(root, res)
+    mpath = root / RESEARCH / 'benchmark' / 'benchmark-matrix.md'
+    text = read(mpath) if mpath.is_file() else '# Benchmark matrix\n\n' + wrap_block('matrix', '') + '\n'
+    text, found = replace_block(text, 'matrix', matrix)
+    if found:
+        write(mpath, text)
+    print('Wrote %s (%d items, status %s)' % (rel(out, root), len(items), doc['research_status']))
+    print('Refreshed %s' % rel(mpath, root))
+    return 0
+
+
+def benchmark_fields(root):
+    """Return ([(key, required)], error) from benchmark/fields.yaml."""
+    path = root / RESEARCH / 'benchmark' / 'fields.yaml'
+    if not path.is_file():
+        return [], None
+    try:
+        data = yaml.safe_load(read(path))
+    except yaml.YAMLError as exc:
+        return [], str(exc).splitlines()[0]
+    raw = data.get('fields') if isinstance(data, dict) else data
+    out = []
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            out.append((str(k), isinstance(v, dict) and truthy(v.get('required'))))
+    for it in raw if isinstance(raw, list) else []:
+        if isinstance(it, dict):
+            key = it.get('key') or it.get('name') or it.get('id')
+            if key:
+                out.append((str(key), truthy(it.get('required'))))
+        elif it:
+            out.append((str(it), False))
+    return out, None
+
+
+def benchmark_matrix(root, res):
+    fields, _ = benchmark_fields(root)
+    items = sorted(res.of('BMK'), key=lambda b: natkey(b['id']))
+    if not items:
+        return '_No benchmark items yet._'
+    keys = [k for k, _ in fields] or sorted({k for b in items for k in b['fields'] if k != 'uncertain'})
+    rows = []
+    for b in items:
+        row = ['%s %s' % (b['id'], b['title'])]
+        for k in keys:
+            v = b['fields'].get(k)
+            row.append(', '.join(map(str, v)) if isinstance(v, list) else ('?' if empty(v) else str(v)))
+        rows.append(row)
+    return md_table(['Item'] + keys, rows)
+
+
+# --------------------------------------------------------------------------- research checks
+TAGS = {'OWN', 'DOC', 'SME', 'OBS', 'WEB', 'INF', 'ASM', 'SIM'}
+WEAK_TAGS = {'INF', 'ASM', 'WEB', 'SIM'}
+STATUSES = {'unconfirmed', 'confirmed', 'contradicted', 'outstanding', 'superseded'}
+COMMIT = ['mentioned', 'wish', 'need', 'requirement', 'mandated']
+CONF = {'high', 'medium', 'low'}
+VERIF = {'pending', 'verified', 'partial', 'contradicted', 'inaccessible'}
+ACCESS = {'full', 'notes_only', 'summary_only', 'excerpt', 'inaccessible'}
+SOURCE_ROLES = {'client_stakeholder_statement', 'client_document', 'client_data', 'consultant_observation', 'vendor_marketing',
+                'vendor_case_study', 'independent_case_study', 'analyst_report', 'news_or_press', 'regulator_or_standard',
+                'academic', 'community_forum', 'agensia_internal'}
+ASSESS = {'conflict', 'condition_dependent', 'consistent', 'not_comparable'}
+RESOLUTION = {'resolved', 'flagged_for_playback', 'not_applicable'}
+_PRD = ['statement', 'claims', 'tag', 'status']
+REQUIRED = {
+    'SRC': ['title', 'type', 'source_role', 'date', 'accessed', 'location', 'access_level', 'confidentiality'],
+    'EV': ['source', 'locator', 'quote', 'speaker', 'rq'],
+    'CLM': ['statement', 'kind', 'evidence', 'tag', 'status', 'commitment', 'confidence', 'verification', 'high_impact', 'rq'],
+    'TEN': ['claims', 'assessment', 'resolution'],
+    'NEED': _PRD, 'CON': _PRD, 'RSK': _PRD, 'ASM': _PRD, 'DEC': _PRD,
+    'KPI': _PRD + ['baseline', 'target', 'unit', 'timeframe'],
+    'FM': ['description', 'layer', 'claims', 'severity'],
+    'DIR': ['pitch', 'needs', 'assumptions', 'kill_evidence', 'pilot', 'provenance'],
+}
+ENUMS = {'tag': TAGS, 'status': STATUSES, 'commitment': set(COMMIT), 'confidence': CONF, 'verification': VERIF,
+         'access_level': ACCESS, 'source_role': SOURCE_ROLES, 'assessment': ASSESS, 'resolution': RESOLUTION,
+         'layer': set('ETCLOVG'), 'provenance': {'ai-suggested', 'consultant-chosen', 'client-chosen'}}
+ENUM_STATUS_TYPES = {'CLM', 'NEED', 'CON', 'KPI', 'RSK', 'ASM', 'DEC'}
+REF_RULES = [
+    ('CLM', 'evidence', ('EV',)), ('EV', 'source', ('SRC',)), ('EV', 'speaker', ('P', 'STK')), ('EV', 'rq', ('RQ',)),
+    ('CLM', 'rq', ('RQ',)), ('DIR', 'needs', ('NEED',)), ('TEN', 'claims', ('CLM',)), ('FM', 'claims', ('CLM',)),
+    ('OQ', 'rq', ('RQ',)),
+] + [(t, 'claims', ('CLM',)) for t in ('NEED', 'CON', 'KPI', 'RSK', 'DEC', 'ASM')]
+
+
+class Findings:
+    def __init__(self):
+        self.items = []
+
+    def add(self, code, severity, id_, file, message, fix):
+        self.items.append({'code': code, 'severity': severity, 'id': id_ or '', 'file': file, 'message': message, 'fix': fix})
+
+
+def check_research(root, strict):
+    res = Research(root)
+    if not res.present:
+        raise PodkitError('%s/ not found: nothing to assess' % RESEARCH, 2)
+    F = Findings()
+    add = F.add
+    sev_strict = 'error' if strict else 'warning'
+    # R001 format and uniqueness
+    for b in res.blocks:
+        if not re.fullmatch(RES_ID[b['type']], b['id']):
+            add('R001', 'error', b['id'], b['file'], 'ID %s does not match the format for %s.' % (b['id'], b['type']),
+                'Rename it to the project ID scheme (for example %s) and update every reference.' % RES_ID[b['type']].replace('\\d', '0').replace('(?:UR|MTG|DOC|WEB|INT)', 'DOC'))
+    for ident, extra in sorted(res.dups.items()):
+        add('R001', 'error', ident, extra[0]['file'], 'ID %s is defined more than once (also in %s).' % (ident, res.by_id[ident]['file']),
+            'IDs are never reused. Keep one block and give the other a new ID, or mark the old one superseded.')
+
+    def resolve(b, key, targets):
+        for v in as_list(b['fields'].get(key)):
+            v = str(v)
+            if empty(v) or v.lower() == 'n/a':
+                continue
+            t = res.by_id.get(v)
+            if t is None:
+                add('R002', 'error', b['id'], b['file'], '%s.%s points to %s, which is not defined.' % (b['id'], key, v),
+                    'Define %s in its register or correct the reference.' % v)
+            elif t['type'] not in targets:
+                add('R002', 'error', b['id'], b['file'], '%s.%s points to %s, which is a %s, not %s.' % (b['id'], key, v, t['type'], '/'.join(targets)),
+                    'Point to an ID of type %s.' % '/'.join(targets))
+    for b in res.blocks:
+        for typ, key, targets in REF_RULES:
+            if b['type'] == typ:
+                resolve(b, key, targets)
+        sb = b['fields'].get('superseded_by')
+        if not empty(sb) and str(sb) not in res.by_id:
+            add('R002', 'error', b['id'], b['file'], '%s is superseded_by %s, which is not defined.' % (b['id'], sb), 'Define the replacing item or correct the ID.')
+    # R003 required keys and enum values
+    for b in res.blocks:
+        f = b['fields']
+        for key in REQUIRED.get(b['type'], []):
+            if key == 'claims' and b['type'] in ('NEED', 'CON', 'KPI', 'RSK', 'ASM', 'DEC') and (str(f.get('tag')) == 'ASM' or b['type'] == 'ASM'):
+                continue
+            if key not in f or empty(f[key]) and key not in ('high_impact',):
+                add('R003', 'error', b['id'], b['file'], '%s is missing required key "%s".' % (b['id'], key),
+                    'Add `- %s: <value>` to the block (see the register header for the grammar).' % key)
+        for key, allowed in ENUMS.items():
+            if key in ('status', 'tag', 'commitment', 'confidence', 'verification') and b['type'] not in ENUM_STATUS_TYPES:
+                continue
+            if key in f and not empty(f[key]) and str(f[key]) not in allowed:
+                add('R003', 'error', b['id'], b['file'], '%s has %s "%s"; allowed: %s.' % (b['id'], key, f[key], ', '.join(sorted(allowed))),
+                    'Use one of the allowed values.')
+    # R004 quote length
+    for b in res.of('EV'):
+        n = words(b['fields'].get('quote'))
+        if n > 25:
+            add('R004', 'error', b['id'], b['file'], 'Quote is %d words; the limit is 25.' % n,
+                'Cut the excerpt to the shortest span that carries the point (25 words at most) and keep the locator so the rest can be found.')
+    # R005 high-impact claims must be verified
+    for b in res.of('CLM'):
+        if truthy(b['fields'].get('high_impact')) and str(b['fields'].get('verification')) != 'verified':
+            add('R005', sev_strict, b['id'], b['file'], 'High-impact claim has verification "%s", not verified.' % b['fields'].get('verification'),
+                'Check the claim against the raw source, set verification: verified and add verified_by. Gate D2 needs this for every high-impact claim.')
+    # R006 / R007 source quality
+    def claim_sources(c):
+        out = []
+        for e in as_list(c['fields'].get('evidence')):
+            ev = res.by_id.get(str(e))
+            if ev and str(ev['fields'].get('source')) in res.by_id:
+                out.append(res.by_id[str(ev['fields'].get('source'))])
+        return out
+    for c in res.of('CLM'):
+        srcs = claim_sources(c)
+        kind = str(c['fields'].get('kind'))
+        for s in srcs:
+            if str(s['fields'].get('access_level')) in ('notes_only', 'summary_only') and kind in ('metric', 'volume'):
+                add('R006', 'warning', c['id'], c['file'], 'Metric or volume claim rests on %s, which is %s.' % (s['id'], s['fields'].get('access_level')),
+                    'Get the raw figure (document, export or recording) and re-point the evidence, or lower the confidence and flag it for playback.')
+                break
+        if srcs and kind in ('metric', 'volume', 'goal') and all(str(s['fields'].get('source_role', '')).startswith('vendor_') for s in srcs):
+            add('R007', 'warning', c['id'], c['file'], 'Outcome or metric claim is supported only by vendor material.',
+                'Describe it as vendor-claimed, or add an independent source (client data, independent case study, analyst report).')
+    # R008 needs resting on contradicted/superseded claims
+    for b in res.of('NEED', 'CON', 'KPI'):
+        cl = [res.by_id[c] for c in as_list(b['fields'].get('claims')) if c in res.by_id and res.by_id[c]['type'] == 'CLM']
+        if cl and all(str(c['fields'].get('status')) in ('contradicted', 'superseded') for c in cl):
+            add('R008', 'error', b['id'], b['file'], '%s cites only contradicted or superseded claims.' % b['id'],
+                'Re-ground it in a current claim, or mark the item superseded or withdrawn.')
+    # R009 raw inputs without a SRC entry
+    inputs = root / RESEARCH / 'inputs'
+    raw = []
+    if inputs.is_dir():
+        for sub in sorted(inputs.iterdir()):
+            if not sub.is_dir():
+                continue
+            if sub.name == 'meetings':
+                raw += [d for d in sorted(sub.iterdir()) if d.is_dir() or (d.is_file() and d.name != 'README.md')]
+            else:
+                raw += [p for p in sorted(sub.rglob('*')) if p.is_file() and p.name not in ('README.md', '.gitkeep')]
+    if not raw:
+        add('R009', 'info', '', RESEARCH + '/inputs', 'Not assessed: no raw inputs found.', 'Place raw material under inputs/ and register each as a SRC-* item.')
+    else:
+        locs = {str(x['fields'].get('location', '')).strip().replace('\\', '/').removeprefix('./').rstrip('/') for x in res.of('SRC')}
+        locs |= {l[len(RESEARCH) + 1:] for l in locs if l.startswith(RESEARCH + '/')}
+        for p in raw:
+            relp = p.relative_to(root / RESEARCH).as_posix()
+            m = re.match(r'(SRC-[A-Z]+-\d{3})', p.name)
+            ok = relp in locs or any(l.startswith(relp + '/') for l in locs) or (m and m.group(1) in res.by_id)
+            if not ok:
+                add('R009', 'warning', '', rel(p, root), 'Raw input has no SRC entry.', 'Register it in sources/source-register.md; its location must be exactly "%s".' % relp)
+    # R010 skew
+    refs = [(str(e), c) for c in res.of('CLM') for e in as_list(c['fields'].get('evidence')) if str(e) in res.by_id]
+    for dim, label in (('source', 'source'), ('speaker', 'person')):
+        vals = []
+        for e, _ in refs:
+            v = res.by_id[e]['fields'].get(dim)
+            if not empty(v) and str(v).lower() != 'n/a':
+                vals.append(str(v))
+        if len(vals) >= 5:
+            top = max(set(vals), key=vals.count)
+            if vals.count(top) / len(vals) >= 0.7:
+                add('R010', 'warning', top, RESEARCH + '/evidence', '%d of %d claim evidence links come from one %s (%s).' % (vals.count(top), len(vals), label, top),
+                    'Look for a second, independent %s before treating these claims as high confidence.' % label)
+    # R011 benchmark completeness
+    fields, ferr = benchmark_fields(root)
+    items = res.of('BMK')
+    if ferr:
+        add('R011', 'error', '', RESEARCH + '/benchmark/fields.yaml', 'fields.yaml is not valid YAML: %s' % ferr, 'Fix the YAML syntax.')
+    elif items and not fields:
+        add('R011', 'info', '', RESEARCH + '/benchmark/fields.yaml', 'Not assessed: benchmark items exist but fields.yaml defines no fields.', 'List the fields and mark the required ones.')
+    for b in items:
+        if not empty(b['fields'].get('uncertain')):
+            continue
+        for key, req in fields:
+            if req and empty(b['fields'].get(key)):
+                add('R011', 'error', b['id'], b['file'], 'Benchmark item is missing required field "%s".' % key,
+                    'Fill the field from a cited source, or add `- uncertain: <reason>` so the gap is visible.')
+    # R012 / R013 (strict gates)
+    dirs = [b for b in res.of('DIR') if str(b['fields'].get('status')) != 'superseded']
+    if strict and not 2 <= len(dirs) <= 3:
+        add('R012', 'error', '', RESEARCH + '/ideation/directions.md', 'There are %d candidate directions; gate D2 needs 2 or 3.' % len(dirs),
+            'Write two or three directions (DIR-A, DIR-B, DIR-C); move rejected ones to ideation/_concepts/ with a kill reason.')
+    for o in res.of('OQ'):
+        if strict and truthy(o['fields'].get('blocking')) and str(o['fields'].get('status', 'open')) == 'open':
+            add('R013', 'error', o['id'], o['file'], 'Blocking open question.', 'Answer it, or downgrade it (blocking: false) with a reason in the research log.')
+    # R014 must-level need resting only on weak tags
+    for b in res.of('NEED'):
+        cl = [res.by_id[c] for c in as_list(b['fields'].get('claims')) if c in res.by_id and res.by_id[c]['type'] == 'CLM']
+        tags = [str(c['fields'].get('tag')) for c in cl] or [str(b['fields'].get('tag'))]
+        commits = [str(b['fields'].get('commitment'))] if not empty(b['fields'].get('commitment')) else [str(c['fields'].get('commitment')) for c in cl]
+        strongest = max((COMMIT.index(c) for c in commits if c in COMMIT), default=-1)
+        if strongest >= COMMIT.index('requirement') and all(t in WEAK_TAGS for t in tags):
+            add('R014', 'error', b['id'], b['file'], 'Must-level need (commitment %s) rests only on %s evidence.' % (COMMIT[strongest], '/'.join(sorted(set(tags)))),
+                'Find a client document, stakeholder statement or observation (OWN/DOC/SME/OBS) that supports it, or lower its commitment and raise it at playback.')
+    return F.items
+
+
+# --------------------------------------------------------------------------- spec checks
+VAGUE_ERROR = ('fast, quick, quickly, easy, easily, simple, simply, intuitive, user-friendly, seamless, seamlessly, smooth, modern, clean, nice, good, '
+               'better, best, optimal, robust, flexible, efficient, efficiently, effective, effectively, powerful, high-quality, state-of-the-art, '
+               'best-in-class, world-class, enterprise-grade, appropriate, appropriately, adequate, sufficient, reasonable, as needed, as appropriate, '
+               'as required, if possible, where possible, where applicable, etc., and so on, including but not limited to, and/or, just, obviously, '
+               'smart, intelligent, human-like, accurately, reliably, timely, soon').split(', ')
+VAGUE_WARN = 'some, several, many, few, most, various, large, small, significant, minimal, regularly, periodically, frequently, support, handle, manage, facilitate, enable, allow, ensure'.split(', ')
+WEAK_MODALS = ['should', 'may', 'might', 'could', 'will']
+
+
+def _phrase_re(w):
+    return re.compile(r'(?<![\w-])' + r'\s+'.join(re.escape(p) for p in w.split(' ')) + r'(?![\w-])', re.I)
+
+
+VAGUE_ERROR_RE = [(w, _phrase_re(w)) for w in VAGUE_ERROR]
+VAGUE_WARN_RE = [(w, _phrase_re(w)) for w in VAGUE_WARN]
+MODAL_RE = [(w, _phrase_re(w)) for w in WEAK_MODALS]
+
+REQ_TYPE_PREFIX = {'functional': 'FR', 'agent': 'AG', 'checkpoint': 'HC', 'data': 'DR', 'integration': 'IR', 'nfr': 'NFR',
+                   'security': 'SEC', 'compliance': 'CMP', 'constraint': 'CON'}
+SPEC_ID = {
+    'ROLE': r'ROLE-\d{3}', 'PS': r'PS-\d{3}', 'EP': r'EP-\d{2}', 'ST': r'ST-\d{3}', 'OUT': r'OUT-\d{2}', 'DT': r'DT-\d{2}',
+    'FR': r'FR-\d{3}', 'AG': r'AG-\d{3}', 'HC': r'HC-\d{3}', 'DR': r'DR-\d{3}', 'IR': r'IR-\d{3}', 'NFR': r'NFR-\d{3}',
+    'SEC': r'SEC-\d{3}', 'CMP': r'CMP-\d{3}', 'CON': r'CON-\d{3}', 'OOS': r'OOS-\d{3}', 'TC': r'TC-\d{3}', 'CR': r'CR-\d{3}',
+    'NEED': r'NEED-\d{3}', 'KPI': r'KPI-\d{3}', 'RSK': r'RSK-\d{3}', 'ASM': r'ASM-\d{3}', 'DEC': r'DEC-\d{3}', 'OQ': r'OQ-\d{3}',
+}
+SECTION_ID = {  # section -> (prefix, label)
+    'roles': 'ROLE', 'needs': 'NEED', 'kpis': 'KPI', 'epics': 'EP', 'stories': 'ST', 'outputs': 'OUT', 'process': 'PS', 'decisions': 'DT',
+    'tests': 'TC', 'risks': 'RSK', 'assumptions': 'ASM', 'decisions_log': 'DEC', 'open_questions': 'OQ',
+}
+ENUM = {
+    'req_type': set(REQ_TYPE_PREFIX), 'ears': {'ubiquitous', 'event', 'state', 'unwanted', 'optional'}, 'priority': {'must', 'should', 'could', 'wont'},
+    'req_status': {'draft', 'proposed', 'approved', 'implemented', 'verified', 'withdrawn'}, 'ac_kind': {'gherkin', 'metric', 'eval', 'table'},
+    'role_kind': {'human', 'agent', 'system'}, 'bpmn': {'start_event', 'receive', 'task', 'service_task', 'user_task', 'gateway', 'end_event'},
+    'polarity': {'positive', 'negative'}, 'stratum': {'happy', 'edge', 'adversarial', 'regression', 'out-of-scope'},
+    'pack_status': {'draft', 'agreed', 'baselined', 'superseded'}, 'kpi_kind': {'primary', 'secondary', 'guardrail'},
+}
+LIST_SECTIONS = ['roles', 'needs', 'kpis', 'epics', 'stories', 'outputs', 'process', 'requirements', 'raci', 'permissions', 'decisions',
+                 'tests', 'risks', 'assumptions', 'decisions_log', 'open_questions', 'waivers', 'signoff']
+GENERIC_ACTORS = {'user', 'users', 'the user', 'system', 'the system', 'application', 'app', 'tool', 'software'}
+REQUIRED_HEADINGS = {'prd.md': ['Document control', 'Open items', 'Approval'], 'fds.md': ['Document control', 'Open items', 'Approval'],
+                     'user-matrix.md': ['Document control', 'Open items', 'Approval']}
+HTML_TAGS = set('a abbr b blockquote br code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i iframe img ins kbd li ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr u ul'.split())
+
+
+def hl_n(v):
+    m = re.fullmatch(r'HL([0-4])', str(v or '').strip().upper())
+    return int(m.group(1)) if m else None
+
+
+def req_ids_by_prefix(data, prefix):
+    return {r['id'] for r in dl(data, 'requirements') if str(r.get('id', '')).startswith(prefix + '-')}
+
+
+def collect_ids(data):
+    """id -> section name, for every identified item in requirements.yaml."""
+    out = {}
+    for sec in SECTION_ID:
+        for it in dl(data, sec):
+            if it.get('id'):
+                out.setdefault(str(it['id']), []).append(sec)
+    for r in dl(data, 'requirements'):
+        if r.get('id'):
+            out.setdefault(str(r['id']), []).append('requirements')
+        for ac in r.get('acceptance') or []:
+            if isinstance(ac, dict) and ac.get('id'):
+                out.setdefault(str(ac['id']), []).append('acceptance')
+    for o in ((data.get('scope') or {}).get('out') or []) if isinstance(data.get('scope'), dict) else []:
+        if isinstance(o, dict) and o.get('id'):
+            out.setdefault(str(o['id']), []).append('scope.out')
+    return out
+
+
+def has_sentinel_text(s):
+    return bool(re.search(r'\b(TBD|TODO)\b|\[NEEDS CLARIFICATION', str(s)))
+
+
+def placeholder_hits(text):
+    """Placeholders in prose: TBD, TODO, [NEEDS CLARIFICATION, and <angle text>. Ignores checkboxes,
+    fenced code, HTML comments, inline code and GENERATED blocks."""
+    body = strip_frontmatter(text)[0]
+    body = re.sub(r'<!-- BEGIN GENERATED:(?P<n>[\w-]+) -->.*?<!-- END GENERATED:(?P=n) -->', lambda m: re.sub(r'[^\n]', '', m.group(0)), body, flags=re.S)
+    hits = []
+    for n, line in enumerate(mask(body).split('\n'), 1):
+        if re.match(r'\s*[-*]\s+\[[ xX]\]', line):
+            line = re.sub(r'^\s*[-*]\s+\[[ xX]\]', '', line)
+        line = re.sub(r'`[^`\n]*`', '', line)
+        if re.search(r'\b(TBD|TODO)\b|\[NEEDS CLARIFICATION', line):
+            hits.append((n, 'TBD/TODO/NEEDS CLARIFICATION'))
+            continue
+        for m in re.finditer(r'<([^<>\n]{2,80})>', line):
+            inner = m.group(1).strip()
+            first = re.split(r'[\s/]', inner.lstrip('/'))[0].lower()
+            if inner.startswith(('/', '!', 'http', 'mailto')) or first in HTML_TAGS:
+                continue
+            hits.append((n, '<%s>' % inner))
+    return hits
+
+
+NON_WAIVABLE = {'A001', 'A002', 'A006', 'T010'}
+
+
+def apply_waivers(findings, waivers, roles, strict, reqf):
+    """Drop findings covered by a valid waiver. A001, A006 and T010 can never be waived at baseline."""
+    out, extra = list(findings), []
+    for w in waivers:
+        rule, wid = str(w.get('rule')), str(w.get('id'))
+        if rule in NON_WAIVABLE:
+            extra.append({'code': 'S008', 'severity': 'error' if strict else 'warning', 'id': wid, 'file': reqf,
+                          'message': 'Non-waivable rule %s was waived; the waiver is ignored.' % rule,
+                          'fix': 'Remove the waiver and fix the cause: the HL cap, the single human A and must-on-weak-evidence are fixed by evidence.'})
+            continue
+        ap = roles.get(str(w.get('approved_by')))
+        if not ap or ap.get('kind') != 'human':
+            extra.append({'code': 'S008', 'severity': 'error', 'id': wid, 'file': reqf, 'message': 'Waiver for %s %s has no human approver role.' % (rule, wid), 'fix': 'Set approved_by to a human ROLE.'})
+            continue
+        exp = str(w.get('expires') or '')
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', exp) or exp < today():
+            extra.append({'code': 'S008', 'severity': 'warning', 'id': wid, 'file': reqf, 'message': 'Waiver for %s %s is expired or has no expiry date.' % (rule, wid), 'fix': 'Fix the item or renew the waiver with a future expires date.'})
+            continue
+        out = [f for f in out if not (f['code'] == rule and f['id'] == wid)]
+    return out + extra
+
+
+def check_spec(root, strict):
+    data = load_requirements(root)
+    REQF = '%s/%s' % (REQS, REQ_FILE)
+    F = Findings()
+
+    def E(code, id_, msg, fix, sev='error', file=REQF):
+        F.add(code, sev, id_, file, msg, fix)
+    sev_strict = 'error' if strict else 'warning'
+    roles = by_id(dl(data, 'roles'))
+    role_ids = set(roles)
+    reqs = dl(data, 'requirements')
+    active = [r for r in reqs if r.get('status') != 'withdrawn']
+    req_map = by_id(reqs)
+    stories, procs, outputs = by_id(dl(data, 'stories')), by_id(dl(data, 'process')), by_id(dl(data, 'outputs'))
+    tests, decisions = by_id(dl(data, 'tests')), by_id(dl(data, 'decisions'))
+    ids = collect_ids(data)
+    ac_map = {ac['id']: (r, ac) for r, ac in all_acs(data) if ac.get('id')}
+    links = tc_links(data)
+    rstatus = research_status_map(root)
+    have_research = bool(rstatus)
+    if not reqs and not roles:
+        return [{'code': 'S001', 'severity': 'info', 'id': '', 'file': REQF, 'message': 'requirements.yaml has no roles or requirements yet: nothing to assess.', 'fix': 'Fill the pack (roles, needs, process, requirements) and run the check again.'}]
+
+    # ---- S001 schema keys and enums
+    if data.get('schema') != 'agensia-requirements/1':
+        E('S001', '', 'schema is "%s"; expected agensia-requirements/1.' % data.get('schema'), 'Set `schema: agensia-requirements/1` at the top of requirements.yaml.')
+    pack = data.get('pack')
+    if not isinstance(pack, dict):
+        E('S001', 'pack', 'pack mapping is missing.', 'Add the pack block (key, doc_prefix, title, version, status).')
+        pack = {}
+    for k in ('key', 'doc_prefix', 'title', 'version', 'status'):
+        if empty(pack.get(k)):
+            E('S001', 'pack', 'pack.%s is missing.' % k, 'Fill pack.%s.' % k)
+    if pack.get('status') and pack['status'] not in ENUM['pack_status']:
+        E('S001', 'pack', 'pack.status "%s" is not one of %s.' % (pack['status'], ', '.join(sorted(ENUM['pack_status']))), 'Use a valid status.')
+    if pack.get('version') and not re.fullmatch(r'\d+\.\d+\.\d+(?:-draft)?', str(pack['version'])):
+        E('S001', 'pack', 'pack.version "%s" is not semver (X.Y.Z or X.Y.Z-draft).' % pack['version'], 'Use semantic versioning.')
+    for sec in LIST_SECTIONS:
+        v = data.get(sec)
+        if sec in ('roles', 'requirements') and not isinstance(v, list):
+            E('S001', sec, '"%s" must be a list.' % sec, 'Add `%s: []` and fill it.' % sec)
+        elif v is not None and not isinstance(v, list):
+            E('S001', sec, '"%s" must be a list.' % sec, 'Make it a YAML list.')
+        elif isinstance(v, list) and any(not isinstance(x, dict) for x in v):
+            E('S001', sec, '"%s" contains entries that are not mappings.' % sec, 'Each entry needs `key: value` fields.')
+    for r in dl(data, 'roles'):
+        if r.get('kind') not in ENUM['role_kind']:
+            E('S001', r.get('id'), 'Role kind "%s" is not human, agent or system.' % r.get('kind'), 'Set kind to human, agent or system.')
+        if empty(r.get('name')):
+            E('S001', r.get('id'), 'Role has no name.', 'Add a name.')
+    for r in reqs:
+        i = r.get('id')
+        if r.get('type') == 'agent' and not empty(r.get('autonomy')) and hl_n(r['autonomy']) is None:
+            E('S001', i, 'autonomy "%s" is not HL0..HL4 (no spaces).' % r['autonomy'], 'Write the level as HL0, HL1, HL2, HL3 or HL4.')
+        for k in ('id', 'type', 'statement', 'status', 'tag'):
+            if empty(r.get(k)):
+                E('S001', i, 'Requirement is missing "%s".' % k, 'Fill `%s`.' % k)
+        for k, en in (('type', 'req_type'), ('ears', 'ears'), ('priority', 'priority'), ('status', 'req_status')):
+            if not empty(r.get(k)) and r[k] not in ENUM[en]:
+                E('S001', i, '%s "%s" is not one of %s.' % (k, r[k], ', '.join(sorted(ENUM[en]))), 'Use an allowed value.')
+        for k, allowed in (('tag', TAGS), ('commitment', set(COMMIT)), ('verification', {'test', 'inspection', 'demo', 'analysis'})):
+            if not empty(r.get(k)) and r[k] not in allowed:
+                E('S001', i, '%s "%s" is not one of %s.' % (k, r[k], ', '.join(sorted(allowed))), 'Use an allowed value.')
+        for ac in r.get('acceptance') or []:
+            if isinstance(ac, dict) and ac.get('kind') not in ENUM['ac_kind']:
+                E('S001', ac.get('id') or i, 'AC kind "%s" is not gherkin, metric, eval or table.' % ac.get('kind'), 'Set a valid kind.')
+    for p in dl(data, 'process'):
+        for k in ('id', 'name', 'bpmn_type', 'lane'):
+            if empty(p.get(k)):
+                E('S001', p.get('id'), 'Process step is missing "%s".' % k, 'Fill `%s`.' % k)
+        if not empty(p.get('bpmn_type')) and p['bpmn_type'] not in ENUM['bpmn']:
+            E('S001', p.get('id'), 'bpmn_type "%s" is not valid.' % p['bpmn_type'], 'Use one of %s.' % ', '.join(sorted(ENUM['bpmn'])))
+        if (empty(p.get('hl')) and not p.get('asis')) or (not empty(p.get('hl')) and hl_n(p['hl']) is None):
+            E('S001', p.get('id'), 'hl "%s" is missing or is not HL0..HL4 (no spaces).' % (p.get('hl') or ''), 'Set hl to one of HL0, HL1, HL2, HL3, HL4 (proposed level).')
+    for t in dl(data, 'tests'):
+        if t.get('polarity') not in ENUM['polarity']:
+            E('S001', t.get('id'), 'polarity "%s" is not positive or negative.' % t.get('polarity'), 'Set polarity.')
+        if not empty(t.get('stratum')) and t['stratum'] not in ENUM['stratum']:
+            E('S001', t.get('id'), 'stratum "%s" is not valid.' % t['stratum'], 'Use one of %s.' % ', '.join(sorted(ENUM['stratum'])))
+    for k in dl(data, 'kpis'):
+        if not empty(k.get('kind')) and k['kind'] not in ENUM['kpi_kind']:
+            E('S001', k.get('id'), 'KPI kind "%s" is not primary, secondary or guardrail.' % k['kind'], 'Set a valid kind.')
+    for pm in dl(data, 'permissions'):
+        rights = str(pm.get('rights', ''))
+        if not rights or not set(re.findall(r'[A-Za-z]', rights)) <= set('CRUDAX'):
+            E('S001', '%s/%s' % (pm.get('role'), pm.get('object')), 'rights "%s" must use only C R U D A X.' % rights, 'Use letters from CRUDAX.')
+
+    # ---- S002 ID formats, uniqueness, type prefix
+    for sec, pfx in SECTION_ID.items():
+        for it in dl(data, sec):
+            i = str(it.get('id', ''))
+            if not re.fullmatch(SPEC_ID[pfx], i):
+                E('S002', i, '%s ID "%s" does not match %s.' % (sec, i, SPEC_ID[pfx]), 'Rename it (IDs are never reused).')
+    for r in reqs:
+        i, t = str(r.get('id', '')), r.get('type')
+        pfx = REQ_TYPE_PREFIX.get(t)
+        if not re.fullmatch(r'[A-Z]+-\d{3}', i) or id_type(i) not in SPEC_ID:
+            E('S002', i, 'Requirement ID "%s" is malformed.' % i, 'Use a type prefix and three digits, for example FR-001.')
+        elif pfx and not i.startswith(pfx + '-'):
+            E('S002', i, 'Requirement type "%s" needs a %s- ID, found %s.' % (t, pfx, i), 'Either change the type or mint a new ID with the right prefix and supersede this one.')
+        for ac in r.get('acceptance') or []:
+            if isinstance(ac, dict) and not re.fullmatch(re.escape('AC-%s-' % i) + r'\d{2}', str(ac.get('id', ''))):
+                E('S002', ac.get('id'), 'AC ID "%s" must look like AC-%s-01.' % (ac.get('id'), i), 'Rename it after its parent requirement.')
+    for o in (data.get('scope') or {}).get('out') or [] if isinstance(data.get('scope'), dict) else []:
+        if isinstance(o, dict) and not re.fullmatch(SPEC_ID['OOS'], str(o.get('id', ''))):
+            E('S002', o.get('id'), 'Out-of-scope ID "%s" must look like OOS-001.' % o.get('id'), 'Rename it.')
+    for i, secs in sorted(ids.items()):
+        if len(secs) > 1:
+            E('S002', i, 'ID %s is used more than once (%s).' % (i, ', '.join(secs)), 'IDs are unique and never reused. Give one item a new ID.')
+    research_ids = set(rstatus)
+    for sec in ('needs', 'assumptions', 'decisions_log', 'risks', 'open_questions', 'kpis'):
+        for it in dl(data, sec):
+            if str(it.get('id')) in research_ids:
+                E('S002', it.get('id'), 'ID %s already exists in the research registers.' % it.get('id'),
+                  'requirements.yaml lists only items not in the research index. Remove it here or mint a new ID.')
+
+    # ---- S003 baseline continuity
+    base = pack.get('baseline')
+    if not empty(base):
+        old_path = root / REQS / '_versions' / ('v%s' % base) / REQ_FILE
+        if not old_path.is_file():
+            E('S003', '', 'Baseline %s is set but _versions/v%s/requirements.yaml is missing, so continuity cannot be checked.' % (base, base),
+              'Restore the baseline snapshot or correct pack.baseline.', 'warning')
+        else:
+            try:
+                old = yaml.safe_load(read(old_path)) or {}
+            except yaml.YAMLError:
+                old = {}
+            old_items = {}
+            for sec in SECTION_ID:
+                for it in dl(old, sec):
+                    old_items[str(it.get('id'))] = sec
+            for r in dl(old, 'requirements'):
+                old_items[str(r.get('id'))] = 'requirements:%s' % r.get('type')
+            now_items = {}
+            for sec in SECTION_ID:
+                for it in dl(data, sec):
+                    now_items[str(it.get('id'))] = sec
+            for r in reqs:
+                now_items[str(r.get('id'))] = 'requirements:%s' % r.get('type')
+            for i, kind in sorted(old_items.items(), key=lambda kv: natkey(kv[0])):
+                if i not in now_items:
+                    E('S003', i, '%s was in baseline %s and has vanished.' % (i, base), 'Never delete a baselined ID. Restore it and set status: withdrawn (with superseded_by if replaced).')
+                elif now_items[i] != kind:
+                    E('S003', i, '%s changed type since baseline %s (%s to %s).' % (i, base, kind, now_items[i]), 'Keep the type. Withdraw it and mint a new ID instead.')
+
+    # ---- S004 references resolve
+    def need_role(owner, rid, what, human=False):
+        if empty(rid):
+            return
+        for x in as_list(rid):
+            if str(x) not in role_ids:
+                E('S004', owner, '%s "%s" is not a defined ROLE.' % (what, x), 'Add the role under roles or correct the ID.')
+
+    def need_in(owner, val, pool, what):
+        for x in as_list(val):
+            if empty(x):
+                continue
+            if str(x) not in pool:
+                E('S004', owner, '%s "%s" does not exist.' % (what, x), 'Define it or correct the reference.')
+
+    local_src = set(ids)
+    for r in reqs:
+        i = r.get('id')
+        need_role(i, r.get('actor'), 'actor')
+        for fld, what in (('escalate_to', 'escalate_to'), ('approver', 'approver')):
+            need_role(i, r.get(fld), what)
+        need_role(i, r.get('system'), 'system')
+        need_in(i, r.get('tools'), req_ids_by_prefix(data, 'IR'), 'tool')
+        need_in(i, r.get('data'), req_ids_by_prefix(data, 'DR'), 'data reference')
+        need_in(i, r.get('story'), set(stories), 'story')
+        for ref in as_list(r.get('sources')) + as_list(r.get('needs')):
+            ref = str(ref)
+            pfx = id_type(ref)
+            if ref in local_src or ref in research_ids:
+                continue
+            if pfx in ('CLM', 'NEED', 'CON', 'KPI'):
+                continue  # reported as T002
+            E('S004', i, 'Source "%s" does not exist.' % ref, 'Define it in requirements.yaml or the research registers.')
+        for ac in r.get('acceptance') or []:
+            if isinstance(ac, dict):
+                need_in(ac.get('id'), ac.get('tests'), set(tests), 'test case')
+    for s in dl(data, 'stories'):
+        i = s.get('id')
+        need_in(i, s.get('epic'), by_id(dl(data, 'epics')), 'epic')
+        need_role(i, s.get('role'), 'role')
+        need_in(i, s.get('requirements'), req_map, 'requirement')
+        need_in(i, s.get('output'), outputs, 'output')
+    for o in dl(data, 'outputs'):
+        need_role(o.get('id'), o.get('audience'), 'audience')
+    for p in dl(data, 'process'):
+        i = p.get('id')
+        need_role(i, p.get('lane'), 'lane')
+        need_role(i, p.get('systems'), 'system')
+        need_role(i, p.get('escalate_to'), 'escalate_to')
+        need_in(i, p.get('data'), req_ids_by_prefix(data, 'DR'), 'data reference')
+        need_in(i, p.get('decision'), decisions, 'decision table')
+        need_in(i, [link_target(n)[0] for n in as_list(p.get('next'))], procs, 'next step')
+        need_in(i, p.get('requirements'), req_map, 'requirement')
+        need_in(i, p.get('story'), stories, 'story')
+    for t in dl(data, 'tests'):
+        need_in(t.get('id'), t.get('ac'), ac_map, 'acceptance criterion')
+    for rc in dl(data, 'raci'):
+        i = 'RACI:%s' % rc.get('activity')
+        need_in(i, rc.get('activity'), procs, 'activity')
+        for k in 'RACI':
+            need_role(i, rc.get(k), 'RACI %s' % k)
+    for pm in dl(data, 'permissions'):
+        i = '%s/%s' % (pm.get('role'), pm.get('object'))
+        need_role(i, pm.get('role'), 'role')
+        if not empty(pm.get('object')) and str(pm['object']) not in ids:
+            E('S004', i, 'Permission object "%s" does not exist.' % pm['object'], 'Point to a DR, OUT or other defined ID.')
+    for d in dl(data, 'decisions'):
+        for rule in d.get('rules') or []:
+            src = str(rule.get('source', '')) if isinstance(rule, dict) else ''
+            if src and src not in research_ids and src not in ids and id_type(src) not in ('CLM', 'NEED', 'CON', 'KPI'):
+                E('S004', d.get('id'), 'Rule source "%s" does not exist.' % src, 'Cite a research item or a local ID.')
+    for sec in ('risks', 'assumptions', 'open_questions'):
+        for it in dl(data, sec):
+            need_role(it.get('id'), it.get('owner'), 'owner')
+    for k in dl(data, 'kpis'):
+        need_in(k.get('id'), k.get('needs'), set(ids) | research_ids, 'need')
+    for e in dl(data, 'epics'):
+        need_in(e.get('id'), e.get('needs'), set(ids) | research_ids, 'need')
+    for sg in dl(data, 'signoff'):
+        need_role('signoff', sg.get('role'), 'signoff role')
+    if not empty(pack.get('owner_role')):
+        need_role('pack', pack.get('owner_role'), 'pack.owner_role')
+
+    # ---- S005 required headings
+    for fname, heads in REQUIRED_HEADINGS.items():
+        path = root / REQS / fname
+        if not path.is_file():
+            E('S005', fname, '%s is missing.' % fname, 'Create it from the spec-pod template (user-matrix.md is created by `podkit generate`).', file='%s/%s' % (REQS, fname))
+            continue
+        found = [re.sub(r'^[\d.\s]+', '', m).strip().lower() for m in re.findall(r'^#{1,3}\s+(.+?)\s*$', mask(read(path)), re.M)]
+        for h in heads:
+            if h.lower() not in found:
+                E('S005', fname, 'Required heading "%s" is missing.' % h, 'Add `## %s` from the template.' % h, file='%s/%s' % (REQS, fname))
+
+    # ---- S006 generated blocks equal fresh generate output
+    rendered = render_all(root, data)
+    for fname, blocks in sorted(rendered.items()):
+        path = root / REQS / fname
+        creatable = fname in ('traceability.md', 'user-matrix.md')
+        if not path.is_file():
+            if creatable:
+                E('S006', fname, '%s does not exist.' % fname, 'Run `podkit generate`.', file='%s/%s' % (REQS, fname))
+            continue
+        text = read(path)
+        for name, content in blocks.items():
+            cur = get_block(text, name)
+            if cur is None:
+                continue
+            if cur.strip() != content.strip():
+                E('S006', '%s:%s' % (fname, name), 'GENERATED block "%s" is out of date.' % name,
+                  'Run `podkit generate`. Never edit inside the markers; change requirements.yaml instead.', file='%s/%s' % (REQS, fname))
+
+    # ---- S007 placeholders
+    docs = [p for p in sorted((root / REQS).glob('*.md')) if p.name not in ('README.md', 'CHANGELOG.md', 'open-questions.md')]
+    docs += sorted((root / REQS / 'stories').glob('st-*.md')) if (root / REQS / 'stories').is_dir() else []
+    for p in docs:
+        for n, what in placeholder_hits(read(p)):
+            E('S007', rel(p, root), 'Placeholder %s at line %d.' % (what, n), 'Replace it with the real content, or move the gap to an open question (OQ-###).', sev_strict, rel(p, root))
+    for r in reqs:
+        texts = [r.get('statement', '')] + [x for ac in r.get('acceptance') or [] if isinstance(ac, dict) for x in as_list(ac.get('given')) + [ac.get('when'), ac.get('then')]]
+        if any(has_sentinel_text(t) or re.search(r'<[A-Za-z][^<>]{1,60}>', str(t)) for t in texts):
+            E('S007', r.get('id'), 'Placeholder text in the requirement or its acceptance criteria.', 'Write the real value or open an OQ-###.', sev_strict)
+
+    # ---- Q rules
+    for r in active:
+        i, st = r.get('id'), str(r.get('statement', ''))
+        acs = [a for a in r.get('acceptance') or [] if isinstance(a, dict)]
+        if REQ_TYPE_PREFIX.get(r.get('type')) in ('FR', 'AG', 'HC', 'DR', 'IR', 'NFR', 'SEC', 'CMP') and not acs:
+            E('Q001', i, 'No acceptance criterion.', 'Add at least one acceptance criterion (AC-%s-01) that a test can pass or fail.' % i)
+        n_shall = len(re.findall(r'\bshall\b', st, re.I))
+        if n_shall != 1:
+            E('Q002', i, 'Statement has %d "shall"; it needs exactly one.' % n_shall, 'Split into one requirement per behaviour, each with a single "shall".')
+        if re.search(r'and/or', st, re.I):
+            E('Q002', i, 'Statement uses "and/or".', 'Choose "and" or "or", or split the requirement.')
+        actor = roles.get(str(r.get('actor')))
+        ears = r.get('ears')
+        if ears:
+            starts = {'event': r'^when\b', 'state': r'^while\b', 'unwanted': r'^if\b.*\bthen\b', 'optional': r'^where\b'}
+            low = st.strip()
+            if ears in starts and not re.search(starts[ears], low, re.I | re.S):
+                E('Q003', i, 'Statement does not follow the EARS "%s" pattern.' % ears, 'Start with the EARS keyword (When / While / If..then / Where) or change `ears`.', 'warning')
+            if ears == 'ubiquitous' and re.match(r'(when|while|if|where)\b', low, re.I):
+                E('Q003', i, 'Statement uses a conditional keyword but ears is "ubiquitous".', 'Set ears to the matching pattern.', 'warning')
+        if actor and str(actor.get('name', '')).lower() not in st.lower():
+            E('Q003', i, 'Actor %s (%s) is not named in the statement.' % (r.get('actor'), actor.get('name')), 'Name the actor in the statement, for example "the %s shall ...".' % actor.get('name'), 'warning')
+        for w, rx in VAGUE_ERROR_RE:
+            if w != 'and/or' and rx.search(st):
+                E('Q004', i, 'Vague word "%s" in the statement.' % w, 'Replace "%s" with a number, threshold, named rule, eval set or explicit behaviour.' % w)
+        for w, rx in VAGUE_WARN_RE:
+            if rx.search(st):
+                E('Q004', i, 'Weak word "%s" in the statement.' % w, 'Say exactly what the actor does; replace "%s" with a measurable verb or number.' % w, 'warning')
+        for w, rx in MODAL_RE:
+            if rx.search(st):
+                E('Q004', i, 'Weak modal "%s" in the statement.' % w, 'Use "shall" for the one obligation; move options and predictions to rationale or open questions.')
+        for ac in acs:
+            ac_text = ' '.join(str(x) for x in as_list(ac.get('given')) + [ac.get('when'), ac.get('then')] if x)
+            for w, rx in VAGUE_ERROR_RE:
+                if rx.search(ac_text):
+                    E('Q004', ac.get('id') or i, 'Vague word "%s" in the acceptance criterion.' % w, 'Replace "%s" with a number, threshold or observable result.' % w)
+            for w, rx in VAGUE_WARN_RE:
+                if rx.search(ac_text):
+                    E('Q004', ac.get('id') or i, 'Weak word "%s" in the acceptance criterion.' % w, 'Replace "%s" with something a test can observe.' % w, 'warning')
+            kind = ac.get('kind')
+            if kind == 'gherkin':
+                given, when, then = as_list(ac.get('given')), as_list(ac.get('when')), as_list(ac.get('then'))
+                if len(given) < 1 or len(when) != 1 or len(then) != 1:
+                    E('Q005', ac.get('id'), 'Gherkin AC needs >=1 given, exactly one when and exactly one then (found %d/%d/%d).' % (len(given), len(when), len(then)),
+                      'Split multi-step scenarios into separate criteria.')
+            elif kind in ('metric', 'eval'):
+                m = ac.get(kind) if isinstance(ac.get(kind), dict) else ac
+                need = ['metric', 'operator', 'target', 'unit', 'method'] if kind == 'metric' else ['eval_set', 'pass_rate', 'min_cases', 'judge']
+                miss = [k for k in need if empty(m.get(k))]
+                if miss:
+                    E('Q006', ac.get('id'), '%s AC is missing %s.' % (kind, ', '.join(miss)), 'Fill %s (under `%s:` or on the criterion).' % (', '.join(miss), kind))
+        if len(acs) > 6 or words(st) > 40:
+            E('Q007', i, 'Requirement is too big (%d acceptance criteria, %d words).' % (len(acs), words(st)), 'Split it; aim for 6 criteria or fewer and 40 words or fewer.', 'warning')
+        if (actor and str(actor.get('name', '')).strip().lower() in GENERIC_ACTORS) or re.match(r'^(the\s+)?(system|users?)\s+(shall|must)\b', st.strip(), re.I):
+            E('Q008', i, 'The actor is generic ("system" or "user").', 'Name the real ROLE (a person role, a named agent or a named system).')
+    for p in dl(data, 'process'):
+        lane = roles.get(str(p.get('lane')))
+        if lane and str(lane.get('name', '')).strip().lower() in GENERIC_ACTORS:
+            E('Q008', p.get('id'), 'Lane "%s" is generic.' % lane.get('name'), 'Use a specific role as the lane.')
+    if reqs:
+        for r in active:
+            if empty(r.get('priority')) or r['priority'] not in ENUM['priority']:
+                E('Q009', r.get('id'), 'No MoSCoW priority.', 'Set priority: must, should, could or wont.')
+    if not any(r.get('priority') == 'must' for r in active):
+        E('Q009', '', 'No requirement has priority "must".', 'Mark the requirements without which the Pod has no value as must.')
+
+    # ---- T rules
+    for r in active:
+        i = r.get('id')
+        srcs = [str(s) for s in as_list(r.get('sources'))]
+        if not srcs:
+            E('T001', i, 'No source.', 'Cite at least one CLM, NEED, CON or KPI from the research, or an ASM or DEC id.')
+        for s in srcs + [str(n) for n in as_list(r.get('needs'))]:
+            if id_type(s) in ('CLM', 'NEED', 'CON', 'KPI') and s not in ids:
+                if not have_research:
+                    continue
+                if s not in rstatus:
+                    E('T002', i, 'Cited research item %s does not exist.' % s, 'Cite an ID that exists in the research registers.')
+                elif rstatus[s][0] in ('contradicted', 'superseded'):
+                    E('T002', i, 'Cited research item %s is %s.' % (s, rstatus[s][0]), 'Re-ground the requirement in a current item or withdraw it.')
+    if not have_research and any(id_type(str(s)) in ('CLM', 'NEED', 'CON', 'KPI') and str(s) not in ids for r in active for s in as_list(r.get('sources')) + as_list(r.get('needs'))):
+        E('T002', '', 'Research items are cited but no research registers or index were found, so they were not verified.', 'Restore 0-research or run `podkit index`.', 'warning')
+    musts = [r for r in active if r.get('priority') == 'must']
+    asm_only = [r for r in musts if as_list(r.get('sources')) and all(id_type(str(s)) == 'ASM' for s in as_list(r.get('sources')))]
+    if musts and len(asm_only) / len(musts) > 0.2:
+        E('T003', '', '%d of %d must requirements rest only on assumptions.' % (len(asm_only), len(musts)), 'Validate the assumptions or lower the priority.', 'warning')
+    # T004
+    for ac_id, (r, ac) in sorted(ac_map.items()):
+        tcs = links.get(ac_id, set())
+        if not tcs:
+            E('T004', ac_id, 'Acceptance criterion has no test case.', 'Add a TC-### that references it (a positive and a negative one).', sev_strict)
+            continue
+        pol = {tests[t].get('polarity') for t in tcs if t in tests}
+        for need_pol in ('positive', 'negative'):
+            if need_pol not in pol:
+                E('T004', ac_id, 'Acceptance criterion has no %s test case.' % need_pol, 'Add a %s TC for this criterion.' % need_pol, sev_strict)
+    for t in dl(data, 'tests'):
+        acs_ref = [str(a) for a in as_list(t.get('ac'))]
+        if not acs_ref or any(a not in ac_map for a in acs_ref):
+            E('T004', t.get('id'), 'Test case links no existing acceptance criterion (orphan).', 'Set `ac:` to existing AC ids or remove the test case.', sev_strict)
+    # T005
+    traced = set()
+    for r in active:
+        traced |= {str(x) for x in as_list(r.get('needs')) + as_list(r.get('sources'))}
+    for o in ((data.get('scope') or {}).get('out') or []) if isinstance(data.get('scope'), dict) else []:
+        if isinstance(o, dict):
+            traced |= {str(x) for x in as_list(o.get('needs'))}
+    need_ids = {n['id'] for n in dl(data, 'needs')} | {b['id'] for b in Research(root).of('NEED')}
+    for n in sorted(need_ids, key=natkey):
+        if n not in traced:
+            E('T005', n, 'Need is not traced by any requirement.', 'Add it to a requirement\'s `needs`, or record it as out of scope (OOS with `needs: [%s]`).' % n)
+    kinds = [k.get('kind') for k in dl(data, 'kpis')]
+    if kinds.count('primary') != 1:
+        E('T005', '', 'There must be exactly one primary KPI (found %d).' % kinds.count('primary'), 'Mark one KPI kind: primary.')
+    if 'guardrail' not in kinds:
+        E('T005', '', 'No guardrail KPI.', 'Add a KPI of kind guardrail (what must not get worse).')
+    # T006
+    used = set()
+    for r in dl(data, 'requirements'):
+        used |= {str(r.get(k)) for k in ('actor', 'system', 'escalate_to', 'approver') if r.get(k)}
+    for p in dl(data, 'process'):
+        used |= {str(p.get('lane'))} | {str(x) for x in as_list(p.get('systems')) + as_list(p.get('escalate_to'))}
+        if not p.get('asis') and not as_list(p.get('requirements')):
+            E('T006', p.get('id'), 'To-be step maps to no requirement.', 'Link it to the requirement(s) it realises (`requirements:`), or mark it asis: true.')
+        if str(p.get('lane')) not in role_ids:
+            E('T006', p.get('id'), 'Lane "%s" is not a ROLE.' % p.get('lane'), 'Use a ROLE id as the lane.')
+    for s in dl(data, 'stories'):
+        used |= {str(s.get('role'))}
+    for o in dl(data, 'outputs'):
+        used |= {str(x) for x in as_list(o.get('audience'))}
+    for rc in dl(data, 'raci'):
+        for k in 'RACI':
+            used |= {str(x) for x in as_list(rc.get(k))}
+    for pm in dl(data, 'permissions'):
+        used.add(str(pm.get('role')))
+    for sec in ('risks', 'assumptions', 'open_questions'):
+        used |= {str(it.get('owner')) for it in dl(data, sec)}
+    used.add(str(pack.get('owner_role')))
+    for rid in sorted(role_ids, key=natkey):
+        if rid not in used:
+            E('T006', rid, 'Role is not used anywhere.', 'Use it as an actor, lane, owner or approver, or remove it.', 'warning')
+    # T007 / T010
+    for r in active:
+        if r.get('priority') != 'must':
+            continue
+        i = r.get('id')
+        srcs = [str(s) for s in as_list(r.get('sources'))]
+        has_dec = any(id_type(s) == 'DEC' for s in srcs)
+        cited = [COMMIT.index(rstatus[s][1]) for s in srcs if s in rstatus and rstatus[s][1] in COMMIT]
+        own = COMMIT.index(r['commitment']) if r.get('commitment') in COMMIT else None
+        weak = COMMIT.index('need')
+        if not has_dec and ((own is not None and own < weak) or (cited and max(cited) < weak)):
+            E('T007', i, 'Priority must rests on commitment "%s".' % (COMMIT[own] if own is not None and own < weak else COMMIT[max(cited)]),
+              'Never strengthen the client\'s commitment silently. Get a need/requirement statement, or record a decision (DEC-###) and cite it, or lower the priority.')
+        if r.get('tag') in WEAK_TAGS or empty(r.get('tag')):
+            E('T010', i, 'Must requirement is tagged %s.' % (r.get('tag') or '(nothing)'), 'Back it with OWN/DOC/SME/OBS evidence or lower the priority before baselining.', sev_strict)
+    for a in dl(data, 'assumptions'):
+        if empty(a.get('owner')) or empty(a.get('validation')):
+            E('T008', a.get('id'), 'Assumption needs an owner and a validation step.', 'Add `owner` and `validation` (how and by when it will be checked).')
+    for k in dl(data, 'risks'):
+        mit = str(k.get('mitigation', '')).strip()
+        if empty(k.get('owner')) or empty(k.get('trigger')) or not mit or re.fullmatch(r'monitor(ing)?\.?', mit, re.I):
+            E('T009', k.get('id'), 'Risk needs an owner, a trigger and a real mitigation ("monitor" alone is not one).', 'State who acts, what event triggers action, and what they do.')
+
+    # ---- A rules
+    ag_irrev = set()
+    for r in active:
+        if r.get('type') != 'agent':
+            continue
+        i = r.get('id')
+        for k in ('autonomy', 'escalate_to'):
+            if empty(r.get(k)):
+                E('A001', i, 'Agent requirement does not declare %s.' % k, 'Add `%s`.' % k)
+        if empty(r.get('tools')) and empty(r.get('data')):
+            E('A001', i, 'Agent requirement declares neither tools nor data.', 'List the IR-### tools and DR-### data it may use.')
+        lvl = hl_n(r.get('autonomy'))
+        risky = truthy(r.get('irreversible')) or truthy(r.get('consequential'))
+        if truthy(r.get('irreversible')):
+            ag_irrev.add(i)
+        if lvl is not None and lvl > 2:
+            E('A001', i, 'Autonomy %s is above HL2%s.' % (r.get('autonomy'), ' on an irreversible or consequential action' if risky else ''),
+              'New Pods launch at HL0-HL2; irreversible, financial, legal, clinical and personnel actions stay at HL2 or below. Lower the autonomy.')
+        if not any(isinstance(a, dict) and a.get('kind') in ('eval', 'gherkin') and any(tests.get(t, {}).get('polarity') == 'negative' for t in links.get(a.get('id'), ())) for a in r.get('acceptance') or []):
+            E('A003', i, 'Agent has no eval or gherkin acceptance criterion with a negative test case.', 'Add an AC (kind eval or gherkin) and a negative TC that shows the agent refusing or escalating.')
+        if r.get('hl_status') != 'proposed':
+            E('A007', i, 'hl_status is "%s"; spec-pod may only propose.' % r.get('hl_status'), 'Set hl_status: proposed. The level is decided at make-pod gate G3.')
+    for p in dl(data, 'process'):
+        lvl = hl_n(p.get('hl'))
+        if lvl is not None and lvl > 2:
+            E('A001', p.get('id'), 'Step HL %s is above HL2.' % p.get('hl'), 'New Pods launch at HL0-HL2. Lower it.')
+        if not p.get('asis') and p.get('hl_status') != 'proposed':
+            E('A007', p.get('id'), 'hl_status is "%s"; spec-pod may only propose.' % p.get('hl_status'), 'Set hl_status: proposed.')
+    # A002: write paths need a preceding checkpoint and a read-back
+    nxt = {i: [link_target(n)[0] for n in as_list(p.get('next'))] for i, p in procs.items()}
+    prev = defaultdict(set)
+    for a, outs in nxt.items():
+        for b in outs:
+            prev[b].add(a)
+
+    def reach(start, graph):
+        seen, stack = set(), list(graph.get(start, ()))
+        while stack:
+            n = stack.pop()
+            if n not in seen:
+                seen.add(n)
+                stack.extend(graph.get(n, ()))
+        return seen
+    live = {i for i, p in procs.items() if not p.get('asis')}
+    hc_steps = {i for i in live if any(str(h).startswith('HC-') for h in as_list(procs[i].get('requirements')))}
+    has_pred = {b for a, outs in nxt.items() if a in live for b in outs if b in live}
+    starts = [i for i in sorted(live) if i not in hc_steps and (procs[i].get('bpmn_type') == 'start_event' or i not in has_pred)]
+    bypass, stack = set(starts), list(starts)
+    while stack:  # everything reachable from a start without crossing a checkpoint
+        n = stack.pop()
+        for m in nxt.get(n, ()):
+            if m in live and m not in hc_steps and m not in bypass:
+                bypass.add(m)
+                stack.append(m)
+    writers = {r['id'] for r in active if (r.get('type') == 'integration' and r.get('direction') in ('write', 'both')) or r['id'] in ag_irrev}
+    for wid in sorted(writers, key=natkey):
+        steps = [p['id'] for p in procs.values() if wid in as_list(p.get('requirements'))]
+        if not steps:
+            E('A002', wid, 'Write-capable item is not placed in the process, so its checkpoint and read-back cannot be checked.', 'Add it to the `requirements` of the step that performs the write.')
+            continue
+        for sid in steps:
+            if sid in hc_steps or sid in bypass:
+                E('A002', wid, 'The write step %s can be reached without passing a human checkpoint (HC).' % sid,
+                  'Every path from a start step to the write must pass a step that carries an HC requirement. Re-route the branch through the checkpoint.')
+            desc = reach(sid, nxt) | {sid}
+            rb = re.compile(r'read[- ]?back', re.I)
+            texts = [str(procs[d].get('name', '')) + ' ' + str(procs[d].get('evidence', '')) for d in desc if d in procs]
+            texts += [str(req_map[h].get('statement', '')) for d in desc if d in procs for h in as_list(procs[d].get('requirements')) if h in req_map]
+            texts += [' '.join(str(x) for x in as_list(a.get('given')) + [a.get('when'), a.get('then')]) for rr in (req_map.get(wid, {}),) for a in rr.get('acceptance') or [] if isinstance(a, dict)]
+            if not any(rb.search(t) for t in texts):
+                E('A002', wid, 'No read-back step or acceptance criterion follows the write step %s.' % sid, 'Add a read-back step after the write, or an AC that reads the record back.')
+    for r in active:
+        if r.get('type') == 'checkpoint':
+            i = r.get('id')
+            ap = roles.get(str(r.get('approver')))
+            if not ap or ap.get('kind') != 'human':
+                E('A004', i, 'Checkpoint approver "%s" is not a human ROLE.' % r.get('approver'), 'Set approver to a human role.')
+            miss = [k for k in ('sla', 'shows', 'on_reject', 'on_timeout', 'receipt') if empty(r.get(k))]
+            if miss:
+                E('A004', i, 'Checkpoint is missing %s.' % ', '.join(miss), 'Fill %s.' % ', '.join(miss))
+        if r.get('type') == 'data':
+            miss = [k for k in ('pii_class', 'retention', 'residency') if empty(r.get(k))]
+            if miss:
+                E('A005', r.get('id'), 'Data requirement is missing %s.' % ', '.join(miss), 'Fill %s (pii_class: none|internal|confidential|restricted).' % ', '.join(miss))
+    seen_raci = defaultdict(int)
+    for rc in dl(data, 'raci'):
+        seen_raci[str(rc.get('activity'))] += 1
+    for act, n in sorted(seen_raci.items(), key=lambda kv: natkey(kv[0])):
+        if n > 1:
+            E('A006', 'RACI:%s' % act, 'Activity %s has %d RACI rows.' % (act, n), 'Keep one RACI row per activity.')
+    for pid, p in sorted(procs.items(), key=lambda kv: natkey(kv[0])):
+        if not p.get('asis') and pid not in seen_raci:
+            E('A006', pid, 'To-be step has no RACI row.', 'Add `{activity: %s, R: [...], A: <one human ROLE>, C: [], I: []}` to raci.' % pid)
+    for rc in dl(data, 'raci'):
+        i = 'RACI:%s' % rc.get('activity')
+        a = as_list(rc.get('A'))
+        if len(a) != 1:
+            E('A006', i, 'Activity has %d accountable roles; it needs exactly one.' % len(a), 'Set A to a single human ROLE.')
+        elif str(a[0]) in roles and roles[str(a[0])].get('kind') != 'human':
+            E('A006', i, 'Accountable role %s is %s; accountability stays with a human.' % (a[0], roles[str(a[0])].get('kind')), 'Move A to a human ROLE; the agent can be R.')
+
+    # ---- V rules
+    fds = root / REQS / 'fds.md'
+    for blk in ('context-l0', 'decomposition-l1', 'swimlane-tobe'):
+        if not fds.is_file() or get_block(read(fds), blk) is None:
+            E('V001', 'fds.md:%s' % blk, 'fds.md has no GENERATED:%s block.' % blk, 'Add the marker pair `<!-- BEGIN GENERATED:%s -->` / `<!-- END GENERATED:%s -->` where the diagram belongs, then run `podkit generate`.' % (blk, blk), file='%s/fds.md' % REQS)
+    prd = root / REQS / 'prd.md'
+    if not prd.is_file() or not (re.search(r'^#{1,3}\s+.*overview', read(prd), re.I | re.M) and re.search(r'```mermaid|!\[[^\]]*\]\(', read(prd))):
+        E('V001', 'prd.md', 'prd.md has no overview section with a diagram (D1).', 'Add an Overview section that opens with the Pod overview diagram (Mermaid block or image).', file='%s/prd.md' % REQS)
+    for p in dl(data, 'process'):
+        if p.get('bpmn_type') == 'gateway' and len(as_list(p.get('next'))) < 2:
+            E('V002', p.get('id'), 'Gateway has fewer than 2 outgoing branches.', 'List every branch in `next` with a label, e.g. "PS-005: no match".')
+    return apply_waivers(F.items, dl(data, 'waivers'), roles, strict, REQF)
+
+
+# --------------------------------------------------------------------------- pod checks
+BANNED_UPLOAD = {'.drawio', '.png', '.svg', '.jpg', '.jpeg', '.html', '.mmd', '.bpmn', '.gif', '.webp', '.vsdx'}
+WARN_UPLOAD = {'.pdf'}
+ETCLOVG = ['Execution', 'Tool', 'Context', 'Lifecycle', 'Observability', 'Verification', 'Governance']
+WRITE_KINDS = {'erp_action', 'integration_action'}
+
+
+def check_pod(root, strict):
+    wf_path = root / POD / 'workflows' / WF_FILE
+    wf = load_yaml(wf_path, '%s/workflows/%s' % (POD, WF_FILE))
+    if not isinstance(wf, dict):
+        raise PodkitError('workflows.yaml must be a YAML mapping', 2)
+    F = Findings()
+    add = F.add
+    WF = '%s/workflows/%s' % (POD, WF_FILE)
+    req_path = root / REQS / REQ_FILE
+    data = None
+    if req_path.is_file():
+        try:
+            data = yaml.safe_load(read(req_path))
+        except yaml.YAMLError:
+            data = None
+    data = data if isinstance(data, dict) else None
+    flows = [w for w in (wf.get('workflows') or []) if isinstance(w, dict)]
+    if data is None and flows:
+        add('P001', 'info', '', WF, 'Not assessed: requirements.yaml is missing, so references cannot be resolved.', 'Run the pod check from a project that has 1-requirements/requirements.yaml.')
+    if data is not None:
+        outs, sts, reqm, tcs = by_id(dl(data, 'outputs')), by_id(dl(data, 'stories')), by_id(dl(data, 'requirements')), by_id(dl(data, 'tests'))
+        for w in flows:
+            i = w.get('id')
+            checks = [('output', as_list(w.get('output')), outs), ('stories', as_list(w.get('stories')), sts), ('tests', as_list(w.get('tests')), tcs)]
+            for t in w.get('tasks') or []:
+                if isinstance(t, dict):
+                    checks.append(('task %s requirements' % t.get('id'), as_list(t.get('requirements')) + as_list(t.get('checkpoint')), reqm))
+            for what, vals, pool in checks:
+                for v in vals:
+                    if not empty(v) and str(v) not in pool:
+                        add('P001', 'error', i, WF, '%s: %s "%s" does not resolve in requirements.yaml.' % (i, what, v), 'Correct the reference or add the item to requirements.yaml.')
+    # P002
+    for w in flows:
+        tasks = [t for t in (w.get('tasks') or []) if isinstance(t, dict)]
+        for n, t in enumerate(tasks):
+            if t.get('kind') not in WRITE_KINDS:
+                continue
+            irrev, cons = t.get('irreversible'), t.get('consequential')
+            if irrev is not None or cons is not None:
+                risky = truthy(irrev) or truthy(cons)
+            else:
+                ags = [reqm[str(r)] for r in as_list(t.get('requirements')) if data is not None and str(r) in reqm and reqm[str(r)].get('type') == 'agent']
+                risky = any(truthy(a.get('irreversible')) or truthy(a.get('consequential')) for a in ags) if ags else True
+            if not risky:
+                continue
+            before = tasks[n - 1] if n else None
+            if not before or before.get('kind') != 'human_request':
+                add('P002', 'error', t.get('id'), WF, 'Write task %s is not immediately preceded by a human_request task.' % t.get('id'),
+                    'Insert a human_request task right before it (approver, allowed replies, receipt).')
+            after = tasks[n + 1] if n + 1 < len(tasks) else None
+            rb = str(w.get('read_back') or '')
+            if (empty(rb) or rb.strip().lower() == 'n/a') and not (after and re.search(r'read[- ]?back', str(after.get('purpose', '')), re.I)):
+                add('P002', 'error', t.get('id'), WF, 'Write task %s has no read-back.' % t.get('id'),
+                    'Fill the Workflow `read_back` (how each write is read back) or add a read-back task straight after the write.')
+    # P003
+    up = root / POD / 'upload'
+    if up.is_dir():
+        seen = {}
+        for p in sorted(up.rglob('*')):
+            relp = rel(p, root)
+            if p.name.startswith('.') or p.name == '.gitkeep':
+                continue
+            if p.is_dir():
+                add('P003', 'error', p.name, relp, 'upload/ must be flat; found a subfolder.', 'Move its files up into upload/ (bare filenames) and remove the folder.')
+                continue
+            if p.parent != up:
+                add('P003', 'error', p.name, relp, 'File is inside a subfolder of upload/.', 'Move it directly into upload/.')
+            if p.suffix.lower() in BANNED_UPLOAD:
+                add('P003', 'error', p.name, relp, 'Diagrams and web files are never uploaded (%s).' % p.suffix, 'Keep diagrams in 1-requirements/diagrams/ and remove this file from upload/.')
+            if p.suffix.lower() in WARN_UPLOAD:
+                add('P003', 'warning', p.name, relp, 'A PDF is in the upload set.', 'Confirm it is a source document, not a diagram or a picture of one.')
+            key = p.name.lower()
+            if key in seen:
+                add('P003', 'error', p.name, relp, 'Filename is not unique (also %s).' % seen[key], 'Rename one file; names in the upload set must be unique.')
+            seen.setdefault(key, relp)
+            if p.suffix.lower() == '.md':
+                for m in re.finditer(r'\]\(([^)\s]+)\)', mask(read(p))):
+                    target = m.group(1)
+                    if '/' in target and not re.match(r'[a-z]+://|mailto:', target):
+                        add('P003', 'error', p.name, relp, 'Reference "%s" is not a bare filename.' % target, 'Inside uploaded sources every reference is a bare filename of another uploaded file.')
+    # P004
+    if data is not None:
+        have = {str(o) for w in flows for o in as_list(w.get('output'))}
+        for o in dl(data, 'outputs'):
+            rep = [s for s in dl(data, 'stories') if s.get('output') == o.get('id') and str(s.get('repeatable', 'yes')).lower() not in ('no', 'false')]
+            if rep and o.get('id') not in have:
+                add('P004', 'warning', o.get('id'), WF, 'Output %s has a repeatable story but no Workflow.' % o.get('id'), 'Add one reusable Workflow for it, or mark the story repeatable: false.')
+    # P005
+    harness = root / POD / 'harness.md'
+    if not harness.is_file():
+        add('P005', 'warning', '', '%s/harness.md' % POD, 'harness.md is not present yet.', 'Write the ETCLOVG harness spec (make-pod G3/G4).')
+    else:
+        rows = [l for l in mask(read(harness)).split('\n') if l.strip().startswith('|')]
+        low = '\n'.join(rows).lower()
+        for layer in ETCLOVG:
+            if layer.lower() not in low:
+                add('P005', 'error', layer, '%s/harness.md' % POD, 'ETCLOVG table has no row for %s.' % layer, 'Add a table row for the %s layer with its guides and sensors.' % layer)
+        gs_rows = [l for l in rows if re.search(r'\bGS-\d{3}\b', l)]
+        if not gs_rows:
+            add('P005', 'error', '', '%s/harness.md' % POD, 'No guides and sensors register (GS-### rows).', 'Add the register: one row per control with kind (guide|sensor), computational or inferential, and the failure mode it covers.')
+        res = Research(root)
+        fms = res.of('FM')
+        if not fms:
+            add('P005', 'warning', '', '%s/harness.md' % POD, 'No research failure modes found, so FM coverage was not checked.', 'Restore 0-research or record failure modes in the harness spec.')
+        for fm in fms:
+            if not any(fm['id'] in l for l in gs_rows):
+                add('P005', 'warning', fm['id'], '%s/harness.md' % POD, 'Failure mode %s has no guide or sensor row.' % fm['id'], 'Add at least one guide and one sensor (GS-###) that cite %s.' % fm['id'])
+    # P006
+    man = load_manifest(root)
+    gates = man.get('gates') or {}
+    for chain in (['D0', 'D1', 'D2', 'D3'], ['R0', 'R1', 'R2', 'R3'], ['G%d' % i for i in range(9)]):
+        for a, b in zip(chain, chain[1:]):
+            if gate_state(gates.get(b, 'open')) == 'approved' and gate_state(gates.get(a, 'open')) == 'open':
+                add('P006', 'error', b, 'pod-project.yaml', 'Gate %s is approved while %s is still open.' % (b, a), 'Gates close in order. Approve or waive %s first (with a reason), or reopen %s.' % (a, b))
+    return F.items
+
+
+# --------------------------------------------------------------------------- check command
+def write_report(root, phase, scope, strict, findings, not_assessed):
+    s = {'errors': sum(f['severity'] == 'error' for f in findings), 'warnings': sum(f['severity'] == 'warning' for f in findings),
+         'info': sum(f['severity'] == 'info' for f in findings)}
+    doc = {'schema': 'agensia-podkit-check/1', 'scope': scope, 'strict': strict, 'generated': now_iso(), 'summary': s,
+           'not_assessed': not_assessed, 'findings': findings}
+    build = root / phase / '_build'
+    write(build / ('check-%s.json' % scope), json.dumps(doc, indent=2, ensure_ascii=False) + '\n')
+    lines = ['# Check report: %s%s' % (scope, ' (strict)' if strict else ''), '',
+             '%d errors, %d warnings, %d info. A clean check is not approval.' % (s['errors'], s['warnings'], s['info']), '']
+    for n in not_assessed:
+        lines.append('- Not assessed: %s' % n)
+    if findings:
+        lines += ['', md_table(['Code', 'Severity', 'ID', 'File', 'Message', 'Fix'],
+                               [[f['code'], f['severity'], f['id'], f['file'], f['message'], f['fix']] for f in findings])]
+    write(build / ('check-%s.md' % scope), '\n'.join(lines) + '\n')
+    return s
+
+
+SCOPES = {'research': (RESEARCH, check_research), 'spec': (REQS, check_spec), 'pod': (POD, check_pod)}
+
+
+def run_check(root, scope, strict):
+    """Returns (per_scope results dict, exit code). Writes the reports."""
+    chosen = ['research', 'spec', 'pod'] if scope == 'all' else [scope]
+    results, failed, not_assessed_any = {}, False, False
+    for sc in chosen:
+        phase, fn = SCOPES[sc]
+        try:
+            findings = fn(root, strict)
+            na = []
+        except PodkitError as exc:
+            if scope != 'all':
+                raise
+            findings, na = [], [str(exc)]
+        except Exception as exc:  # a validator crashed: report, do not claim a result
+            raise PodkitError('could not assess scope %s (%s: %s)' % (sc, type(exc).__name__, exc), 2)
+        if na:
+            not_assessed_any = True
+        s = write_report(root, phase, sc, strict, findings, na) if (root / phase).is_dir() else {'errors': 0, 'warnings': 0, 'info': 0}
+        results[sc] = {'findings': findings, 'not_assessed': na, 'summary': s}
+        if s['errors'] or (strict and s['warnings']):
+            failed = True
+    return results, (1 if failed else (2 if not_assessed_any else 0))
+
+
+def cmd_check(args):
+    root = project_root(args.dir)
+    load_manifest(root)
+    results, code = run_check(root, args.scope, args.strict)
+    if args.json:
+        print(json.dumps({'scope': args.scope, 'strict': args.strict, 'exit': code,
+                          'results': {k: {'summary': v['summary'], 'not_assessed': v['not_assessed'], 'findings': v['findings']} for k, v in results.items()}},
+                         indent=2, ensure_ascii=False))
+        return code
+    total = defaultdict(int)
+    for sc, r in results.items():
+        for f in r['findings']:
+            total[f['severity']] += 1
+            if f['severity'] != 'info' or args.scope != 'all':
+                print('%-7s %s [%s] %s: %s' % (f['severity'].upper(), f['code'], f['id'] or '-', f['file'], f['message']))
+                print('        fix: %s' % f['fix'])
+        for n in r['not_assessed']:
+            print('NOT ASSESSED (%s): %s' % (sc, n))
+    print('\nscope %s%s: %d errors, %d warnings, %d info' % (args.scope, ' (strict)' if args.strict else '', total['error'], total['warning'], total['info']))
+    if code == 0:
+        print('no blocking findings — a clean check is not approval')
+    return code
+
+
+# --------------------------------------------------------------------------- generate
+NOTE = '_Generated from requirements.yaml by `podkit generate`. Edit the YAML, not this block._'
+MERMAID_CLASSES = [
+    '  classDef human fill:#FFFFFF,stroke:#0B0C0A,stroke-width:2px,color:#0B0C0A',
+    '  classDef agent fill:#8AD000,stroke:#0B0C0A,color:#0B0C0A',
+    '  classDef system fill:#D9DBD6,stroke:#5A5B5B,color:#0B0C0A',
+    '  classDef checkpoint fill:#FFC857,stroke:#0B0C0A,color:#0B0C0A',
+]
+TRACE_NODE_CAP = 60
+
+
+def mermaid(lines):
+    return '```mermaid\n' + '\n'.join(lines) + '\n```'
+
+
+def sorted_items(items):
+    return sorted(items, key=lambda x: natkey(x.get('id', '')))
+
+
+def join_ids(ids, cap=4):
+    ids = sorted(set(ids), key=natkey)
+    return ', '.join(ids[:cap]) + (' +%d' % (len(ids) - cap) if len(ids) > cap else '')
+
+
+def pod_title(data):
+    return re.sub(r'\s*[-\u2014\u2013]\s*requirements pack$', '', str((data.get('pack') or {}).get('title') or 'Pod'))
+
+
+def role_kind(data, rid):
+    return (by_id(dl(data, 'roles')).get(str(rid)) or {}).get('kind')
+
+
+def research_needs(root):
+    return {b['id']: b for b in Research(root).of('NEED')}
+
+
+def trace_model(root, data):
+    reqs = reqs_active(data)
+    links = tc_links(data)
+    tests = by_id(dl(data, 'tests'))
+    ac_rows = [(r, ac) for r, ac in all_acs(data) if r.get('status') != 'withdrawn']
+    needs = set(research_needs(root)) | {n['id'] for n in dl(data, 'needs')}
+    traced = {str(n) for r in reqs for n in as_list(r.get('needs')) + as_list(r.get('sources')) if str(n) in needs}
+    tc_ids = {t for _, ac in ac_rows for t in links.get(ac.get('id'), ())}
+    both = 0
+    for _, ac in ac_rows:
+        pol = {tests.get(t, {}).get('polarity') for t in links.get(ac.get('id'), ())}
+        both += 1 if {'positive', 'negative'} <= pol else 0
+    passed = sum(1 for t in dl(data, 'tests') if truthy(t.get('passes')))
+    return {'reqs': reqs, 'links': links, 'tests': tests, 'ac_rows': ac_rows, 'needs': needs, 'traced': traced, 'both': both, 'passed': passed,
+            'with_ac': sum(1 for r in reqs if any(isinstance(a, dict) for a in r.get('acceptance') or [])),
+            'ac_with_tc': sum(1 for _, ac in ac_rows if links.get(ac.get('id')))}
+
+
+def gen_traceability(root, data):
+    m = trace_model(root, data)
+    reqs, links, tests = m['reqs'], m['links'], m['tests']
+    total_tc = len(tests)
+    cov = md_table(['Measure', 'Covered', 'Total', 'Coverage'], [
+        ['Needs traced by a requirement', len(m['traced']), len(m['needs']), pct(len(m['traced']), len(m['needs']))],
+        ['Requirements with an acceptance criterion', m['with_ac'], len(reqs), pct(m['with_ac'], len(reqs))],
+        ['Acceptance criteria with a test case', m['ac_with_tc'], len(m['ac_rows']), pct(m['ac_with_tc'], len(m['ac_rows']))],
+        ['Acceptance criteria with a positive and a negative test', m['both'], len(m['ac_rows']), pct(m['both'], len(m['ac_rows']))],
+        ['Test cases passed', m['passed'], total_tc, pct(m['passed'], total_tc)],
+    ])
+    rows = []
+    for r in reqs:
+        acs = [a.get('id') for a in r.get('acceptance') or [] if isinstance(a, dict)]
+        tcs = sorted({t for a in acs for t in links.get(a, ())}, key=natkey)
+        ok = sum(1 for t in tcs if truthy(tests.get(t, {}).get('passes')))
+        rows.append([r.get('id'), r.get('priority'), join_ids(as_list(r.get('needs')), 3), ', '.join(acs), ', '.join(tcs),
+                     '%d/%d passed' % (ok, len(tcs)) if tcs else '-', r.get('status')])
+    matrix = md_table(['Requirement', 'Priority', 'Needs', 'Acceptance criteria', 'Test cases', 'Result', 'Status'], rows) if rows else '_No requirements yet._'
+    nodes, edges = set(), []
+    for r in reqs:
+        for n in as_list(r.get('needs')):
+            if str(n) in m['needs']:
+                nodes |= {str(n), r['id']}
+                edges.append((str(n), r['id']))
+        for a in r.get('acceptance') or []:
+            if isinstance(a, dict) and a.get('id'):
+                nodes |= {r['id'], a['id']}
+                edges.append((r['id'], a['id']))
+                for t in sorted(links.get(a['id'], ()), key=natkey):
+                    nodes |= {a['id'], t}
+                    edges.append((a['id'], t))
+    if not edges:
+        graph = '_No traceability links yet._'
+    elif len(nodes) <= TRACE_NODE_CAP:
+        lines = ['flowchart LR']
+        for n in sorted(nodes, key=natkey):
+            lines.append('  %s["%s"]' % (mid('n', n), n))
+        for a, b in sorted(set(edges), key=lambda e: (natkey(e[0]), natkey(e[1]))):
+            lines.append('  %s --> %s' % (mid('n', a), mid('n', b)))
+        graph = mermaid(lines)
+    else:
+        lines = ['flowchart LR']
+        for n in sorted(m['needs'], key=natkey):
+            rs = [r for r in reqs if n in [str(x) for x in as_list(r.get('needs'))]]
+            ac_n = sum(len([a for a in r.get('acceptance') or [] if isinstance(a, dict)]) for r in rs)
+            tc_n = len({t for r in rs for a in r.get('acceptance') or [] if isinstance(a, dict) for t in links.get(a.get('id'), ())})
+            lines.append('  %s["%s"] --> %s["%d REQ, %d AC, %d TC"]' % (mid('n', n), n, mid('s', n), len(rs), ac_n, tc_n))
+        graph = '_%d nodes: summarised per need (the full graph is capped at %d nodes)._\n\n%s' % (len(nodes), TRACE_NODE_CAP, mermaid(lines))
+    return {'coverage': NOTE + '\n\n' + cov, 'matrix': NOTE + '\n\n' + matrix, 'trace-graph': NOTE + '\n\n' + graph}
+
+
+def gen_user_matrix(root, data):
+    roles = sorted_items(dl(data, 'roles'))
+    cat = md_table(['Role', 'Name', 'Kind', 'Organisation or Talent', 'Description'],
+                   [[r.get('id'), r.get('name'), r.get('kind'), r.get('org') or r.get('talent') or '', r.get('description') or ''] for r in roles]) if roles else '_No roles yet._'
+    raci_rows = []
+    for rc in sorted(dl(data, 'raci'), key=lambda x: natkey(x.get('activity', ''))):
+        step = by_id(dl(data, 'process')).get(str(rc.get('activity')), {})
+        f = lambda k: ', '.join(str(x) for x in as_list(rc.get(k)))
+        raci_rows.append([rc.get('activity'), step.get('name', ''), f('R'), f('A'), f('C'), f('I')])
+    raci = md_table(['Activity', 'Step', 'Responsible', 'Accountable', 'Consulted', 'Informed'], raci_rows) if raci_rows else '_No RACI rows yet._'
+    perm_rows = [[p.get('role'), p.get('object'), p.get('rights'), p.get('enforced_by')]
+                 for p in sorted(dl(data, 'permissions'), key=lambda x: (natkey(x.get('role', '')), natkey(str(x.get('object', '')))))]
+    perms = (md_table(['Role', 'Object', 'Rights (C R U D A X)', 'Enforced by'], perm_rows) if perm_rows else '_No permissions yet._')
+    auth_rows = []
+    procs = dl(data, 'process')
+    for r in roles:
+        rid = r['id']
+        steps = [p for p in procs if str(p.get('lane')) == rid and not p.get('asis')]
+        levels = [hl_n(p.get('hl')) for p in steps if hl_n(p.get('hl')) is not None]
+        ag = [q for q in dl(data, 'requirements') if q.get('type') == 'agent' and str(q.get('actor')) == rid and q.get('status') != 'withdrawn']
+        levels += [hl_n(q.get('autonomy')) for q in ag if hl_n(q.get('autonomy')) is not None]
+        hcs = [q['id'] for q in dl(data, 'requirements') if q.get('type') == 'checkpoint' and str(q.get('approver')) == rid]
+        accountable = [rc.get('activity') for rc in dl(data, 'raci') if rid in [str(x) for x in as_list(rc.get('A'))]]
+        esc = sorted({str(p.get('escalate_to')) for p in steps if p.get('escalate_to')} | {str(q.get('escalate_to')) for q in ag if q.get('escalate_to')}, key=natkey)
+        auth_rows.append([rid, r.get('name'), r.get('kind'), join_ids([p['id'] for p in steps], 6), join_ids(accountable, 6),
+                          ('HL%d (proposed)' % max(levels)) if levels else '-', join_ids(hcs, 6), ', '.join(esc)])
+    auth = md_table(['Role', 'Name', 'Kind', 'Steps in lane', 'Accountable for', 'Highest HL', 'Checkpoints approved', 'Escalates to'], auth_rows) if auth_rows else '_No roles yet._'
+    return {'role-catalogue': NOTE + '\n\n' + cat, 'raci': NOTE + '\n\n' + raci, 'permissions': NOTE + '\n\n' + perms,
+            'authority': NOTE + '\n\n_Levels are proposals from spec-pod; they are decided at make-pod gate G3._\n\n' + auth}
+
+
+def gen_prd(root, data):
+    rn = research_needs(root)
+    need_rows = [[n['id'], 'research', str(n['fields'].get('statement', '')), str(n['fields'].get('commitment', '')), str(n['fields'].get('status', ''))] for _, n in sorted(rn.items(), key=lambda kv: natkey(kv[0]))]
+    need_rows += [[n.get('id'), 'requirements', n.get('statement'), n.get('commitment') or '', n.get('status') or ''] for n in sorted_items(dl(data, 'needs'))]
+    kpi_rows = [[k.get('id'), k.get('name'), k.get('kind'), k.get('baseline'), k.get('target'), k.get('floor') or '', k.get('unit'), k.get('timeframe')] for k in sorted_items(dl(data, 'kpis'))]
+    nk = (md_table(['Need', 'Origin', 'Statement', 'Commitment', 'Status'], need_rows) if need_rows else '_No needs yet._') + '\n\n' + \
+        (md_table(['KPI', 'Name', 'Kind', 'Baseline', 'Target', 'Floor', 'Unit', 'Timeframe'], kpi_rows) if kpi_rows else '_No KPIs yet._')
+    sc = data.get('scope') if isinstance(data.get('scope'), dict) else {}
+    scope = ['**In scope**', ''] + (['- %s' % x for x in as_list(sc.get('in'))] or ['_None yet._']) + ['', '**Out of scope**', '']
+    outs = [o for o in as_list(sc.get('out')) if isinstance(o, dict)]
+    scope.append(md_table(['ID', 'Item', 'Reason', 'Revisit'], [[o.get('id'), o.get('item'), o.get('reason'), o.get('revisit')] for o in sorted_items(outs)]) if outs else '_None yet._')
+    scope += ['', '**Unchanged**', ''] + (['- %s' % x for x in as_list(sc.get('unchanged'))] or ['_None yet._'])
+    st_rows = [[s.get('id'), s.get('epic'), s.get('role'), 'As %s, I want %s so that %s.' % (role_label(data, s.get('role')), s.get('want'), s.get('so_that')),
+                s.get('priority'), join_ids(as_list(s.get('requirements')), 6), s.get('output')] for s in sorted_items(dl(data, 'stories'))]
+    stories = md_table(['Story', 'Epic', 'Role', 'Story', 'Priority', 'Requirements', 'Output'], st_rows) if st_rows else '_No stories yet._'
+    parts = []
+    titles = {'functional': 'Functional (FR)', 'agent': 'Agent behaviour and authority (AG)', 'checkpoint': 'Human checkpoints (HC)', 'data': 'Data (DR)',
+              'integration': 'Integration (IR)', 'nfr': 'Non-functional (NFR)', 'security': 'Security (SEC)', 'compliance': 'Compliance (CMP)', 'constraint': 'Constraints (CON)'}
+    for typ, title in titles.items():
+        rows = [[r.get('id'), r.get('statement'), r.get('priority'), r.get('verification'), r.get('status')] for r in sorted_items(dl(data, 'requirements')) if r.get('type') == typ]
+        if rows:
+            parts.append('**%s**\n\n%s' % (title, md_table(['ID', 'Statement', 'Priority', 'Verification', 'Status'], rows)))
+    requirements = '\n\n'.join(parts) or '_No requirements yet._'
+    oi = []
+    oq = sorted_items(dl(data, 'open_questions'))
+    if oq:
+        oi.append('**Open questions**\n\n' + md_table(['ID', 'Question', 'Owner', 'Due', 'Blocking', 'Status'], [[q.get('id'), q.get('question'), q.get('owner'), q.get('due'), q.get('blocking'), q.get('status')] for q in oq]))
+    rk = sorted_items(dl(data, 'risks'))
+    if rk:
+        oi.append('**Risks**\n\n' + md_table(['ID', 'Risk', 'Owner', 'Trigger', 'Mitigation'], [[k.get('id'), k.get('statement'), k.get('owner'), k.get('trigger'), k.get('mitigation')] for k in rk]))
+    am = sorted_items(dl(data, 'assumptions'))
+    if am:
+        oi.append('**Assumptions**\n\n' + md_table(['ID', 'Assumption', 'Owner', 'Validation'], [[a.get('id'), a.get('statement'), a.get('owner'), a.get('validation')] for a in am]))
+    wv = dl(data, 'waivers')
+    if wv:
+        oi.append('**Waivers**\n\n' + md_table(['Rule', 'ID', 'Reason', 'Approved by', 'Expires'], [[w.get('rule'), w.get('id'), w.get('reason'), w.get('approved_by'), w.get('expires')] for w in wv]))
+    return {'needs-kpis': NOTE + '\n\n' + nk, 'scope': NOTE + '\n\n' + '\n'.join(scope), 'stories': NOTE + '\n\n' + stories,
+            'requirements': NOTE + '\n\n' + requirements, 'open-items': NOTE + '\n\n' + ('\n\n'.join(oi) or '_No open items._')}
+
+
+def edge_list(edges):
+    """edges: {(a, b, arrow): set(labels)} -> mermaid lines."""
+    out = []
+    for (a, b, arrow), labels in sorted(edges.items()):
+        lab = join_ids(labels) if labels else ''
+        out.append('  %s %s%s %s' % (a, arrow, '|"%s"|' % mm(lab, 40) if lab else '', b))
+    return out
+
+
+def gen_context_l0(data):
+    roles = sorted_items(dl(data, 'roles'))
+    lines = ['flowchart LR', '  pod(["%s"]):::agent' % mm(pod_title(data), 40)]
+    for r in roles:
+        if r.get('kind') == 'human':
+            lines.append('  %s["%s"]:::human' % (mid('h', r['id']), mm(r.get('name'), 30)))
+        elif r.get('kind') == 'system':
+            lines.append('  %s[["%s"]]:::system' % (mid('s', r['id']), mm(r.get('name'), 30)))
+    drs = sorted_items([r for r in dl(data, 'requirements') if r.get('type') == 'data' and r.get('status') != 'withdrawn'])
+    for d in drs:
+        lines.append('  %s[("%s")]' % (mid('d', d['id']), mm(' '.join(str(d.get('statement', d['id'])).split()[:6]), 36)))
+    edges = defaultdict(set)
+    pod = 'pod'
+    for s in dl(data, 'stories'):
+        if role_kind(data, s.get('role')) == 'human':
+            edges[(mid('h', s['role']), pod, '-->')].add(s['id'])
+    for o in dl(data, 'outputs'):
+        for a in as_list(o.get('audience')):
+            if role_kind(data, a) == 'human':
+                edges[(pod, mid('h', a), '-->')].add(o['id'])
+    for r in dl(data, 'requirements'):
+        if r.get('status') == 'withdrawn':
+            continue
+        if r.get('type') == 'checkpoint' and role_kind(data, r.get('approver')) == 'human':
+            edges[(pod, mid('h', r['approver']), '<-->')].add(r['id'])
+        if r.get('type') == 'integration' and role_kind(data, r.get('system')) == 'system':
+            s = mid('s', r['system'])
+            d = r.get('direction')
+            if d == 'read':
+                edges[(s, pod, '-->')].add(r['id'])
+            elif d == 'write':
+                edges[(pod, s, '-->')].add(r['id'])
+            else:
+                edges[(pod, s, '<-->')].add(r['id'])
+    for d in drs:
+        edges[(pod, mid('d', d['id']), '<-->')].add(d['id'])
+    lines += edge_list(edges) + MERMAID_CLASSES
+    legend = '*Figure - Level 0 context. Pod as one process; human roles (outlined), systems (grey), data stores (cylinders). Edge labels are IR (integration), DR (data), ST (story), OUT (output) and HC (checkpoint) ids.*'
+    return mermaid(lines) + '\n\n' + legend
+
+
+def gen_decomposition_l1(data):
+    roles = by_id(dl(data, 'roles'))
+    procs = [p for p in dl(data, 'process') if not p.get('asis')]
+    agents = [r for r in sorted_items(dl(data, 'roles')) if r.get('kind') == 'agent']
+    if agents:
+        groups = [(a['id'], '%s (%s)' % (a.get('name'), a.get('talent') or 'agent')) for a in agents]
+        group_of = lambda p: str(p.get('lane')) if str(p.get('lane')) in {a['id'] for a in agents} else 'OTHER'
+        n_cap = len(agents)
+        what = 'agent role'
+    else:
+        epics = sorted_items(dl(data, 'epics'))
+        groups = [(e['id'], '%s %s' % (e['id'], e.get('name'))) for e in epics]
+        stories = by_id(dl(data, 'stories'))
+        group_of = lambda p: str((stories.get(str(p.get('story'))) or {}).get('epic') or 'OTHER')
+        n_cap = len(epics)
+        what = 'epic'
+    if any(group_of(p) == 'OTHER' for p in procs):
+        groups.append(('OTHER', 'Human and system steps'))
+    lines = ['flowchart LR']
+    drawn = {}
+    for gid, label in groups:
+        steps = [p for p in sorted_items(procs) if group_of(p) == gid]
+        lines.append('  subgraph %s["%s"]' % (mid('g', gid), mm(label, 44)))
+        for p in steps[:5]:
+            drawn[p['id']] = gid
+            lines.append('    %s["%s %s"]' % (mid('p', p['id']), p['id'], mm(p.get('name'), 28)))
+        if len(steps) > 5:
+            lines.append('    %s["+%d more steps"]' % (mid('m', gid), len(steps) - 5))
+        if not steps:
+            lines.append('    %s["no steps yet"]' % mid('e', gid))
+        lines.append('  end')
+    glink = defaultdict(set)
+    where = {p['id']: group_of(p) for p in procs}
+    for p in procs:
+        for n in as_list(p.get('next')):
+            t = link_target(n)[0]
+            if t in where and where[t] != where[p['id']]:
+                glink[(mid('g', where[p['id']]), mid('g', where[t]), '-->')].add('')
+    lines += ['  %s --> %s' % (a, b) for (a, b, _), _l in sorted(glink.items())]
+    stores = {}
+    for p in procs:
+        for d in as_list(p.get('data')):
+            stores.setdefault(str(d), set()).add(where[p['id']])
+    for d, gs in sorted(stores.items(), key=lambda kv: natkey(kv[0])):
+        lines.append('  %s[("%s")]' % (mid('d', d), d))
+        for g in sorted(gs):
+            lines.append('  %s --- %s' % (mid('g', g), mid('d', d)))
+    out = mermaid(lines) + '\n\n*Figure - Level 1 decomposition. One group per %s; each group is a future Talent or Workflow.*' % what
+    if n_cap > 9:
+        out += '\n\n> Warning: %d capabilities drawn; keep it to 9 or fewer by merging groups.' % n_cap
+    return out
+
+
+def gen_swimlane(data):
+    procs = [p for p in dl(data, 'process') if not p.get('asis')]
+    if not procs:
+        return '_No to-be process steps yet._'
+    hc_steps = {p['id'] for p in procs if any(str(x).startswith('HC-') for x in as_list(p.get('requirements')))}
+    lanes = []
+    for p in procs:
+        if str(p.get('lane')) not in lanes:
+            lanes.append(str(p.get('lane')))
+    lines = ['flowchart LR']
+    for lane in lanes:
+        r = by_id(dl(data, 'roles')).get(lane, {})
+        lines.append('  subgraph %s["%s (%s lane)"]' % (mid('L', lane), mm(r.get('name', lane), 30), r.get('kind', 'role')))
+        for p in [p for p in procs if str(p.get('lane')) == lane]:
+            label = '%s %s' % (p['id'], mm(p.get('name'), 32))
+            if p['id'] in hc_steps:
+                shape, cls = '{{"%s"}}', 'checkpoint'
+            elif p.get('bpmn_type') == 'gateway':
+                shape, cls = '{"%s"}', {'human': 'human', 'agent': 'agent'}.get(r.get('kind'), 'system')
+            elif p.get('bpmn_type') in ('start_event', 'end_event'):
+                shape, cls = '(["%s"])', r.get('kind') if r.get('kind') in ('human', 'agent', 'system') else 'system'
+            else:
+                shape, cls = '["%s"]', r.get('kind') if r.get('kind') in ('human', 'agent', 'system') else 'system'
+            lines.append('    %s%s:::%s' % (mid('p', p['id']), shape % label, cls))
+        lines.append('  end')
+    ids = {p['id'] for p in procs}
+    for p in procs:
+        for n in as_list(p.get('next')):
+            t, lab = link_target(n)
+            if t in ids:
+                lines.append('  %s -->%s %s' % (mid('p', p['id']), '|"%s"|' % mm(lab, 30) if lab else '', mid('p', t)))
+    first_in = {}
+    for p in procs:
+        first_in.setdefault(str(p.get('lane')), p['id'])
+    for p in procs:
+        e = str(p.get('escalate_to') or '')
+        if e and e in first_in and e != str(p.get('lane')) and (p['id'] in hc_steps or any(str(x).startswith('AG-') for x in as_list(p.get('requirements')))):
+            lines.append('  %s -.->|"escalate"| %s' % (mid('p', p['id']), mid('p', first_in[e])))
+    lines += MERMAID_CLASSES
+    legend = '*Figure - To-be swimlane. Levels in the activity table are proposals.*\n\nLegend: human lane, agent lane, system lane, human checkpoint (amber hexagon). Diamond = gateway; dotted line = escalation.'
+    return mermaid(lines) + '\n\n' + legend
+
+
+def gen_activity_table(data):
+    procs = sorted_items(dl(data, 'process'))
+    if not procs:
+        return '_No process steps yet._'
+    rows = [[p.get('id'), p.get('name'), p.get('bpmn_type'), role_label(data, p.get('lane')), ', '.join(str(x) for x in as_list(p.get('systems'))),
+             ', '.join(str(x) for x in as_list(p.get('data'))), p.get('decision') or '', '%s (%s)' % (p.get('hl'), p.get('hl_status')) if p.get('hl') else '',
+             p.get('escalate_to') or '', p.get('evidence') or '', ', '.join(str(x) for x in as_list(p.get('requirements'))),
+             ', '.join(str(x) for x in as_list(p.get('next'))), 'as-is' if p.get('asis') else 'to-be'] for p in procs]
+    return md_table(['Step', 'Name', 'Type', 'Lane', 'Systems', 'Data', 'Decision', 'HL', 'Escalate to', 'Evidence', 'Requirements', 'Next', 'View'], rows)
+
+
+def gen_decision_tables(data):
+    parts = []
+    for d in sorted_items(dl(data, 'decisions')):
+        rules = [r for r in d.get('rules') or [] if isinstance(r, dict)]
+        rows = [[n, r.get('when'), r.get('then'), r.get('source')] for n, r in enumerate(rules, 1)]
+        parts.append('**%s %s** (hit policy: %s; inputs: %s; outputs: %s)\n\n%s' % (
+            d.get('id'), d.get('name'), d.get('hit_policy'), ', '.join(str(x) for x in as_list(d.get('inputs'))), ', '.join(str(x) for x in as_list(d.get('outputs'))),
+            md_table(['#', 'When', 'Then', 'Source'], rows) if rows else '_No rules yet._'))
+    return '\n\n'.join(parts) or '_No decision tables yet._'
+
+
+def gen_checkpoints(data):
+    hcs = [r for r in sorted_items(dl(data, 'requirements')) if r.get('type') == 'checkpoint' and r.get('status') != 'withdrawn']
+    if not hcs:
+        return '_No human checkpoints yet._'
+    rows = [[h['id'], role_label(data, h.get('approver')), h.get('sla'), h.get('shows'), h.get('on_approve'), h.get('on_reject'), h.get('on_timeout'), h.get('receipt')] for h in hcs]
+    out = [md_table(['Checkpoint', 'Approver', 'SLA', 'Shows', 'On approve', 'On reject', 'On timeout', 'Receipt'], rows)]
+    for h in hcs:
+        out.append('**%s** - agent prepares, human decides, write, read-back\n\n%s' % (h['id'], mermaid([
+            'sequenceDiagram', '  participant A as Agent', '  participant H as "%s"' % mm(role_label(data, h.get('approver')), 30),
+            '  participant S as System of record',
+            '  A->>H: show %s' % mm(h.get('shows'), 40), '  alt approved', '    H->>A: approve (%s)' % mm(h.get('receipt'), 30),
+            '    A->>S: write', '    S-->>A: read back', '  else rejected', '    H->>A: reject - %s' % mm(h.get('on_reject'), 36),
+            '  else no reply in %s' % mm(h.get('sla'), 16), '    A->>H: %s' % mm(h.get('on_timeout'), 40), '  end'])))
+    return '\n\n'.join(out)
+
+
+def render_all(root, data):
+    """{file: {block: content}} for every GENERATED block podkit owns."""
+    rn = {'traceability.md': gen_traceability(root, data), 'user-matrix.md': gen_user_matrix(root, data), 'prd.md': gen_prd(root, data)}
+    rn['fds.md'] = {'context-l0': NOTE + '\n\n' + gen_context_l0(data), 'decomposition-l1': NOTE + '\n\n' + gen_decomposition_l1(data),
+                    'swimlane-tobe': NOTE + '\n\n' + gen_swimlane(data), 'activity-table': NOTE + '\n\n' + gen_activity_table(data),
+                    'decision-tables': NOTE + '\n\n' + gen_decision_tables(data), 'checkpoints': NOTE + '\n\n' + gen_checkpoints(data)}
+    return rn
+
+
+def doc_skeleton(data, title, artifact, ident, sections):
+    pack = data.get('pack') or {}
+    body = ['---', 'doc_id: %s-%s' % (pack.get('doc_prefix', 'DOC'), ident), 'title: %s' % title, 'artifact: %s' % artifact,
+            'version: %s' % pack.get('version', '0.1.0-draft'), 'status: draft', 'owner: %s' % (pack.get('owner_role') or 'owner role'),
+            'updated: %s' % today(), '---', '', '# %s' % title, '', '> At a glance: generated from requirements.yaml. Edit the YAML and run `podkit generate`.', '',
+            '## Document control', '', md_table(['Version', 'Date', 'Change', 'CR', 'Author role', 'Approver role'], [[pack.get('version', '0.1.0-draft'), today(), 'Generated', 'n/a', 'podkit', 'n/a']]), '']
+    for n, (head, names) in enumerate(sections, 1):
+        body += ['## %d. %s' % (n, head), '']
+        for name in names:
+            body += [wrap_block(name, ''), '']
+    body += ['## Open items', '', 'See the open items block in `prd.md`.', '', '## Approval', '', 'Recorded in the baseline record (`baseline/baseline-record.md`).', '']
+    return '\n'.join(body)
+
+
+SKELETONS = {
+    'traceability.md': ('Traceability', 'traceability', 'RP07', [('Coverage', ['coverage']), ('Matrix', ['matrix']), ('Graph', ['trace-graph'])]),
+    'user-matrix.md': ('User and role matrix', 'user-matrix', 'RP02', [('Roles', ['role-catalogue']), ('RACI', ['raci']), ('Permissions', ['permissions']), ('Authority by role', ['authority'])]),
+}
+
+
+def cmd_generate(args):
+    root = project_root(args.dir)
+    load_manifest(root)
+    data = load_requirements(root)
+    rendered = render_all(root, data)
+    changed, missing = [], []
+    for fname, blocks in rendered.items():
+        path = root / REQS / fname
+        if not path.is_file():
+            if fname in SKELETONS:
+                t, a, ident, secs = SKELETONS[fname]
+                write(path, doc_skeleton(data, t, a, ident, secs))
+                changed.append('%s (created)' % fname)
+            else:
+                missing.append('%s: file not present, skipped' % fname)
+                continue
+        text = read(path)
+        orig = text
+        for name, content in blocks.items():
+            text, found = replace_block(text, name, content)
+            if not found:
+                missing.append('%s: no marker pair for %s' % (fname, name))
+        if text != orig:
+            write(path, text)
+            if '%s (created)' % fname not in changed:
+                changed.append(fname)
+    print('Regenerated: %s' % (', '.join(changed) or 'nothing changed'))
+    for m in missing:
+        print('note: %s' % m)
+    return 0
+
+
+# --------------------------------------------------------------------------- baseline
+SEMVER = re.compile(r'\d+\.\d+\.\d+')
+SNAPSHOT_SKIP = {'_versions', '_build'}
+
+
+def normalised_hash(text):
+    """Hash of requirements content. Signoff and the pack status/version/baseline fields are excluded,
+    because recording signature changes exactly those."""
+    data = copy.deepcopy(yaml.safe_load(text)) or {}
+    data.pop('signoff', None)
+    if isinstance(data.get('pack'), dict):
+        for k in ('status', 'version', 'baseline'):
+            data['pack'].pop(k, None)
+    return sha256_bytes(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8'))
+
+
+def set_pack_fields(text, values):
+    """Edit scalar lines inside the top-level `pack:` mapping without disturbing comments elsewhere."""
+    lines, in_pack, done = text.split('\n'), False, set()
+    for n, line in enumerate(lines):
+        if re.match(r'^pack:\s*$', line):
+            in_pack = True
+            continue
+        if in_pack and re.match(r'^\S', line):
+            in_pack = False
+        if in_pack:
+            m = re.match(r'^(\s+)(\w+):', line)
+            if m and m.group(2) in values:
+                lines[n] = '%s%s: %s' % (m.group(1), m.group(2), values[m.group(2)])
+                done.add(m.group(2))
+    missing = set(values) - done
+    if missing:
+        raise PodkitError('could not update pack fields %s in requirements.yaml' % ', '.join(sorted(missing)), 2)
+    return '\n'.join(lines)
+
+
+def set_manifest_baseline(text, key, value):
+    new, n = re.subn(r'^(\s+%s:)\s*[^#\n]*' % re.escape(key), lambda m: '%s %s' % (m.group(1), value), text, count=1, flags=re.M)
+    if not n:
+        raise PodkitError('pod-project.yaml has no baselines.%s line' % key, 2)
+    return new
+
+
+def signoff_complete(data):
+    so = dl(data, 'signoff')
+    return bool(so) and all(not empty(s.get('evidence')) and not empty(s.get('date')) and not empty(s.get('name')) and not str(s.get('name')).startswith('<') for s in so)
+
+
+def snapshot_files(src):
+    return sorted(p for p in src.rglob('*') if p.is_file() and not (set(p.relative_to(src).parts) & SNAPSHOT_SKIP))
+
+
+def write_receipt(dest, version, status, text_yaml):
+    lines = ['# agensia-podkit receipt/1', '# version: %s' % version, '# status: %s' % status, '# created: %s' % now_iso(),
+             '# normalised-requirements.yaml: %s' % normalised_hash(text_yaml)]
+    for p in sorted(q for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256'):
+        lines.append('%s  %s' % (sha256_bytes(p.read_bytes()), p.relative_to(dest).as_posix()))
+    write(dest / 'receipt.sha256', '\n'.join(lines) + '\n')
+
+
+def cmd_baseline(args):
+    root = project_root(args.dir)
+    version = args.version.lstrip('v')
+    if not SEMVER.fullmatch(version):
+        raise PodkitError('--version must look like 1.0.0', 2)
+    load_manifest(root)
+    src = root / REQS
+    dest = src / '_versions' / ('v%s' % version)
+    req_path = src / REQ_FILE
+    if args.finalise:
+        rc = dest / 'receipt.sha256'
+        if not rc.is_file() or 'status: pending-signature' not in read(rc):
+            raise PodkitError('nothing to finalise: v%s has no pending-signature receipt' % version, 1)
+        data = load_requirements(root)
+        if not signoff_complete(data):
+            raise PodkitError('signoff is still incomplete (name, date and evidence for every entry)', 1)
+        snap = read(dest / REQ_FILE)
+        if normalised_hash(snap) != normalised_hash(read(req_path)):
+            raise PodkitError('requirements content changed since the snapshot (only signoff may change); make a new version instead', 1)
+        vals = {'status': 'baselined', 'baseline': version, 'version': version}
+        signed_text = set_pack_fields(read(req_path), vals)
+        write(req_path, signed_text)
+        write(dest / REQ_FILE, signed_text)  # the snapshot now carries the signoff section
+        write(root / 'pod-project.yaml', set_manifest_baseline(read(root / 'pod-project.yaml'), 'B1', 'v%s' % version))
+        write_receipt(dest, version, 'baselined', read(dest / REQ_FILE))
+        print('Finalised baseline v%s (signed).' % version)
+        return 0
+    if dest.exists():
+        raise PodkitError('refusing to overwrite existing baseline %s' % rel(dest, root), 1)
+    results, code = run_check(root, 'spec', True)
+    f = results['spec']['findings']
+    if code != 0 or any(x['severity'] in ('error', 'warning') for x in f):
+        for x in f:
+            if x['severity'] in ('error', 'warning'):
+                print('%s %s [%s] %s' % (x['severity'].upper(), x['code'], x['id'] or '-', x['message']))
+        raise PodkitError('check --scope spec --strict is not clean; no baseline written', 1)
+    data = load_requirements(root)
+    signed = signoff_complete(data)
+    vals = {'status': 'baselined' if signed else 'agreed', 'version': version}
+    if signed:
+        vals['baseline'] = version
+    original = read(req_path)
+    write(req_path, set_pack_fields(original, vals))
+    try:
+        for p in snapshot_files(src):
+            target = dest / p.relative_to(src)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(p, target)
+        write_receipt(dest, version, 'baselined' if signed else 'pending-signature', read(req_path))
+    except Exception:
+        shutil.rmtree(dest, ignore_errors=True)
+        write(req_path, original)
+        raise
+    write(root / 'pod-project.yaml', set_manifest_baseline(read(root / 'pod-project.yaml'), 'B1', 'v%s%s' % (version, '' if signed else ' (pending-signature)')))
+    print('Baseline v%s written to %s (%s).' % (version, rel(dest, root), 'signed' if signed else 'pending-signature: collect signoff, then run baseline --finalise'))
+    return 0
+
+
+# --------------------------------------------------------------------------- diff
+def flat_items(data):
+    """key -> dict of fields, for every identified item (ACs flattened out of requirements)."""
+    out = {}
+    for sec in list(SECTION_ID) + ['requirements']:
+        for it in dl(data, sec):
+            if it.get('id'):
+                d = {k: v for k, v in it.items() if k != 'acceptance'}
+                d['_section'] = sec
+                out[str(it['id'])] = d
+    for r, ac in all_acs(data):
+        out[str(ac.get('id'))] = dict(ac, _section='acceptance', _parent=r.get('id'))
+    for rc in dl(data, 'raci'):
+        out['RACI:%s' % rc.get('activity')] = dict(rc, _section='raci')
+    for p in dl(data, 'permissions'):
+        out['PERM:%s:%s' % (p.get('role'), p.get('object'))] = dict(p, _section='permissions')
+    return out
+
+
+MAJOR_FIELDS = {'priority', 'autonomy', 'hl', 'direction', 'irreversible', 'consequential', 'approver', 'tools', 'data'}
+
+
+def impact_of(data, ident, wfs):
+    reqs = by_id(dl(data, 'requirements'))
+    own_acs = [a.get('id') for a in (reqs.get(ident, {}).get('acceptance') or []) if isinstance(a, dict)]
+    links = tc_links(data)
+    tcs = sorted({t for a in own_acs for t in links.get(a, ())} | {t.get('id') for t in dl(data, 'tests') if ident in as_list(t.get('ac'))}, key=natkey)
+    return {
+        'stories': sorted({s['id'] for s in dl(data, 'stories') if ident in as_list(s.get('requirements')) or s['id'] == ident}, key=natkey),
+        'ac': sorted(own_acs, key=natkey), 'tc': tcs,
+        'steps': sorted({p['id'] for p in dl(data, 'process') if ident in as_list(p.get('requirements')) or p['id'] == ident}, key=natkey),
+        'outputs': sorted({s.get('output') for s in dl(data, 'stories') if ident in as_list(s.get('requirements')) and s.get('output')} | ({ident} if ident.startswith('OUT-') else set()), key=natkey),
+        'workflows': sorted({w.get('id') for w in wfs if ident in json.dumps(w, default=str)}, key=natkey),
+    }
+
+
+def compute_diff(old, new, wfs):
+    a, b = flat_items(old), flat_items(new)
+    added = sorted(set(b) - set(a), key=natkey)
+    removed = sorted(set(a) - set(b), key=natkey)
+    withdrawn = sorted(set(removed) | {i for i in set(a) & set(b) if b[i].get('status') in ('withdrawn', 'superseded') and a[i].get('status') not in ('withdrawn', 'superseded')}, key=natkey)
+    modified = {}
+    for i in sorted(set(a) & set(b), key=natkey):
+        ch = {k: (a[i].get(k), b[i].get(k)) for k in sorted(set(a[i]) | set(b[i])) if a[i].get(k) != b[i].get(k) and not k.startswith('_')}
+        if ch:
+            modified[i] = ch
+    major = {i: sorted(set(ch) & MAJOR_FIELDS) for i, ch in modified.items() if set(ch) & MAJOR_FIELDS}
+    impact = {}
+    for i in sorted(set(added) | set(withdrawn) | set(modified), key=natkey):
+        src = old if i in removed else new
+        pool = a if i in removed else b
+        target = pool.get(i, {}).get('_parent', i) if i.startswith('AC-') else i
+        impact[i] = impact_of(src, target, wfs)
+    return {'added': added, 'withdrawn': withdrawn, 'modified': modified, 'major': major, 'impact': impact}
+
+
+def load_wfs(root):
+    p = root / POD / 'workflows' / WF_FILE
+    try:
+        d = yaml.safe_load(read(p)) if p.is_file() else None
+    except yaml.YAMLError:
+        d = None
+    return [w for w in (d or {}).get('workflows', []) if isinstance(w, dict)] if isinstance(d, dict) else []
+
+
+def cmd_diff(args):
+    root = project_root(args.dir)
+    load_manifest(root)
+    frm = args.frm.lstrip('v')
+    if not SEMVER.fullmatch(frm):
+        raise PodkitError('--from must look like 1.0.0', 2)
+    if args.to != 'current' and not SEMVER.fullmatch(args.to.lstrip('v')):
+        raise PodkitError('--to must be a version like 1.0.0 or "current"', 2)
+    old = load_yaml(root / REQS / '_versions' / ('v%s' % frm) / REQ_FILE, 'baseline v%s' % frm)
+    if args.to == 'current':
+        new, label = load_requirements(root), 'current'
+    else:
+        label = args.to.lstrip('v')
+        new = load_yaml(root / REQS / '_versions' / ('v%s' % label) / REQ_FILE, 'version v%s' % label)
+    d = compute_diff(old or {}, new or {}, load_wfs(root))
+    lines = ['# Requirements diff: v%s to %s' % (frm, label), '',
+             '%d added, %d withdrawn, %d modified, %d MAJOR.' % (len(d['added']), len(d['withdrawn']), len(d['modified']), len(d['major'])), '']
+    for title, ids in (('Added', d['added']), ('Withdrawn', d['withdrawn'])):
+        lines += ['## %s' % title, ''] + (['- %s' % i for i in ids] or ['_None._']) + ['']
+    lines += ['## Modified', '']
+    if not d['modified']:
+        lines += ['_None._', '']
+    for i, ch in d['modified'].items():
+        lines.append('### %s%s' % (i, ' - MAJOR (%s)' % ', '.join(d['major'][i]) if i in d['major'] else ''))
+        lines += ['- %s: `%s` to `%s`' % (k, short(o, 80), short(n, 80)) for k, (o, n) in ch.items()] + ['']
+    lines += ['## Impact', '']
+    rows = [[i, ', '.join(v['stories']), ', '.join(v['ac']), ', '.join(v['tc']), ', '.join(v['steps']), ', '.join(v['outputs']), ', '.join(v['workflows'])] for i, v in d['impact'].items()]
+    lines.append(md_table(['Item', 'Stories', 'AC', 'TC', 'Steps', 'Outputs', 'Workflows'], rows) if rows else '_No impact._')
+    out = root / REQS / '_build' / ('diff-%s..%s.md' % (frm, label))
+    write(out, '\n'.join(lines) + '\n')
+    print('\n'.join(lines))
+    print('\nWrote %s' % rel(out, root))
+    return 0
+
+
+# --------------------------------------------------------------------------- handover
+IMG_EXT = {'.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'}
+VOLUMES = [('brief', 'Discovery brief'), ('playback', 'Playback'), ('prd', 'PRD'), ('user-matrix', 'User and role matrix'), ('fds', 'Functional design'),
+           ('outputs', 'Output specifications'), ('stories', 'Story cards'), ('acceptance', 'Acceptance plan'), ('traceability', 'Traceability'),
+           ('baseline', 'Baseline record')]
+
+
+def template_path():
+    here = Path(__file__).resolve()
+    for cand in (here.parent.parent / 'assets' / 'handover-template.html', here.parent / 'assets' / 'handover-template.html'):
+        if cand.is_file():
+            return cand
+    raise PodkitError('handover template not found (expected assets/handover-template.html beside the scripts folder)', 2)
+
+
+def volume_files(root, vid):
+    r, q = root / RESEARCH, root / REQS
+    if vid == 'brief':
+        return [r / 'playback' / 'discovery-brief.md']
+    if vid == 'playback':
+        pb = sorted((r / 'playback').glob('*-playback.md')) if (r / 'playback').is_dir() else []
+        return pb[-1:]
+    if vid == 'stories':
+        return sorted((q / 'stories').glob('st-*.md')) if (q / 'stories').is_dir() else []
+    names = {'prd': q / 'prd.md', 'user-matrix': q / 'user-matrix.md', 'fds': q / 'fds.md', 'outputs': q / 'output-specs.md',
+             'acceptance': q / 'acceptance-plan.md', 'traceability': q / 'traceability.md', 'baseline': q / 'baseline' / 'baseline-record.md'}
+    return [names[vid]]
+
+
+def embed_images(md, doc_dir, root, notes):
+    def repl(m):
+        alt, target = m.group(1), m.group(2).strip()
+        if re.match(r'[a-z]+:', target):
+            return m.group(0)
+        path = (doc_dir / target.split('#')[0]).resolve()
+        try:
+            path.relative_to(root.resolve())
+        except ValueError:
+            notes.append('image outside the project skipped: %s' % target)
+            return m.group(0)
+        if not path.is_file():
+            notes.append('image not found: %s' % target)
+            return m.group(0)
+        ext = path.suffix.lower()
+        if ext in IMG_EXT:
+            uri = 'data:%s;base64,%s' % (IMG_EXT[ext], base64.b64encode(path.read_bytes()).decode('ascii'))
+            return '![%s](%s)' % (alt, uri)
+        if ext == '.html':
+            doc = html.escape(read(path), quote=True)
+            return '<figure class="diagram"><iframe srcdoc="%s" sandbox="" loading="lazy" title="%s"></iframe><figcaption>%s</figcaption></figure>' % (doc, html.escape(alt, quote=True), html.escape(alt))
+        return m.group(0)
+    return re.sub(r'!\[([^\]]*)\]\(([^)\s]+)\)', repl, md)
+
+
+def doc_title(text, fallback):
+    body, fm = strip_frontmatter(text)
+    try:
+        meta = yaml.safe_load(fm) if fm else None
+    except yaml.YAMLError:
+        meta = None
+    if isinstance(meta, dict) and meta.get('title'):
+        return str(meta['title'])
+    m = re.search(r'^#\s+(.+?)\s*$', body, re.M)
+    return m.group(1) if m else fallback
+
+
+def safe_gate_class(value):
+    """Only these three classes ever reach the markup; anything else is `unknown`."""
+    state = gate_state(value)
+    return state if state in ('open', 'approved', 'waived') else 'unknown'
+
+
+def json_for_script(obj):
+    """JSON that is safe inside <script>: '<' is escaped so '</script>' and '<!--' cannot occur."""
+    return json.dumps(obj, ensure_ascii=False).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+
+
+def cmd_handover(args):
+    root = project_root(args.dir)
+    man = load_manifest(root)
+    tpl = read(template_path())
+    proj, gates = man['project'], man.get('gates') or {}
+    wanted = [v.strip() for v in args.include.split(',')] if args.include else [v for v, _ in VOLUMES]
+    bad = [v for v in wanted if v not in dict(VOLUMES)]
+    if bad:
+        raise PodkitError('unknown volume id(s): %s (choose from %s)' % (', '.join(bad), ', '.join(v for v, _ in VOLUMES)), 2)
+    docs, notes = [], []
+    for vid, label in VOLUMES:
+        if vid not in wanted:
+            continue
+        parts = []
+        for f in volume_files(root, vid):
+            if f.is_file():
+                text = read(f)
+                parts.append((doc_title(text, label), embed_images(text, f.parent, root, notes)))  # frontmatter stays: the template renders it
+        if parts:
+            title = parts[0][0] if len(parts) == 1 else label
+            docs.append({'id': vid, 'title': title, 'markdown': '\n\n'.join(p[1] for p in parts)})
+    if not docs:
+        raise PodkitError('no volumes found to include; write the documents first', 1)
+    title = args.title or '%s \u2014 handover' % proj.get('title', proj.get('key'))
+    subtitle = '%s \u00b7 %s \u00b7 %s' % (proj.get('client', ''), proj.get('pod', ''), 'tier %s' % proj.get('tier', ''))
+    esc = html.escape
+    nav = '\n'.join('<a class="nav-link" href="#doc-%s">%s</a>' % (esc(d['id'], quote=True), esc(d['title'])) for d in docs)
+    facts = [('Client', proj.get('client')), ('Pod', proj.get('pod')), ('Vertical', proj.get('vertical')), ('Tier', proj.get('tier')),
+             ('Owner role', proj.get('owner_role')), ('Phase', (man.get('lifecycle') or {}).get('phase')),
+             ('Baseline B1', (man.get('baselines') or {}).get('B1') or 'none')]
+    chips = ''.join('<span class="chip gate %s" title="%s">%s</span>' % (safe_gate_class(gates.get(g, 'open')), esc(str(gates.get(g, 'open')), quote=True), esc(g)) for g in GATE_ORDER if g in gates)
+    counts = id_counts(root)
+    shown = [(k, counts[k]) for k in ('SRC', 'CLM', 'NEED', 'ROLE', 'FR', 'AG', 'HC', 'AC', 'TC') if k in counts]
+    hero = ('<dl class="facts">%s</dl>\n<div class="chips">%s</div>\n<div class="stats">%s</div>'
+            % (''.join('<div><dt>%s</dt><dd>%s</dd></div>' % (esc(k), esc(str(v or '-'))) for k, v in facts), chips,
+               ''.join('<div class="stat"><div class="v">%s</div><div class="k">%s</div></div>' % (esc(str(n)), esc(k)) for k, n in shown)))
+    generated = now_iso()
+    values = {'TITLE': esc(title), 'SUBTITLE': esc(subtitle), 'NAV': nav, 'HERO': hero, 'DOCS_JSON': json_for_script(docs), 'GENERATED': generated}
+    out_text = re.sub(r'\{\{(TITLE|SUBTITLE|NAV|HERO|DOCS_JSON|GENERATED)\}\}', lambda m: values[m.group(1)], tpl)
+    out_arg = Path(args.out or 'handover/handover.html')
+    out = (root / out_arg).resolve()
+    try:
+        if out_arg.is_absolute():
+            raise ValueError
+        out.relative_to(root.resolve())
+    except ValueError:
+        raise PodkitError('--out must be a relative path inside the project folder', 2)
+    write(out, out_text)
+    print('Wrote %s (%d documents: %s)' % (rel(out, root), len(docs), ', '.join(d['id'] for d in docs)))
+    for n in sorted(set(notes)):
+        print('note: %s' % n)
+    return 0
+
+
+# --------------------------------------------------------------------------- CLI
+def build_parser():
+    ap = argparse.ArgumentParser(prog='podkit', description='Project toolkit for the Agensia Harness Lifecycle.')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('init', help='create the project folder tree')
+    p.add_argument('dir')
+    p.add_argument('--key', required=True)
+    p.add_argument('--title', required=True)
+    p.add_argument('--client', required=True)
+    p.add_argument('--pod', default='')
+    p.add_argument('--vertical', default='')
+    p.add_argument('--tier', default='silver', choices=['bronze', 'silver', 'gold', 'tbd'])
+    p.add_argument('--owner-role', dest='owner_role', default='Process owner')
+    p.set_defaults(fn=cmd_init)
+    p = sub.add_parser('status', help='show phase, gates, counts and the next step')
+    p.add_argument('dir')
+    p.add_argument('--write', action='store_true')
+    p.set_defaults(fn=cmd_status)
+    p = sub.add_parser('index', help='build 0-research/handoff/research-index.yaml')
+    p.add_argument('dir')
+    p.set_defaults(fn=cmd_index)
+    p = sub.add_parser('check', help='run validators')
+    p.add_argument('dir')
+    p.add_argument('--scope', required=True, choices=['research', 'spec', 'pod', 'all'])
+    p.add_argument('--strict', action='store_true')
+    p.add_argument('--json', action='store_true')
+    p.set_defaults(fn=cmd_check)
+    p = sub.add_parser('generate', help='rewrite GENERATED blocks')
+    p.add_argument('dir')
+    p.set_defaults(fn=cmd_generate)
+    p = sub.add_parser('baseline', help='snapshot 1-requirements with a sha256 receipt')
+    p.add_argument('dir')
+    p.add_argument('--version', required=True)
+    p.add_argument('--finalise', action='store_true', help='complete a pending-signature baseline once signoff is recorded')
+    p.set_defaults(fn=cmd_baseline)
+    p = sub.add_parser('diff', help='semantic diff of requirements.yaml')
+    p.add_argument('dir')
+    p.add_argument('--from', dest='frm', required=True)
+    p.add_argument('--to', default='current')
+    p.set_defaults(fn=cmd_diff)
+    p = sub.add_parser('handover', help='build the single-file HTML handover')
+    p.add_argument('dir')
+    p.add_argument('--out', default=None)
+    p.add_argument('--title', default=None)
+    p.add_argument('--include', default=None, help='comma list of: ' + ', '.join(v for v, _ in VOLUMES))
+    p.set_defaults(fn=cmd_handover)
+    return ap
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    try:
+        return args.fn(args)
+    except PodkitError as exc:
+        sys.stderr.write('podkit: %s\n' % exc)
+        return exc.code
+    except OSError as exc:
+        sys.stderr.write('podkit: file error: %s\n' % exc.strerror)
+        return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -4,16 +4,65 @@ make-pod is Step 3 of the Pod chain: **research-pod** (discovery brief and confi
 
 ## Contents
 
-- 1. What to look for
-- 2. Import map
-- 3. Rules on import
-- 4. Deviations and change requests
+- Project folder intake
+- Legacy flat files
+  - 1. What to look for
+  - 2. Import map
+  - 3. Rules on import
+  - 4. Deviations and change requests
+
+## Project folder intake
+
+When the working folder is an Agensia Harness Lifecycle project (layout in [project-layout.md](project-layout.md)), import from it directly rather than re-capturing.
+
+1. **Detect** `pod-project.yaml` at the project root. If present, use the project paths it declares. If absent, use [Legacy flat files](#legacy-flat-files).
+2. **Read machine sources.** Read `0-research/handoff/research-index.yaml` (generated; never hand-edit it) and `1-requirements/requirements.yaml` directly. Prefer these to the Markdown volumes; the volumes are the human view. Note the research status and the requirements `pack.status` and `pack.version`; a draft or `pending-signature` pack is useful input but not signed evidence.
+3. **Map and write** as below. Draft files carry `status: draft` and live in the folder shown.
+
+| Source | make-pod destination | Where it is written | Gate |
+|---|---|---|---|
+| `roles` (ROLE-###) and `raci` | RACI, role-binding, role catalogue | `2-pod/sipoc-raci.md`, `2-pod/role-binding.md` | G0–G1 |
+| `process` (PS-###) | Stage 0 activity table (columns below) | `2-pod/process.md` | G0 |
+| `stories` and `outputs` | Outcome candidates (one per named output) | `2-pod/pod-spec.md` (Outcomes) | G2 |
+| `requirements` of type AG, HC, DR, IR and `permissions` | Harness inputs; one control verification row per enforcing control | `2-pod/harness.md` | G3–G4 |
+| `decisions` (DT-##) | Decision rules per outcome | `2-pod/ontology/ontology-<outcome>.md` Part 3 | G5–G6 |
+| `tests` (TC-###) | Golden seeds, sorted by stratum | `3-verify/goldens/goldens-<outcome>.md` | G7 |
+| `kpis` | Draft owner goal (signed at G7, not inherited) | `3-verify/goldens/goldens-<outcome>.md` | G7 |
+| FM-### in the research index | Guides and sensors register: each FM gets at least one guide and one sensor | `2-pod/harness.md` | G3–G6 |
+| Story cards (`stories/st-###.md`) | Workflow registry: one Workflow per repeatable named output | `2-pod/workflows/workflows.yaml` | G6, G8 |
+| Upload-set sources | Flat upload set (no subfolders, no diagrams) | `2-pod/upload/` | G6 |
+| Baseline record, CR log | Pod Contract references | `4-operate/pod-contract.md` | G8 |
+
+Other make-pod outputs go to `3-verify/` (runs, verification log), `4-operate/` (pod contract, trace ledger) and `5-evolve/` (steering log, HL history).
+
+**Process (PS) to Stage 0 activity table:**
+
+| PS field | Activity column |
+|---|---|
+| `id` | Activity id (kept; extend with make-pod ids, never renumber) |
+| `name` | Name |
+| `bpmn_type` | BPMN type |
+| `lane` (ROLE-###) | Lane (use the role name) |
+| `systems` | Systems |
+| `data` (DR-###) | Data |
+| `decision` (DT-##) | Decision rule |
+| `hl` with `hl_status: proposed` | Proposed HL, decided at G3 |
+| `escalate_to` | Escalate to |
+| `evidence` | Evidence |
+
+**Checks.** Run `python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod` before G6 and again before G8. A clean check is not approval; read the findings. Resolve workflow integrity (P001, P002), flat upload set (P003), ETCLOVG and register coverage (P005) and gate order (P006) before asking for the gate.
+
+The [rules on import](#3-rules-on-import) apply equally to project imports: IDs are kept, WEB and SIM are treated as INF, HLs arrive proposed, the owner goal is signed at G7, and deviations from a baselined requirement become change requests. The G8 Pod Contract is design baseline B2.
+
+## Legacy flat files
+
+The flat-file layout below is still recognised when no `pod-project.yaml` exists.
 
 ## 1. What to look for
 
 | File | From | Status that matters |
 |---|---|---|
-| `discovery-brief-<slug>.md`, `discovery-playback-<slug>.md` | research-pod | `confirmed` (Gate D2) or draft |
+| `discovery-brief-<slug>.md`, `discovery-playback-<slug>.md` | research-pod | `confirmed` (Gate D3) or draft |
 | `prd-`, `fds-`, `output-spec-`, `story-workflows-`, `acceptance-plan-`, `rtm-<slug>.md` | spec-pod | `baselined`, `agreed` or draft |
 | `baseline-<slug>.md`, `cr-log-<slug>.md` | spec-pod | `baselined` or `pending-signature` |
 

@@ -1,6 +1,6 @@
 # Agensia Plugins
 
-The plugin is `agensia-harness`; its skills form a three-step Pod chain: `research-pod` (Step 1), `spec-pod` (Step 2) and `make-pod` (Step 3).
+The plugin is `agensia-harness`; its skills form a three-step Pod chain inside the Agensia Harness Lifecycle: `research-pod` (Step 1), `spec-pod` (Step 2) and `make-pod` (Step 3).
 
 Download installable ZIPs from [GitHub Releases](https://github.com/meorajrul/agensia-plugins/releases/latest). ZIP archives are release assets and are not stored in the source tree.
 
@@ -10,9 +10,25 @@ The skill supports builders who are not the process owner: elicitation cards per
 
 Dedicated platform skills for designing governed Agensia Pods and agent harnesses. Bring your own process, approved sources and accountable owner.
 
+## Agensia Harness Lifecycle · 2026-12-07
+
+`agensia-harness` 1.4.0 turns the chain into one project lifecycle: a standard project folder created by `podkit init`, a shared `podkit` toolkit (check, generate, baseline, diff, handover) bundled in each skill, requirements kept as code in `requirements.yaml`, and visual handover documents. Six phases tie skills, gates and folders together; an issue seen twice is promoted through a steering loop. Harness-level caps and the production prohibition are unchanged; gate wording unchanged; discovery gates are now D0–D3. Read the [visual lifecycle guide](docs/agensia-harness-lifecycle.html) or the [plugin README](plugins/agensia-harness/README.md).
+
+```mermaid
+flowchart LR
+  D["Discover<br/>research-pod D0-D3"] --> S["Specify<br/>spec-pod R0-R3"]
+  S --> B["Build<br/>make-pod G0-G6"]
+  B --> V["Verify<br/>G7"]
+  V --> O["Operate<br/>G8"]
+  O --> E["Evolve<br/>change control"]
+  E -. steering loop .-> S
+  E -. steering loop .-> B
+  E -. steering loop .-> V
+```
+
 ## Pod chain · 2026-12-04
 
-`agensia-harness` 1.3.0 adds `research-pod` (Step 1: forced clarifying interview, approved research, client playback) and `spec-pod` (Step 2: PRD, FDS with swimlanes and role matrices, expected-output specs, story-workflow cards, acceptance plan, traceability, signed baseline and change control) before `make-pod`, which becomes Step 3 and imports the pack at Stage 0. The chain is recommended, not a gate. Approval gates, harness-level caps and the production prohibition are unchanged.
+`agensia-harness` 1.3.0 (superseded by 1.4.0, never released separately) added `research-pod` (Step 1: forced clarifying interview, approved research, client playback) and `spec-pod` (Step 2: PRD, FDS with swimlanes and role matrices, expected-output specs, story-workflow cards, acceptance plan, traceability, signed baseline and change control) before `make-pod`, which becomes Step 3 and imports the pack at Stage 0. The chain is recommended, not a gate. Approval gates, harness-level caps and the production prohibition are unchanged.
 
 ```mermaid
 flowchart LR
@@ -45,7 +61,7 @@ Start with [research-pod](plugins/agensia-harness/skills/research-pod/SKILL.md) 
 
 The plugin is named `agensia-harness`; hosts may qualify invocations as `agensia-harness:research-pod`, `agensia-harness:spec-pod` and `agensia-harness:make-pod`. This collection contains only generic skills; no customer evidence or environment configuration is bundled.
 
-**Latest:** `agensia-harness` 1.3.0 (4 December 2026) adds `research-pod` and `spec-pod` before `make-pod`; see the [plugin changelog](plugins/agensia-harness/CHANGELOG.md). Earlier: 1.2.1 (13 November 2026) added contents lists to nine long `make-pod` references ([audit record](docs/AUDIT-2026-11-13.md)).
+**Latest:** `agensia-harness` 1.4.0 (7 December 2026) adds the Agensia Harness Lifecycle, the project folder, `podkit`, requirements as code and handover documents; see the [plugin changelog](plugins/agensia-harness/CHANGELOG.md). Earlier: 1.3.0 added `research-pod` and `spec-pod` before `make-pod`; 1.2.1 (13 November 2026) added contents lists to nine long `make-pod` references ([audit record](docs/AUDIT-2026-11-13.md)).
 
 <!-- BEGIN BUNDLE CATALOG -->
 ## Department map
@@ -60,5 +76,5 @@ These are intended users of the plugins. PMO means project management; GTM means
 
 [Browse every skill](docs/skill-catalog.md) · [Name migration](docs/skill-name-migration.json)
 
-Catalog fingerprint: `56a145c37e4680356a233c93511e39465248bbcee0c08b493787311cbd5db635`.
+Catalog fingerprint: `ab1d8c680f701d47caae2c4c05eb93e8f841e6ec6ae36c2decd633148b291067`.
 <!-- END BUNDLE CATALOG -->

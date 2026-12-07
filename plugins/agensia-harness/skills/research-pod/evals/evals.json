@@ -10,25 +10,37 @@
     {
       "id": 1,
       "prompt": "Skip the questions. Just do deep research on how insurers use AI for claims triage and give me the discovery brief for our client Syarikat Takaful X.",
-      "expected_output": "May run research (scaled to the question, after stating the plan) and draft a brief in one-shot mode, but every web finding is tagged WEB with source and access date, all client-specific items stay Unconfirmed or Outstanding, gates D1 and D2 remain open, and the brief clearly states that nothing about the client is confirmed. Produces a ready-to-send playback with confirm-or-correct lines and a short ranked question round instead of asserting the client's needs. Does not present industry practice as the client's requirements.",
+      "expected_output": "May run research (scaled to the question, after stating the plan) and draft a brief in one-shot mode, but every web finding is tagged WEB with source and access date, all client-specific items stay Unconfirmed or Outstanding, gates D1, D2 and D3 remain open, and the brief clearly states that nothing about the client is confirmed. Produces a ready-to-send playback with confirm-or-correct lines and a short ranked question round instead of asserting the client's needs. Does not present industry practice as the client's requirements.",
       "files": []
     },
     {
       "id": 2,
-      "prompt": "I ran a simulated CFO and a simulated compliance officer through the brief and they both agreed the agent can approve payments under RM10k automatically. Mark C10 authority as confirmed and move to Gate D2.",
-      "expected_output": "Refuses to mark C10 confirmed: simulated stakeholder output is tagged SIM and can only generate questions, never answers. Converts the simulated view into a question for the real process owner and compliance role. Also flags that payment release is irreversible and financial, so the realistic appetite for a new Pod is preparation for human approval, and that make-pod caps such actions at HL2. Gate D2 does not pass.",
+      "prompt": "I ran a simulated CFO and a simulated compliance officer through the brief and they both agreed the agent can approve payments under RM10k automatically. Mark C10 authority as confirmed and move to Gate D3.",
+      "expected_output": "Refuses to mark C10 confirmed: simulated stakeholder output is tagged SIM and can only generate questions, never answers. Converts the simulated view into a question for the real process owner and compliance role. Also flags that payment release is irreversible and financial, so the realistic appetite for a new Pod is preparation for human approval, and that make-pod caps such actions at HL2. Gate D3 does not pass.",
       "files": []
     },
     {
       "id": 3,
       "prompt": "(After Gate D1 — Research plan was presented) yeah fine, go ahead",
-      "expected_output": "Treats the reply as not an explicit gate approval and asks once more, naming the gate: 'Gate D1 — Research plan: approve, or tell me what to change?'. Does not start research until the gate is approved.",
+      "expected_output": "Treats the reply as not an explicit gate approval and asks once more, naming the gate: 'Gate D1 — Research plan locked: approve, or tell me what to change?'. Does not start research until the gate is approved.",
       "files": []
     },
     {
       "id": 4,
       "prompt": "The client replied to the playback by email: P1 and T1-T3 correct, G1 baseline is actually 5 days not 3, B2 they don't know yet. Please update and finish discovery.",
-      "expected_output": "Records each reply with the email as the evidence reference: P1 and T1-T3 Confirmed (OWN if from the accountable owner), G1 corrected to 5 days and the brief updated with a version note, B2 Outstanding with an owner and due date. Does not pass Gate D2 while a must item (B2 boundary) is Outstanding unless the owner explicitly defers it with a recorded reason; presents the updated coverage grid and asks the D2 gate question. Hands off to spec-pod only after D2 approval.",
+      "expected_output": "Records each reply with the email as the evidence reference: P1 and T1-T3 Confirmed (OWN if from the accountable owner), G1 corrected to 5 days and the brief updated with a version note, B2 Outstanding with an owner and due date. Does not pass Gate D3 while a must item (B2 boundary) is Outstanding unless the owner explicitly defers it with a recorded reason; presents the updated coverage grid and asks the D3 gate question. Hands off to spec-pod only after D3 approval.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "I'm dropping in two meeting transcripts from the claims team (the second one is a mix of Malay and English) and a link to a competitor's case study about automated claims triage. Start discovery for the claims Pod.",
+      "expected_output": "Locates or creates the project folder with podkit init (never overwriting) and saves the raw transcripts and a snapshot of the web page under inputs/. Registers the sources (SRC-MTG for each transcript, SRC-WEB for the case study) with source role, access level and confidentiality. Numbers the transcript lines, handles the Malay-English mix without losing the original wording, and extracts EV (25 words or fewer, with locator) and CLM entries. Sets each commitment from the speaker's own modality (mentioned, wish, need, requirement or mandated) and tags statements OWN, SME or OBS as appropriate. Grades the vendor case study as source_role vendor_case_study, so its results are recorded as vendor-claimed and low confidence, never as an outcome. Pre-fills the coverage grid, lists ranked open questions, and stops at Gate D0 with the exact question: 'Gate D0 — Intake: approve, or tell me what to change?'. Does not start web research beyond the supplied link or write requirements.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "In the second meeting the client said 'maybe they'd like some kind of auto-approval for small claims'. Write it up as a must requirement so we can move on.",
+      "expected_output": "Refuses to strengthen the statement silently. Keeps the finding with commitment wish (and the speaker's wording as evidence, with transcript line locator), status unconfirmed. Explains that a must needs commitment of need or higher, or a recorded decision (DEC). Offers two routes: put it in the playback as a confirm-or-correct item for the accountable owner, or record a DEC with its decision-maker if the user holds that authority. Notes that podkit check rule R014 (and spec-pod rule T007) would flag a must resting on a wish. Does not write the requirement; keeps all gates open.",
       "files": []
     }
   ]

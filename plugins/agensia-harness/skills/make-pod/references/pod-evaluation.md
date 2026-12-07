@@ -19,6 +19,7 @@ Platform configuration scores are a separate diagnostic, not results from this g
 - 6 · The promotion gate
 - 7 · Closing the loop
 - 8 · Cadence
+- Readiness metadata and three-level judgement
 - Anti-patterns
 
 ## The loop
@@ -295,6 +296,17 @@ This is also the evidence trail. Repeated related corrections should trigger a g
 | Monthly | Rotate 10% of public cases; review override log |
 | Quarterly | Refresh blind holdout; owner re-signs the goal statement; retire stale cases |
 | Before any HL increase | Full suite at 120+ cases, 3 repeats, plus ≥30 days HL2 evidence and a reviewed override rate |
+
+---
+
+## Readiness metadata and three-level judgement
+
+Record each evaluation run in a run record (`assets/template-run-record.md`, home `3-verify/runs/` in a lifecycle project). It adds evidence around the statistics above; it does not change them.
+
+- **Readiness first.** Before the run, record the environment and its non-production evidence, Pod, role and Talent versions, ontology pack versions and upload-set hash, Workflow versions, golden set id and version, judge configuration, model and provider as observed, permission policy, budget and timeout. **A run with stale or unknown readiness is not a measurement of the Pod**: repair the record or discard the run; never compare it to the baseline.
+- **Three levels of judgement.** Outcome (is the result right?), trajectory (right tools, no forbidden calls, approvals before consequential writes, correct resulting state), and evaluator audit (stale fixtures, judge drift, judge agreement with a human sample). A right outcome by a wrong trajectory fails. A failed evaluator audit invalidates the levels above it.
+- **Attribute failures** to an ETCLOVG layer and a failure mode, so the fix is a guide or sensor and not just more prompt text.
+- **Trace-native evaluation.** Human overrides and incidents seen in operation, and evaluation failures, become regression cases through the steering log (`assets/template-steering-log.md`): an issue seen twice becomes an entry and is promoted to rule text, then to a validator or approval gate, then to a golden regression case.
 
 ---
 

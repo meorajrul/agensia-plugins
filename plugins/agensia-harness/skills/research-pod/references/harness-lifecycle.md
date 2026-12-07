@@ -1,0 +1,164 @@
+# The Agensia Harness Lifecycle
+
+Shared reference for `research-pod`, `spec-pod` and `make-pod`. It adapts the general AI harness lifecycle (scope → design → build → verify → operate → evolve) to Agensia Pods. Use it to place any piece of work in the right phase, folder and gate. It describes design practice; it does not claim that the platform implements any control, and it grants no authority.
+
+## Contents
+
+- 1. Agent = model + harness; Pod = platform + design pack
+- 2. Six phases, one loop
+- 3. Phase by phase
+- 4. ETCLOVG: the seven harness layers on Agensia
+- 5. Guides and sensors
+- 6. The steering loop
+- 7. Metrics that show harness health
+- 8. Anti-patterns
+- 9. Production boundary
+
+## 1. Agent = model + harness; Pod = platform + design pack
+
+Everything in an agent system that is not the model is harness: instructions, tools, knowledge, environment, orchestration, approvals, checks and feedback. A capable model still fails with poor context, weak tools, no durable state or unsafe permissions. The same model looks much better when the harness improves.
+
+On Agensia the harness has two parts:
+
+| Part | Who builds it | Contains |
+|---|---|---|
+| **Inner harness** | The platform | Role System Message generation, retrieval over ontology, Talent routing, the Workflow engine, Decision Desk, Composer, connectors |
+| **Outer harness** | The builder, with these skills | The project folder, confirmed research, the requirements pack, ontology packs, Talent Operations, Workflow specifications, harness levels, approvals, validators, golden sets and the change process |
+
+A well-built outer harness raises the chance that the Pod gets it right **and** gives it feedback that corrects mistakes before a human has to.
+
+## 2. Six phases, one loop
+
+```mermaid
+flowchart LR
+  P0["0 Scope<br/>research-pod D0–D3"] --> P1["1 Design<br/>spec-pod R0–R3"]
+  P1 --> P2["2 Build<br/>make-pod G0–G6"]
+  P2 --> P3["3 Verify<br/>make-pod G7"]
+  P3 --> P4["4 Operate<br/>make-pod G8 + handoff"]
+  P4 --> P5["5 Evolve<br/>change + steering"]
+  P5 -. "repeated issue → better guide or sensor" .-> P1
+  P5 -. .-> P2
+  P5 -. .-> P3
+```
+
+*Figure 1 — The Agensia Harness Lifecycle. Phase 5 feeds back into design, build and verification.*
+
+| Phase | Agensia work | Skill and gates | Project folder | Exit artefact |
+|---|---|---|---|---|
+| 0 Scope and readiness | Discover what the client needs and whether the work is harnessable | research-pod D0–D3 | `0-research/` | Confirmed playback and `handoff/research-index.yaml` |
+| 1 Design | Specify the Pod as testable requirements and human handover documents | spec-pod R0–R3 | `1-requirements/` | `requirements.yaml` baselined as B1 |
+| 2 Build | Design the Pod: identity, Talents, authority, escalation, persona, ontology, Workflows | make-pod G0–G6 | `2-pod/` | Pod spec, ETCLOVG harness spec, ontology packs, `workflows.yaml`, flat upload set |
+| 3 Verify and evaluate | Prove the Pod against signed owner goals | make-pod G7 | `3-verify/` | Golden sets, run records, verification log |
+| 4 Operate and observe | Hand over and run in an authorised non-production target | make-pod G8 and handoff | `4-operate/` | Pod Contract (B2), deployment handoff, operating playbook, trace ledger |
+| 5 Evolve | Change safely and learn from every failure | Change control and the evaluation loop | `5-evolve/` | CR log, steering log, HL history |
+
+Each phase has explicit artefacts and exit criteria. The chain is recommended, not mandatory: any skill can start a project, and the first one to run creates the project folder (see `project-layout.md`).
+
+## 3. Phase by phase
+
+### Phase 0 — Scope and readiness (research-pod)
+
+- **Harnessability audit.** Score how well the client process suits an agent: written testable rules, structured inputs, systems of record with connectors, accountable owners, reversible actions, volume, data quality and existing controls. The audit informs the tier and the expected harness-level band. It decides neither.
+- **Failure-mode inventory.** List what goes wrong today and what could go wrong with an agent (premature completion, superseded source, unsafe write, approval bypass, invented record, missed escalation, drift). Each `FM-###` must later map to a guide and a sensor.
+- **Baseline metrics.** Record current KPIs, or record why none exist.
+- **Confirmed intent.** Nothing becomes a requirement until the accountable person confirms it.
+
+### Phase 1 — Design (spec-pod)
+
+- Treat requirements as source code: one canonical `requirements.yaml`, generated human views, stable IDs, one testable "shall" per requirement, tests for every acceptance criterion, a lint gate and a frozen, fingerprinted baseline.
+- Decide each layer of the harness on paper before building: roles and lanes, process steps, checkpoints, data and integrations, proposed authority, outputs and tests.
+- Budget the trade-off: richer context, stronger verification and safer environments improve reliability but cost time, tokens and effort. More tools and autonomy raise coverage and also the blast radius.
+
+### Phase 2 — Build (make-pod G0–G6)
+
+- Build in three reinforcing layers: **constraints** that narrow the solution before the agent acts (ontology rules, decision tables, permissions), **feedback** whose messages tell the agent how to correct itself (validators, read-back, review notes), and **quality gates** that stop non-compliant work (human_request approvals, Decision Desk acceptance, blocking checks).
+- Guardrails apply to calls **and** responses: block reads and writes outside scope, and keep secrets and restricted data out of what the agent sees.
+- One reusable saved Workflow per repeatable named output.
+
+### Phase 3 — Verify and evaluate (make-pod G7)
+
+Every score is a property of the **Pod–harness–environment** combination: if the ontology, Workflow, model or environment changes, the measurement changes. Before a run, check readiness (environment, versions, golden set, judge). After it, judge three levels: the **outcome**, the **trajectory** (tools, approvals, resulting state) and the **evaluator** itself. Attribute each failure to a layer.
+
+### Phase 4 — Operate and observe (make-pod G8 and handoff)
+
+Observability is a control surface, not a log. A trace should answer: what did the Pod see, decide, call and change; what failed or retried; what did a human approve. Production overrides and incidents become regression cases.
+
+### Phase 5 — Evolve
+
+Humans steer by improving the harness. Every change is classified against the baseline; every repeated issue becomes a better guide or sensor (section 6). Re-run the golden sets after every model, ontology, Workflow or harness change.
+
+## 4. ETCLOVG: the seven harness layers on Agensia
+
+The first four layers are the structural core (where the Pod runs, what it can call, what it sees, how work flows). The last three are the control plane (whether it can be inspected, measured and governed).
+
+| Layer | Agensia components | Designed in | Typical guides | Typical sensors |
+|---|---|---|---|---|
+| **E** Execution environment | Workspace and environment, Converse, connector environments, non-production verification | spec-pod FDS §9; make-pod G0 | Target-verification checklist, environment rule | Target read-back, environment label and resource checks |
+| **T** Tool interface | Connectors, Workflow task kinds, MCP servers | spec-pod IR/AG; make-pod G3, G6 | Talent Operation tool limits, task templates | Permission-denial tests, call and receipt logs, read-back after each write |
+| **C** Context and memory | Ontology packs, role System Message, Talent Operations, Collections, role-binding source | spec-pod outputs and decisions; make-pod G5, G6 | Competency questions, decision tables, lexicon, exemplars | Citation validity, retrieval hit, superseded-source check |
+| **L** Lifecycle and orchestration | Role and sub-roles, Talent routing, saved Workflows, Blueprints, schedules, Decision Desk return | spec-pod swimlanes and story cards; make-pod G2, G4, G6 | "Use when…" triggers, Workflow task order, escalation table | Routing tests, Workflow run state, Desk round-trip check |
+| **O** Observability and operations | Run and step IDs, human receipts, Composer views, case overview, trace ledger | make-pod G8, Phase 4 | Trace and receipt specification | Trace completeness, dashboard freshness |
+| **V** Verification and evaluation | Golden sets, acceptance plan, PROMOTE/HOLD/BLOCK gate, platform pre-checks, `podkit check` | spec-pod RP-06; make-pod G7 | Signed owner goal, strata quotas | Paired comparison, evaluator audit, regression suite |
+| **G** Governance and security | Harness levels HL0–HL4, Control Envelope, human_request gates, RACI, role-permission matrix, change control, production prohibition | spec-pod user matrix; make-pod G3, G4 | May and Must-not lists, approval tiers | Approval-bypass tests, override rate, CR log |
+
+A change to one layer is rarely local: a new tool changes what context is needed; a new governance rule changes what counts as done. Record cross-layer impact in the change request.
+
+## 5. Guides and sensors
+
+Every control is either a **guide** (feedforward: steers before the Pod acts) or a **sensor** (feedback: observes after and lets the Pod or a human correct). Each is either **computational** (deterministic: permission, schema, validator, script) or **inferential** (semantic: review by a person or an evaluator model).
+
+| | Computational | Inferential |
+|---|---|---|
+| **Guide** | Decision tables, permission scopes, templates, required input lists | Ontology procedures, Talent Operations, role messages, exemplars |
+| **Sensor** | Validators, read-back checks, golden-set scoring, `podkit check` | Human review at a checkpoint, evaluator-model judgement, owner playback |
+
+Rules:
+
+- **Feedback only** means the Pod repeats the same mistake. **Feedforward only** means the rules are never checked. Every failure mode needs at least one of each.
+- Write sensor messages for the reader that must act on them: say what is wrong and how to fix it. A good validator message is a positive prompt.
+- A prompt rule is a guide, never a control. Anything irreversible, financial, legal, clinical or personal needs a computational sensor or a human gate as well.
+- Watch for **sensor suppression**: a Pod or a person learning to silence a check instead of fixing the cause. Treat a suppressed check as a failure.
+
+## 6. The steering loop
+
+```mermaid
+flowchart LR
+  S[Signal: incident, override, CR, eval failure, score gap] --> T{Seen twice?}
+  T -- no --> L[Log it]
+  T -- yes --> E[Steering entry STR-###]
+  E --> G1[Note in ontology or rule text<br/>guide]
+  G1 --> G2[Validator or approval gate<br/>computational sensor]
+  G2 --> G3[Golden regression case<br/>verification]
+  G3 --> B[New baseline after PROMOTE]
+```
+
+*Figure 2 — The steering loop. When documentation falls short, promote the rule into a control.*
+
+Also run a recurring freshness review: sources past their review date or effective-to date, and documents that no longer match the saved configuration, become steering entries.
+
+## 7. Metrics that show harness health
+
+| Metric | What it tells you |
+|---|---|
+| Outcome success rate per golden set version | Headline result, only meaningful with the readiness record |
+| Rework rate | How often output fails a check and loops back: the guides or sensors need work |
+| Human-intervention burden | Approvals, redirects and fixes per case; harness work exists to reduce the avoidable ones |
+| Override and rejection rate at checkpoints | Zero overrides with heavy volume suggests rubber-stamping |
+| Escalation precision and recall | Whether the Pod asks for help when it should, and only then |
+| Trace completeness | Whether a run can be explained after the fact |
+| Failure attribution | Whether each failure is located in a layer (E, T, C, L, O, V or G) |
+| Cost and latency per case | Where the cost–quality–speed trade-off has landed |
+
+## 8. Anti-patterns
+
+- **The 1,000-page manual.** One giant instruction or ontology file. Use a short map and small, single-purpose, versioned sources.
+- **Rules without enforcement.** "Follow the policy" in a prompt is probabilistic. Add the validator, permission or gate.
+- **Knowledge outside the project.** Decisions in chat, email or someone's head are invisible to the Pod and to the next builder. Put them in the project folder with IDs.
+- **One-shotting and premature completion.** Building everything at once, or declaring done without passing tests. Work story by story; a story is done only when its tests pass with evidence.
+- **Undisclosed-harness evaluation.** A score moved because a source, Workflow or judge changed, not because the Pod improved. Record readiness metadata with every run.
+- **Trusting generated tests alone.** Add human-like end-to-end checks of the resulting state.
+- **Over-constraining.** Rules so tight that valid work fails. Start narrow, measure, then widen.
+
+## 9. Production boundary
+
+These skills never create or push changes to Agensia production. Lifecycle phases 2–5 describe design, verification and operation in a verified **non-production** target only; production release is a separate human-controlled process outside the skills. No gate, phase or lifecycle step waives this boundary.

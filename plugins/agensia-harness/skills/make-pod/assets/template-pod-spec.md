@@ -16,6 +16,8 @@ charter: pod-charter-<slug>.md
 sipoc_raci: sipoc-raci-<slug>.md
 catalogue: data-connector-<slug>.md
 contract: pod-contract-<slug>.md
+project: <pod-project.yaml, or none>                            # Agensia Harness Lifecycle project manifest, optional
+research_index: <0-research/handoff/research-index.yaml, or none>  # optional
 discovery_brief: <discovery-brief-<slug>.md vX, or none>        # research-pod (Step 1), optional
 requirements_baseline: <baseline-<slug>.md B1 vX, or none>     # spec-pod (Step 2), optional; G8 contract becomes B2
 builder_is_owner: false   # true only when the builder is the accountable process owner
@@ -32,6 +34,8 @@ skills:
 > **Non-production only.** Verify the platform and downstream resources before operations. Never create or push changes to Agensia production; no production uploads, publication, edits, deletions, runs, schedules or connector writes. Unknown targets block operations. No design approval waives this rule.
 
 # Pod Spec — <role> / <subrole>
+
+**Lifecycle position:** Phase 2 Build ([`2-pod/`](./)) → Phase 3 Verify ([`../3-verify/`](../3-verify/)) → Phase 4 Operate ([`../4-operate/`](../4-operate/)) of the Agensia Harness Lifecycle; Phase 5 Evolve is in [`../5-evolve/`](../5-evolve/). Upstream: [`../0-research/`](../0-research/) and [`../1-requirements/`](../1-requirements/). Standalone use: ignore the links.
 
 ## Identity (Role → Subrole)
 
@@ -254,6 +258,10 @@ For database-backed cases, complete the applicable rows below using `references/
 | Notifications and impact | <template/trigger; recipient/sender; dedup; signed/realised units/periods> | <transport evidence; no repeat sends; sample exclusion; actual reporting review> |
 
 Include: data contract and vocabulary; case/revision keys; transition and rejection precedence; identity/assignment/approval policy; write/read-back and duplicate handling; stage tracker/freshness/fallback; diagnostics and acceptance case IDs. Attach tailored sequential prompts with expected results and stop conditions. Design approval, platform availability and runtime acceptance remain separate. Do not invent automatic links between components.
+
+### Workflow registry
+
+The machine-readable Workflow registry is [`workflows/workflows.yaml`](workflows/workflows.yaml) (schema `agensia-workflows/1`; see `references/workflow-execution-contract.md`). This manifest and ledger summarise it and record acceptance evidence; the registry is the canonical definition. Run `python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod` after changing either.
 
 ## Workflow execution manifest and acceptance ledger
 
