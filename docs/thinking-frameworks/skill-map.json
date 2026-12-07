@@ -24,6 +24,38 @@
         }
       ],
       "reference_intro": "Use these neutral design checks at the named steps. They do not replace evidence, authorisation, approval or the production prohibition."
+    },
+    "agensia-harness/research-pod": {
+      "anchor": "## Reference files",
+      "frameworks": [
+        {
+          "id": "mece",
+          "use": "Stage 0: keep the coverage grid mutually exclusive and complete so no discovery item is missed or asked twice."
+        },
+        {
+          "id": "raci",
+          "use": "Stage 1: ask each question of the role that owns the answer, since performers give steps, owners give rules, authority and targets."
+        }
+      ],
+      "reference_intro": "Use these neutral design checks at the named steps. They do not replace evidence, authorisation, approval or the production prohibition."
+    },
+    "agensia-harness/spec-pod": {
+      "anchor": "## Reference files",
+      "frameworks": [
+        {
+          "id": "mece",
+          "use": "Stage 1: stories and requirements together cover every confirmed need, with no two stories owning the same output."
+        },
+        {
+          "id": "raci",
+          "use": "Stage 2: every activity has exactly one human Accountable and agent lanes are Responsible only."
+        },
+        {
+          "id": "doors",
+          "use": "Stage 2: irreversible steps such as payments, external sends and record deletion get a human approval step immediately before the write."
+        }
+      ],
+      "reference_intro": "Use these neutral design checks at the named steps. They do not replace evidence, authorisation, approval or the production prohibition."
     }
   }
 }

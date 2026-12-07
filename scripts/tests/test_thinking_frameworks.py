@@ -119,7 +119,8 @@ class ThinkingFrameworks(unittest.TestCase):
             self.assertFalse(list(outside.iterdir()))
 
     def test_repository_content_current(self):
-        self.assertEqual(tf.sync(REPO, check=True), 1)
+        mapped = json.loads((REPO / 'docs/thinking-frameworks/skill-map.json').read_text(encoding='utf-8'))['skills']
+        self.assertEqual(tf.sync(REPO, check=True), len(mapped))
 
 
 if __name__ == '__main__':

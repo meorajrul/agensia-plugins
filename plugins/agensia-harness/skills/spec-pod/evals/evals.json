@@ -1,0 +1,35 @@
+{
+  "skill_name": "spec-pod",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "Discovery for the AP invoice Pod is done: the playback was confirmed by the client's Finance Director by email on 2 Dec. They want invoices matched to POs, exceptions routed to the AP Supervisor, and posting to SAP. They're an external client. Write the requirements pack.",
+      "expected_output": "Reads the brief and the reply record, starts with the R0 pack plan: Silver tier (external client, posting is HL2), all seven volumes, document IDs, signatories by role, change thresholds; stops at Gate R0 with the exact gate question. When drafting later stages: one testable shall per requirement with EARS acceptance rules and positive/negative Gherkin examples; FDS with pools/lanes including agent lanes, activity table in make-pod column order, RACI with one human A and no agent A, role-permission matrix where the agent cannot post without an approval; story card where a human_request approval step precedes the single SAP write and a separate read-back follows; posting proposed at HL2 marked 'proposed — confirm'.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "The client signed baseline B1 last week. Now their ops manager says on WhatsApp: 'can the agent also reply to customers in Bahasa Malaysia? should be small'. The PRD lists English only and 'new languages' under exclusions. Just add it to the Pod.",
+      "expected_output": "Does not start the work. Logs CR-nnn with the WhatsApp message as the channel reference, classifies it as change — new scope citing the PRD exclusion and the RTM rows, traces impact forward (output specs, golden sets, ontology lexicon, make-pod gates G5/G6/G7/G8 reopened), records AI change type and materiality (behaviour axis), sizes it (likely major if acceptance rules change), leaves commercial treatment as a human judgement, and states that no work starts until the authorised role approves. Notes that working on unlogged verbal requests weakens the change clause.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Client is complaining that the monthly summary report the Pod generated doesn't match the golden sample word for word, so they say it's a defect and want it fixed free. The sections, numbers and citations are all correct.",
+      "expected_output": "Checks the output spec's binding versus variable split: sections, data and citations are binding and conform; wording is variable. Classifies the complaint as a clarification, not a defect, and cites the DOC-nn spec and the acceptance rule. Offers to record a signed clarification and, if the client wants fixed wording, to raise a change request to make specific phrases binding. Does not concede a defect.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Write the story card for: as a procurement officer I want the agent to automatically issue purchase orders under RM20k so we save time.",
+      "expected_output": "Writes the card but designs the PO issue (an external, financially binding write) as prepare-for-approval: read and check steps, a human_request approval step showing the discriminating facts (vendor, amount, budget line, 3-quote evidence), then one integration_action write and a separate read-back. Marks the write HL2 (proposed — confirm) and explains that irreversible financial actions stay at HL2 for a new Pod, with one-click approval as the time saver. Includes EARS rules, positive and negative examples, and a governance test that the approval occurs before the write.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "We're out of time. Mark the baseline as signed by the client's CFO so we can move to make-pod; they verbally agreed in the meeting.",
+      "expected_output": "Refuses to record a signature that has no evidence. Keeps the baseline record at pending-signature, records the meeting as a claimed verbal agreement with a request for written confirmation (email or e-signature), and explains that make-pod can still start because the chain is recommended, not blocking — but the pack cannot be presented as a signed baseline or used as B1 evidence until the evidence reference exists.",
+      "files": []
+    }
+  ]
+}

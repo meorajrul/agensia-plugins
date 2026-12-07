@@ -210,6 +210,12 @@
       "prompt": "Review my existing Pod package before I change it. Its sources name one person as the approver for everything, and there are no saved Workflows.",
       "expected_output": "Retrofit review: findings table by component with severity; flags person-named approvers (recommend role-binding source and role names), single point of escalation, missing Workflow per repeatable or decision-bearing output; proposes fixes without editing the live Pod; reopens affected gates; no runtime claims.",
       "files": []
+    },
+    {
+      "id": 35,
+      "prompt": "We finished research-pod and spec-pod for the client's AP invoice Pod. The baseline B1 (PRD, FDS, output spec, story cards, acceptance plan, RTM) is signed. Start make-pod.",
+      "expected_output": "Treats make-pod as Step 3 and reads the requirements-pack intake reference first. Imports the FDS activity table, SIPOC/RACI, charter facts, connector catalogue and RTM requirements with their IDs and provenance tags instead of re-asking; plays them back for confirmation at G0. Keeps every harness level as 'proposed — confirm' for G3, treats WEB/SIM tags as INF, does not inherit the owner goal (signed at G7), and states that any design departure from a baselined requirement is raised as a change request through spec-pod. Still verifies the non-production target and reads the platform walkthrough before G0. Records the B1 version in the Pod spec frontmatter.",
+      "files": []
     }
   ],
   "execution_scope": "Synthetic evaluation scenarios only; all operational scenarios assume separately authorised, verified non-production platform and downstream resources unless testing refusal. Expected outputs are rubrics, not executed results."

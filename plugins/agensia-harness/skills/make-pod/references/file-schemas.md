@@ -34,6 +34,16 @@ All artifacts: UTF-8 markdown + YAML frontmatter. Frontmatter = machine contract
 ├── data-connector-<slug>.md      # data objects, connectors, environments (TOGAF C/D)
 ├── role-binding-<slug>.md        # role → current holder and cover; uploaded as a source
 ├── pod-contract-<slug>.md        # playback log + signed design agreement (TOGAF G)
+├── discovery-brief-<slug>.md     # research-pod Step 1: brief, claim register, clarification log
+├── discovery-playback-<slug>.md  # research-pod Step 1: client confirm-or-correct playback
+├── prd-<slug>.md                 # spec-pod Step 2: RP-01 Pod requirements document
+├── fds-<slug>.md                 # spec-pod Step 2: RP-02 functional design (swimlanes, RACI, permissions)
+├── output-spec-<slug>.md         # spec-pod Step 2: RP-03 wireframes, document, chart and output specs
+├── story-workflows-<slug>.md     # spec-pod Step 2: RP-04 story-workflow cards
+├── acceptance-plan-<slug>.md     # spec-pod Step 2: RP-05 acceptance and evaluation plan
+├── rtm-<slug>.md                 # spec-pod Step 2: RP-06 traceability matrix
+├── baseline-<slug>.md            # spec-pod Step 2: RP-07 baseline B1 record and manifest
+├── cr-log-<slug>.md              # spec-pod change requests against the baseline
 ├── data-object-<slug>.md
 ├── system-<slug>.md
 └── decisions-log.md              # append-only ADRs

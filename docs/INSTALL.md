@@ -3,6 +3,7 @@
 ## Choose your download
 
 - [Skill ZIP](https://github.com/meorajrul/agensia-plugins/releases/latest/download/make-pod.zip): use for custom-skill upload in ChatGPT or Claude, or manual folder installation.
+- From release 1.3.0 the Pod chain also ships `research-pod.zip` (Step 1) and `spec-pod.zip` (Step 2) as separate skill ZIPs on the same Releases page. Install the same way; each folder is self-contained.
 - [Portable plugin ZIP](https://github.com/meorajrul/agensia-plugins/releases/latest/download/agensia-harness-plugin.zip): use only in a host supporting Agent Plugins v1. It is not the custom-skill upload ZIP.
 
 ## ChatGPT Desktop
@@ -46,7 +47,7 @@ Run in Claude Code:
 /plugin install agensia-harness@agensia-plugins
 ```
 
-The plugin is named `agensia-harness` and its skill is `make-pod`. Some hosts show the qualified name `agensia-harness:make-pod`.
+The plugin is named `agensia-harness`; its skills are `research-pod`, `spec-pod` and `make-pod`. Some hosts show qualified names such as `agensia-harness:make-pod`.
 
 ## Confirm installation and update
 

@@ -1,10 +1,50 @@
 # Agensia Harness
 
-The skill is named `make-pod`; the plugin is `agensia-harness`. Invoke it as `agensia-harness:make-pod`.
+The plugin is `agensia-harness`. It has three skills that form the Pod chain: `research-pod` (Step 1), `spec-pod` (Step 2) and `make-pod` (Step 3). Invoke them as `agensia-harness:<skill>`.
 
-**In one line:** turn a business process into a governed Agensia Pod. Every answer is traced to who said it, every agent action has an explicit harness level, and every outcome has a test set. Nothing goes live without a named human approving it.
+**In one line:** find out what the client wants, agree it in a signed requirements pack, then turn it into a governed Agensia Pod. Every answer is traced to who said it, every agent action has an explicit harness level, and every outcome has a test set. Nothing goes live without a named human approving it.
 
 Download installable ZIPs from [GitHub Releases](https://github.com/meorajrul/agensia-plugins/releases/latest). [Installation guide](../../docs/INSTALL.md).
+
+## Pod chain · 1.3.0 · 2026-12-04
+
+Steps 1 and 2 are new and **recommended, not mandatory**: `make-pod` still runs on its own. Use them for external clients, vague requests, or when the builder is not the process owner. The signed baseline gives the delivery team documentary evidence when the client later asks for changes.
+
+```mermaid
+flowchart LR
+  subgraph S1[Step 1 research-pod]
+    I1[Ingest material] --> I2[Ranked interview rounds]
+    I2 --> I3[Approved research plan]
+    I3 --> I4[Multi-source research]
+    I4 --> I5[2-3 Pod outcome options]
+    I5 --> I6[Client playback D2]
+  end
+  subgraph S2[Step 2 spec-pod]
+    R1[PRD - R1] --> R2[FDS swimlanes + RACI + permissions]
+    R2 --> R3[Output specs + story-workflow cards - R2]
+    R3 --> R4[Acceptance plan + RTM]
+    R4 --> R5[Signed baseline B1 - R3]
+  end
+  subgraph S3[Step 3 make-pod]
+    G0[G0 imports pack] --> G8[G0-G8 design gates]
+  end
+  I6 --> R1
+  R5 --> G0
+  R5 -. later requests .-> CR[Change request: classify vs baseline]
+  CR -. reopens .-> G8
+```
+
+| Step | Skill | Produces | Gates |
+|---|---|---|---|
+| 1 | `research-pod` | Discovery brief with claim register (`OWN` `DOC` `SME` `OBS` `WEB` `INF` `ASM` `SIM`), clarification log, research plan and dossier, candidate Pod directions, client playback | D0 intake · D1 research plan · D2 playback confirmed |
+| 2 | `spec-pod` | RP-01 PRD · RP-02 FDS · RP-03 expected-output specs · RP-04 story-workflow cards · RP-05 acceptance plan · RP-06 RTM · RP-07 baseline record and CR log | R0 pack plan · R1 outcome and scope · R2 design · R3 baseline B1 |
+| 3 | `make-pod` | Pod spec, harness, ontology packs, golden sets, Workflow specs, Pod Contract (design baseline B2) | G0–G8 |
+
+**What changed in behaviour:** research-pod will not let inference, web findings or simulated stakeholders count as client confirmation. spec-pod writes one testable requirement per row, designs each user story as a typed agentic workflow with human checkpoints, separates binding output structure from variable wording, refuses to record signatures without evidence, and classifies later requests as change, defect, clarification, failed assumption or supplier-initiated. make-pod imports an existing pack at Stage 0, keeps every harness level proposed for G3, and routes departures from a baselined requirement to change control.
+
+## Output placement · 1.2.2 · 2026-11-26
+
+Before saving any file, skills now resolve the destination through the workspace's output placement contract or label map when one exists, save drafts in their final home, and ask instead of defaulting to `drafts/`. Workflow steps, evidence rules and approval boundaries are unchanged.
 
 ## Consultant mode
 
@@ -127,6 +167,9 @@ Irreversible, financial, legal or personal actions are never above HL2.
 | `goldens-<outcome>.md` | Signed goal + test cases per outcome |
 | `role-binding-<slug>.md` | Role → current holder and cover (uploaded as a source) |
 | `pod-contract-<slug>.md` | Playback log and signed design agreement |
+| `discovery-brief-<slug>.md`, `discovery-playback-<slug>.md` | research-pod: confirmed client intent and playback |
+| `prd-`, `fds-`, `output-spec-`, `story-workflows-`, `acceptance-plan-`, `rtm-<slug>.md` | spec-pod: requirements pack volumes RP-01 to RP-06 |
+| `baseline-<slug>.md`, `cr-log-<slug>.md` | spec-pod: signed baseline B1, manifest and change requests |
 
 ## Strict production prohibition
 
@@ -160,7 +203,7 @@ Use the host's available tools and the recipient's approved sources. Read applic
 
 The package provides self-contained generic guidance, a non-waivable production boundary and synthetic refusal scenarios. Test cases start unrun; static package validation is not runtime certification. Intended departments: Engineering, PMO and Operations.
 
-The plugin is named `agensia-harness` and its skill is `make-pod`. The P2A method, resources and production prohibition are preserved under this name.
+The plugin is named `agensia-harness`; its skills are `research-pod`, `spec-pod` and `make-pod`. The P2A method, resources and production prohibition are preserved under these names.
 
 ## Version 1.2.1 — 13 November 2026
 
@@ -171,13 +214,15 @@ Audit maintenance only: nine long `make-pod` references now open with a contents
 
 **Intended departments:** Engineering, PMO, Operations.
 
-**1 skills.** [Full catalog](../../docs/skill-catalog.md) · [Cross-platform setup](../../docs/PORTABILITY.md).
+**3 skills.** [Full catalog](../../docs/skill-catalog.md) · [Cross-platform setup](../../docs/PORTABILITY.md).
 
 Skill paths and names below are the current invocation identifiers. Previous names are recorded in the [migration map](../../docs/skill-name-migration.json).
 
 | Skill | Intended departments |
 |---|---|
 | [make-pod](skills/make-pod/SKILL.md) | Engineering, PMO, Operations |
+| [research-pod](skills/research-pod/SKILL.md) | Engineering, PMO, Operations |
+| [spec-pod](skills/spec-pod/SKILL.md) | Engineering, PMO, Operations |
 
-Catalog fingerprint: `80a735f376c3ddc2f934cb236a165f34052a67ecc6b1bdb6ddefe8df49742276`.
+Catalog fingerprint: `56a145c37e4680356a233c93511e39465248bbcee0c08b493787311cbd5db635`.
 <!-- END SKILL CATALOG -->

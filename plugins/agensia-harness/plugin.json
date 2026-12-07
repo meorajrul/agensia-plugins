@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agensia-harness",
-  "version": "1.2.1",
-  "description": "Design governed Agensia Pods and agent harnesses with explicit authority, G0\u2013G8 design gates, ontology, saved Workflow specifications and acceptance checks. Local drafting by default. Strictly prohibits production mutations; platform operations require verified non-production platform and downstream targets.",
+  "version": "1.3.0",
+  "description": "Discover client intent, specify a signed requirements pack and design governed Agensia Pods: research-pod (Step 1 discovery and playback), spec-pod (Step 2 PRD, FDS, output specs, story-workflow cards, traceability, baseline and change control) and make-pod (Step 3 G0\u2013G8 design gates, harness levels, ontology, saved Workflow specifications and acceptance checks). Local drafting by default. Strictly prohibits production mutations; platform operations require verified non-production platform and downstream targets.",
   "author": {
     "name": "Meor Ajrul",
     "email": "meor@agensia.com"
@@ -19,6 +19,9 @@
     "ontology",
     "workflow",
     "human-in-the-loop",
-    "acceptance-testing"
+    "acceptance-testing",
+    "discovery",
+    "requirements",
+    "change-control"
   ]
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
   "name": "agensia-plugins",
-  "description": "Dedicated Agensia platform skills for governed harness and Pod design.",
+  "description": "Dedicated Agensia platform skills for Pod discovery, requirements and governed harness and Pod design.",
   "version": "1.0.0",
   "owner": {
     "name": "Meor Ajrul",
@@ -25,7 +25,10 @@
         "ontology",
         "workflow",
         "human-in-the-loop",
-        "acceptance-testing"
+        "acceptance-testing",
+        "discovery",
+        "requirements",
+        "change-control"
       ]
     }
   ]

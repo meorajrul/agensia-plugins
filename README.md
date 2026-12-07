@@ -1,6 +1,6 @@
 # Agensia Plugins
 
-The plugin is `agensia-harness`; its skill is `make-pod`.
+The plugin is `agensia-harness`; its skills form a three-step Pod chain: `research-pod` (Step 1), `spec-pod` (Step 2) and `make-pod` (Step 3).
 
 Download installable ZIPs from [GitHub Releases](https://github.com/meorajrul/agensia-plugins/releases/latest). ZIP archives are release assets and are not stored in the source tree.
 
@@ -9,6 +9,21 @@ The skill supports builders who are not the process owner: elicitation cards per
 [Installation guide: ChatGPT Desktop, Claude Desktop and manual ZIP import](docs/INSTALL.md).
 
 Dedicated platform skills for designing governed Agensia Pods and agent harnesses. Bring your own process, approved sources and accountable owner.
+
+## Pod chain · 2026-12-04
+
+`agensia-harness` 1.3.0 adds `research-pod` (Step 1: forced clarifying interview, approved research, client playback) and `spec-pod` (Step 2: PRD, FDS with swimlanes and role matrices, expected-output specs, story-workflow cards, acceptance plan, traceability, signed baseline and change control) before `make-pod`, which becomes Step 3 and imports the pack at Stage 0. The chain is recommended, not a gate. Approval gates, harness-level caps and the production prohibition are unchanged.
+
+```mermaid
+flowchart LR
+  R[research-pod: confirmed intent] --> S[spec-pod: signed baseline B1]
+  S --> M[make-pod: G0-G8 Pod design]
+  S -. change requests .-> M
+```
+
+## Output placement · 2026-11-26
+
+`agensia-harness:make-pod` gains one portable-execution sentence: before saving, resolve the destination through the workspace output placement contract when present and ask rather than default to `drafts/`. Patch version: agensia-harness 1.2.2. Workflow steps, evidence rules and approval boundaries are unchanged.
 
 ## Agensia Harness
 
@@ -26,11 +41,11 @@ flowchart LR
 
 ## Use
 
-Start with [the skill](plugins/agensia-harness/skills/make-pod/SKILL.md). Keep its resources together when importing or sharing it. See [portability and exports](docs/PORTABILITY.md), [the catalog](docs/skill-catalog.md) and [maintenance instructions](AGENTS.md).
+Start with [research-pod](plugins/agensia-harness/skills/research-pod/SKILL.md) for a new client need, [spec-pod](plugins/agensia-harness/skills/spec-pod/SKILL.md) for the requirements pack, or go straight to [make-pod](plugins/agensia-harness/skills/make-pod/SKILL.md). Keep each skill's resources together when importing or sharing it. See [portability and exports](docs/PORTABILITY.md), [the catalog](docs/skill-catalog.md) and [maintenance instructions](AGENTS.md).
 
-The plugin is named `agensia-harness` and its skill is `make-pod`; hosts may qualify the invocation as `agensia-harness:make-pod`. This collection contains only the generic harness skill; no customer evidence or environment configuration is bundled.
+The plugin is named `agensia-harness`; hosts may qualify invocations as `agensia-harness:research-pod`, `agensia-harness:spec-pod` and `agensia-harness:make-pod`. This collection contains only generic skills; no customer evidence or environment configuration is bundled.
 
-**Latest:** `agensia-harness` 1.2.1 (13 November 2026) adds contents lists to nine long `make-pod` references; no behaviour change. See the [plugin changelog](plugins/agensia-harness/CHANGELOG.md) and the [audit record](docs/AUDIT-2026-11-13.md).
+**Latest:** `agensia-harness` 1.3.0 (4 December 2026) adds `research-pod` and `spec-pod` before `make-pod`; see the [plugin changelog](plugins/agensia-harness/CHANGELOG.md). Earlier: 1.2.1 (13 November 2026) added contents lists to nine long `make-pod` references ([audit record](docs/AUDIT-2026-11-13.md)).
 
 <!-- BEGIN BUNDLE CATALOG -->
 ## Department map
@@ -39,11 +54,11 @@ These are intended users of the plugins. PMO means project management; GTM means
 
 | Plugin | Intended departments | Skills |
 |---|---|---|
-| [agensia-harness](plugins/agensia-harness/README.md) | Engineering, PMO, Operations | 1 |
+| [agensia-harness](plugins/agensia-harness/README.md) | Engineering, PMO, Operations | 3 |
 
-**1 plugins · 1 top-level skills.** Nested helper skills are bundled resources, not separate catalog entries.
+**1 plugins · 3 top-level skills.** Nested helper skills are bundled resources, not separate catalog entries.
 
 [Browse every skill](docs/skill-catalog.md) · [Name migration](docs/skill-name-migration.json)
 
-Catalog fingerprint: `80a735f376c3ddc2f934cb236a165f34052a67ecc6b1bdb6ddefe8df49742276`.
+Catalog fingerprint: `56a145c37e4680356a233c93511e39465248bbcee0c08b493787311cbd5db635`.
 <!-- END BUNDLE CATALOG -->

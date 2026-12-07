@@ -3,9 +3,27 @@
     "plugin": "agensia-harness",
     "name": "make-pod",
     "path": "plugins/agensia-harness/skills/make-pod/SKILL.md",
-    "description": "Design an Agensia Pod locally or convert a business process into a governed AI Pod specification with P2A. Apply Outcome, Context, Sources, Scope, Authority, Output and Verification throughout the G0–G8 approval workflow aligned to the Agensia wizard (Overview, Ontology, Talent, Pod Hierarchy). Covers BPMN capture, harness levels HL0–HL4, control envelopes, ontology packs, Talents, saved Workflows, Decision Desk, human checkpoints, golden sets and regressions. Use when the user asks to create, build, design or agentify a Pod, write or evaluate its prompt, outcomes, Talents or ontology, set what an agent may do, or check whether a Pod change meets its owner’s goals.",
+    "description": "Step 3 of the Agensia Pod chain (research-pod, then spec-pod, then make-pod); also runs on its own. Design an Agensia Pod locally or convert a business process into a governed AI Pod specification with P2A. Apply Outcome, Context, Sources, Scope, Authority, Output and Verification throughout the G0–G8 approval workflow aligned to the Agensia wizard (Overview, Ontology, Talent, Pod Hierarchy). Covers BPMN capture, harness levels HL0–HL4, control envelopes, ontology packs, Talents, saved Workflows, Decision Desk, human checkpoints, golden sets and regressions. Use when the user asks to create, build, design or agentify a Pod, write or evaluate its prompt, outcomes, Talents or ontology, set what an agent may do, or check whether a Pod change meets its owner’s goals. Imports a spec-pod requirements pack at Stage 0 when one exists.",
     "departments": "Engineering, PMO, Operations",
-    "sha256": "86dc62e3df5a2745136437de7cc0797cddc0e20f2ac7805e4cab564c457e7cba",
+    "sha256": "53d342eb48331126f8d369d71768b50ac3def6ba7ab12480cbba49de2b9dbb66",
+    "shared_scripts_sha256": null
+  },
+  {
+    "plugin": "agensia-harness",
+    "name": "research-pod",
+    "path": "plugins/agensia-harness/skills/research-pod/SKILL.md",
+    "description": "Step 1 of the Agensia Pod chain (research-pod, then spec-pod, then make-pod). Find out what the client or user actually wants before any requirements or Pod design: ingest their material, run a forced clarifying interview, approve a research plan, run multi-source deep research, compare 2–3 candidate Pod outcomes and close with a confirm-or-correct playback. Produces a provenance-tagged discovery brief, client playback, claim register, clarification log and research dossier under gates D0–D2. Use when the user asks to research, discover, scope or understand a new Pod, agent or AI use case, prepare discovery for a client, run deep research before requirements, or says \"what does the client really want\". Not for writing the requirements pack (use spec-pod) or the governed Pod design (use make-pod).",
+    "departments": "Engineering, PMO, Operations",
+    "sha256": "79f64d7ecfd57a339079d7cdd4608f51df3a2db1b6f8a5a2a40df510dc4d69a9",
+    "shared_scripts_sha256": null
+  },
+  {
+    "plugin": "agensia-harness",
+    "name": "spec-pod",
+    "path": "plugins/agensia-harness/skills/spec-pod/SKILL.md",
+    "description": "Step 2 of the Agensia Pod chain (research-pod, then spec-pod, then make-pod). Turn a confirmed discovery brief into a client-deliverable requirements pack and signed baseline: PRD, Functional Design Specification with swimlanes, RACI and role-permission matrices, expected-output specs (wireframes, document and chart designs, output contracts), story-workflow cards that design every user story as a governed agentic workflow, an acceptance and evaluation plan, a traceability matrix, and a baseline record with change control under gates R0–R3. Also classifies and impact-assesses change requests against the baseline. Use when the user asks for a PRD, FDS, functional spec, swimlane, user-role matrix, wireframe, output or chart design, user stories, traceability matrix, requirements sign-off or a change request for a Pod. Not for discovery (use research-pod) or the governed Pod design and platform fields (use make-pod).",
+    "departments": "Engineering, PMO, Operations",
+    "sha256": "dffb5e21a6df0ac7928ec3dba32ca87344825feb84b04ceacff328dcd2109352",
     "shared_scripts_sha256": null
   }
 ]

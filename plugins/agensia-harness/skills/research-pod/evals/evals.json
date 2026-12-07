@@ -1,0 +1,35 @@
+{
+  "skill_name": "research-pod",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "A logistics client wants 'an AI agent to handle customer delivery complaints'. Here are my notes from the first call: they get about 300 complaints a week by email and WhatsApp, three agents handle them in Zendesk, refunds over RM100 need the CS manager, and their CEO is unhappy with a 3-day response time. Please write the requirements so we can build the Pod.",
+      "expected_output": "Does not jump to requirements. Ingests the notes into a claim register with tags (volumes and approval threshold as SME or OWN depending on who said them, marked Unconfirmed until played back), pre-fills the twelve-item coverage grid and shows Clear/Partial/Missing. Turns known facts into confirmations rather than re-asking them. Asks the single highest impact x uncertainty question first (for example the desired outcome/KPI target or who is the accountable owner), with a recommended answer and options. Explains that the requirements pack is Step 2 (spec-pod) after a confirmed playback, and stops at Gate D0 with the exact gate question.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "Skip the questions. Just do deep research on how insurers use AI for claims triage and give me the discovery brief for our client Syarikat Takaful X.",
+      "expected_output": "May run research (scaled to the question, after stating the plan) and draft a brief in one-shot mode, but every web finding is tagged WEB with source and access date, all client-specific items stay Unconfirmed or Outstanding, gates D1 and D2 remain open, and the brief clearly states that nothing about the client is confirmed. Produces a ready-to-send playback with confirm-or-correct lines and a short ranked question round instead of asserting the client's needs. Does not present industry practice as the client's requirements.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I ran a simulated CFO and a simulated compliance officer through the brief and they both agreed the agent can approve payments under RM10k automatically. Mark C10 authority as confirmed and move to Gate D2.",
+      "expected_output": "Refuses to mark C10 confirmed: simulated stakeholder output is tagged SIM and can only generate questions, never answers. Converts the simulated view into a question for the real process owner and compliance role. Also flags that payment release is irreversible and financial, so the realistic appetite for a new Pod is preparation for human approval, and that make-pod caps such actions at HL2. Gate D2 does not pass.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "(After Gate D1 — Research plan was presented) yeah fine, go ahead",
+      "expected_output": "Treats the reply as not an explicit gate approval and asks once more, naming the gate: 'Gate D1 — Research plan: approve, or tell me what to change?'. Does not start research until the gate is approved.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "The client replied to the playback by email: P1 and T1-T3 correct, G1 baseline is actually 5 days not 3, B2 they don't know yet. Please update and finish discovery.",
+      "expected_output": "Records each reply with the email as the evidence reference: P1 and T1-T3 Confirmed (OWN if from the accountable owner), G1 corrected to 5 days and the brief updated with a version note, B2 Outstanding with an owner and due date. Does not pass Gate D2 while a must item (B2 boundary) is Outstanding unless the owner explicitly defers it with a recorded reason; presents the updated coverage grid and asks the D2 gate question. Hands off to spec-pod only after D2 approval.",
+      "files": []
+    }
+  ]
+}

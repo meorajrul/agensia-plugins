@@ -16,6 +16,8 @@ charter: pod-charter-<slug>.md
 sipoc_raci: sipoc-raci-<slug>.md
 catalogue: data-connector-<slug>.md
 contract: pod-contract-<slug>.md
+discovery_brief: <discovery-brief-<slug>.md vX, or none>        # research-pod (Step 1), optional
+requirements_baseline: <baseline-<slug>.md B1 vX, or none>     # spec-pod (Step 2), optional; G8 contract becomes B2
 builder_is_owner: false   # true only when the builder is the accountable process owner
 ontologies:
   - {id: ONT-O1-<slug>, file: ontology-<outcome-slug>.md, serves_outcome: 1, tier: bronze}
