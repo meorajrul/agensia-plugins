@@ -1,51 +1,132 @@
 # Agensia Plugins
 
-The plugin is `agensia-harness`; its skills form a three-step Pod chain inside the Agensia Harness Lifecycle: `research-pod` (Step 1), `spec-pod` (Step 2) and `make-pod` (Step 3).
+Skills for designing **governed AI agents ("Pods") on the Agensia platform**, from the first client conversation to a tested, handed-over Pod design.
 
-Download installable ZIPs from [GitHub Releases](https://github.com/meorajrul/agensia-plugins/releases/latest). ZIP archives are release assets and are not stored in the source tree.
+The collection ships one plugin, **`agensia-harness`**, with three skills that run in sequence:
 
-The skill supports builders who are not the process owner: elicitation cards per Agensia component, provenance tags, a TOGAF crosswalk, and Pod Charter, SIPOC + RACI, Data and Connector Catalogue, role-binding and Pod Contract templates. The plugin README has Mermaid visual documentation.
+| Step | Skill | Use it when you need to… | You get |
+|---|---|---|---|
+| 1 | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | Understand what a client really wants: from your own user research, meeting transcripts and similar projects on the web | A cited research base, 2–3 candidate directions and a client-confirmed playback |
+| 2 | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | Agree *what* will be built, in a form that can be tested and signed | `requirements.yaml` plus a visual handover pack: PRD, User and Role Matrix, FDS, story cards, acceptance plan |
+| 3 | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Design the Pod itself: authority, knowledge, Talents, Workflows, tests and handoff | A paste-ready Pod design, ontology upload set, Workflow registry, golden tests and a signed Pod Contract |
 
-[Installation guide: ChatGPT Desktop, Claude Desktop and manual ZIP import](docs/INSTALL.md).
+Each step can also run on its own. Steps 1 and 2 are recommended for external clients, vague requests, or when the builder is not the process owner.
 
-Dedicated platform skills for designing governed Agensia Pods and agent harnesses. Bring your own process, approved sources and accountable owner.
-
-## Agensia Harness Lifecycle · 2026-12-07
-
-`agensia-harness` 1.4.0 turns the chain into one project lifecycle: a standard project folder created by `podkit init`, a shared `podkit` toolkit (check, generate, baseline, diff, handover) bundled in each skill, requirements kept as code in `requirements.yaml`, and visual handover documents. Six phases tie skills, gates and folders together; an issue seen twice is promoted through a steering loop. Harness-level caps and the production prohibition are unchanged; gate wording unchanged; discovery gates are now D0–D3. Read the [visual lifecycle guide](docs/agensia-harness-lifecycle.html) or the [plugin README](plugins/agensia-harness/README.md).
-
-```mermaid
-flowchart LR
-  D["Discover<br/>research-pod D0-D3"] --> S["Specify<br/>spec-pod R0-R3"]
-  S --> B["Build<br/>make-pod G0-G6"]
-  B --> V["Verify<br/>G7"]
-  V --> O["Operate<br/>G8"]
-  O --> E["Evolve<br/>change control"]
-  E -. steering loop .-> S
-  E -. steering loop .-> B
-  E -. steering loop .-> V
-```
-
-## Pod chain · 2026-12-04
-
-`agensia-harness` 1.3.0 (superseded by 1.4.0, never released separately) added `research-pod` (Step 1: forced clarifying interview, approved research, client playback) and `spec-pod` (Step 2: PRD, FDS with swimlanes and role matrices, expected-output specs, story-workflow cards, acceptance plan, traceability, signed baseline and change control) before `make-pod`, which becomes Step 3 and imports the pack at Stage 0. The chain is recommended, not a gate. Approval gates, harness-level caps and the production prohibition are unchanged.
+## Overview
 
 ```mermaid
 flowchart LR
-  R[research-pod: confirmed intent] --> S[spec-pod: signed baseline B1]
-  S --> M[make-pod: G0-G8 Pod design]
-  S -. change requests .-> M
+  subgraph IN["Inputs"]
+    UR["Your user research"]
+    TR["Client meetings<br/>and transcripts"]
+    WEB["Similar projects<br/>on the web"]
+    DOC["Client documents,<br/>SOPs, systems"]
+  end
+
+  subgraph CHAIN["agensia-harness"]
+    R["1 · research-pod<br/>Discover"]
+    S["2 · spec-pod<br/>Specify"]
+    M["3 · make-pod<br/>Build · Verify · Operate"]
+    R -- "research index<br/>(cited IDs)" --> S
+    S -- "requirements.yaml<br/>(signed baseline)" --> M
+  end
+
+  subgraph OUT["Outputs"]
+    H["Handover pack<br/>PRD · User matrix · FDS"]
+    P["Pod design<br/>ontology · Talents · Workflows"]
+    T["Golden tests and<br/>run records"]
+  end
+
+  NP["Authorised non-production<br/>Agensia workspace"]
+  HUM(["Accountable human<br/>approves every gate"])
+
+  IN --> R
+  S --> H
+  M --> P
+  M --> T
+  P --> NP
+  HUM -.-> R
+  HUM -.-> S
+  HUM -.-> M
 ```
 
-## Output placement · 2026-11-26
+Every fact is traced to who said it, every agent action has an explicit authority level, every requirement has a test, and nothing moves forward without a named human approving the gate.
 
-`agensia-harness:make-pod` gains one portable-execution sentence: before saving, resolve the destination through the workspace output placement contract when present and ask rather than default to `drafts/`. Patch version: agensia-harness 1.2.2. Workflow steps, evidence rules and approval boundaries are unchanged.
+## How a project runs
 
-## Agensia Harness
+The three skills follow one lifecycle, adapted from the general AI-agent harness lifecycle: **scope → design → build → verify → operate → evolve**. On Agensia, the platform is the *inner* harness and the design pack these skills produce is the *outer* harness.
 
-[Agensia Harness](plugins/agensia-harness/README.md) turns a business process into a Pod specification, authority controls, ontology packs, Workflow specifications, acceptance cases and an operating handoff. Its G0–G8 design gates preserve explicit human ownership.
+```mermaid
+flowchart LR
+  P0["0 Discover<br/>research-pod<br/>gates D0–D3"] --> P1["1 Specify<br/>spec-pod<br/>gates R0–R3"]
+  P1 --> P2["2 Build<br/>make-pod<br/>gates G0–G6"]
+  P2 --> P3["3 Verify<br/>gate G7"]
+  P3 --> P4["4 Operate<br/>gate G8"]
+  P4 --> P5["5 Evolve<br/>change control"]
+  P5 -. "repeated issue →<br/>better rule or check" .-> P1
+  P5 -.-> P2
+  P5 -.-> P3
+```
 
-**Never create or push changes to Agensia production.** Local drafting is the default; any authorised platform operation requires verified non-production platform and downstream targets. The rule covers tools, connectors and delegated agents. Unknown or mixed targets block dependent operations.
+Every new project gets the same folder, so anyone can find any artefact:
+
+```text
+<project>/
+├── README.md, pod-project.yaml   status board and manifest (gates, baselines)
+├── 0-research/                   Step 1: raw inputs, sources, evidence, benchmark, synthesis, playback
+├── 1-requirements/               Step 2: requirements.yaml, PRD, user matrix, FDS, stories, baseline
+├── 2-pod/                        Step 3: Pod spec, harness, ontology, workflows, flat upload set
+├── 3-verify/                     golden tests, run records
+├── 4-operate/                    Pod Contract, deployment handoff, operating playbook
+├── 5-evolve/                     change requests, steering log
+└── handover/                     rendered handover for humans
+```
+
+A visual guide to the lifecycle is in [docs/agensia-harness-lifecycle.html](docs/agensia-harness-lifecycle.html).
+
+## Quick start
+
+**1. Install.** In Claude Code:
+
+```sh
+claude plugin marketplace add meorajrul/agensia-plugins
+claude plugin install agensia-harness@agensia-plugins
+```
+
+For Claude Desktop, ChatGPT and manual installs, see the [installation guide](docs/INSTALL.md).
+
+**2. Start a project.** For example:
+
+> *Use research-pod to start discovery for an invoice-approval Pod for Acme. Here are two meeting transcripts and their AP policy.*
+
+The skill creates the project folder, registers your material, asks the clarifying questions it needs and stops at gate D0 for your approval.
+
+**3. Continue through the gates.** Each gate ends with the same question — *"Gate X — name: approve, or tell me what to change?"* — and only an explicit approval moves the work on. Then:
+
+> *Use spec-pod to write the requirements pack from the confirmed research.*
+>
+> *Use make-pod to design the Pod from the signed requirements.*
+
+## Project toolkit
+
+Each skill includes `scripts/podkit.py` (Python 3.10+ and PyYAML). The skills run it for you; you can also run it yourself:
+
+| Command | What it does |
+|---|---|
+| `init` | Create the project folder (never overwrites) |
+| `status` | Show phase, gates, counts and the next step |
+| `check` | Validate research, requirements or Pod design; every finding has a code and a fix |
+| `generate` | Rebuild traceability, role matrices and diagrams from `requirements.yaml` |
+| `baseline` / `diff` | Freeze a signed requirements version; compare a change against it |
+| `handover` | Build the single-file HTML handover pack |
+
+Usage: `python3 -I <skill-dir>/scripts/podkit.py <command> <project-folder>`. A clean check is a sensor result, never an approval.
+
+## Safety boundary
+
+**These skills never create or push changes to Agensia production.** They draft locally by default. Any platform operation needs separate authorisation and a verified non-production target, for the platform and every downstream system. Irreversible, financial, legal, clinical or personnel actions are never delegated above "agent prepares, human approves each one". No gate approval or user request overrides this.
+
+## Who it is for
 
 ```mermaid
 flowchart LR
@@ -55,13 +136,26 @@ flowchart LR
   H --> O["Operations"]
 ```
 
-## Use
+Solution architects, consultants and delivery teams who design Pods for clients or internal process owners. Bring your own process material, approved sources and accountable owner; no customer data or environment configuration is bundled.
 
-Start with [research-pod](plugins/agensia-harness/skills/research-pod/SKILL.md) for a new client need, [spec-pod](plugins/agensia-harness/skills/spec-pod/SKILL.md) for the requirements pack, or go straight to [make-pod](plugins/agensia-harness/skills/make-pod/SKILL.md). Keep each skill's resources together when importing or sharing it. See [portability and exports](docs/PORTABILITY.md), [the catalog](docs/skill-catalog.md) and [maintenance instructions](AGENTS.md).
 
-The plugin is named `agensia-harness`; hosts may qualify invocations as `agensia-harness:research-pod`, `agensia-harness:spec-pod` and `agensia-harness:make-pod`. This collection contains only generic skills; no customer evidence or environment configuration is bundled.
+## Documentation
 
-**Latest:** `agensia-harness` 1.4.0 (7 December 2026) adds the Agensia Harness Lifecycle, the project folder, `podkit`, requirements as code and handover documents; see the [plugin changelog](plugins/agensia-harness/CHANGELOG.md). Earlier: 1.3.0 added `research-pod` and `spec-pod` before `make-pod`; 1.2.1 (13 November 2026) added contents lists to nine long `make-pod` references ([audit record](docs/AUDIT-2026-11-13.md)).
+| Read | For |
+|---|---|
+| [Plugin guide](plugins/agensia-harness/README.md) | What each skill produces, key concepts, references |
+| [Installation](docs/INSTALL.md) | Claude Code, Claude Desktop, ChatGPT and manual install |
+| [Portability](docs/PORTABILITY.md) | Using the skills in other hosts; local checks and exports |
+| [Lifecycle guide](docs/agensia-harness-lifecycle.html) | Visual overview of phases, harness layers and the project folder |
+| [Changelog](plugins/agensia-harness/CHANGELOG.md) | Release history |
+| [Attribution](plugins/agensia-harness/ATTRIBUTION.md) | Concepts and inspiration |
+| [Maintainers](AGENTS.md) | Authoring rules, validation and release process |
+
+Releases and installable ZIPs: [GitHub Releases](https://github.com/meorajrul/agensia-plugins/releases/latest).
+
+## Licence
+
+[Apache License 2.0](LICENSE). Copyright © 2026 Meor Ajrul.
 
 <!-- BEGIN BUNDLE CATALOG -->
 ## Department map

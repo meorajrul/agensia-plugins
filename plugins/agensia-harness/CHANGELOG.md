@@ -1,5 +1,11 @@
 # Agensia Harness changelog
 
+## Unreleased
+
+- Licensed under Apache-2.0 (previously marked proprietary).
+- READMEs rewritten for users: what each skill does, when to use it, how a project runs, with overview diagrams. Release history now lives only in this changelog.
+- Installation guide covers all three skills and Claude Code marketplace install.
+
 ## 1.4.0 — 2026-12-07
 
 The three skills now run as one project lifecycle, with a standard project folder, a shared toolkit and requirements treated as code. Version 1.3.0 was never released separately, so its volume numbering (RP) and discovery gate numbering (D) are superseded by this release.

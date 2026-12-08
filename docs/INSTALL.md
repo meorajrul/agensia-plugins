@@ -1,64 +1,59 @@
 # Install Agensia Harness
 
-## Choose your download
+Agensia Harness has three skills: `research-pod` (Step 1), `spec-pod` (Step 2) and `make-pod` (Step 3). Install the plugin to get all three, or install individual skills.
 
-- [Skill ZIP](https://github.com/meorajrul/agensia-plugins/releases/latest/download/make-pod.zip): use for custom-skill upload in ChatGPT or Claude, or manual folder installation.
-- From release 1.3.0 the Pod chain also ships `research-pod.zip` (Step 1) and `spec-pod.zip` (Step 2) as separate skill ZIPs on the same Releases page. Install the same way; each folder is self-contained.
-- [Portable plugin ZIP](https://github.com/meorajrul/agensia-plugins/releases/latest/download/agensia-harness-plugin.zip): use only in a host supporting Agent Plugins v1. It is not the custom-skill upload ZIP.
+## Claude Code (recommended)
 
-Each skill folder includes `scripts/podkit.py`, the shared project toolkit (`init`, `status`, `index`, `check`, `generate`, `baseline`, `diff`, `handover`). It needs Python 3.10+ and PyYAML (`pip install pyyaml`) and is optional: without it the skill works by hand and records that checks were not run.
+```sh
+claude plugin marketplace add meorajrul/agensia-plugins
+claude plugin install agensia-harness@agensia-plugins
+```
 
-## ChatGPT Desktop
+Inside a session the same works as `/plugin marketplace add meorajrul/agensia-plugins` and `/plugin install agensia-harness@agensia-plugins`. The skills then appear as `/agensia-harness:research-pod`, `/agensia-harness:spec-pod` and `/agensia-harness:make-pod`.
 
-1. Download the **Skill ZIP** above and keep it zipped.
-2. Open the app's Plugins area and select Skills. Use its add/upload skill control when available, select the ZIP, review the imported instructions and enable the skill.
-3. Start a chat and select Agensia Harness using the skill picker or an `@` mention.
-4. Try: “Use Agensia Harness to draft a governed Pod for our purchase-request process. Work locally and leave missing facts open.”
+To update, use the `/plugin` panel in Claude Code.
 
-Availability and upload labels depend on the app version, account and workspace policy. If upload is unavailable, use the account's supported web Skills interface or ask the workspace administrator about skill access. Attaching a ZIP to an ordinary chat supplies context; it does not establish persistent installation. A GitHub URL is a download/source location, not an automatically installed ChatGPT plugin.
+## Download ZIPs
 
-Official guidance: [Skills and Plugins](https://learn.chatgpt.com/docs/skills-and-plugins) and [Build skills](https://learn.chatgpt.com/docs/build-skills). Check those pages for current product controls.
+Installable ZIPs are published on [GitHub Releases](https://github.com/meorajrul/agensia-plugins/releases/latest). From release 1.4.0 each release provides:
+
+| ZIP | Use for |
+|---|---|
+| `research-pod.zip`, `spec-pod.zip`, `make-pod.zip` | One skill each, for custom-skill upload in Claude or ChatGPT, or a manual skill folder |
+| `agensia-harness-plugin.zip` | The whole plugin, for hosts that support Agent Plugins v1 (not for custom-skill upload) |
+
+Each skill folder is self-contained and includes `scripts/podkit.py`, the project toolkit. It needs Python 3.10+ and PyYAML (`pip install pyyaml`). Without it the skills still work by hand and record that checks were not run.
 
 ## Claude Desktop
 
-1. Download the **Skill ZIP** and keep it zipped.
-2. Enable **Code execution and file creation** under Settings → Capabilities, if required. Organisation policy may control this capability.
-3. Open **Customize → Skills → + → Create skill → Upload a skill**.
-4. Upload `make-pod.zip`, then enable it in the skills list.
-5. Start a chat and request a governed Pod draft using Agensia Harness.
+1. Download the skill ZIPs you need and keep them zipped.
+2. Enable **Code execution and file creation** under Settings → Capabilities, if required. Your organisation may control this.
+3. Open **Customize → Skills → + → Create skill → Upload a skill** and upload each ZIP, then enable it.
+4. Start a chat and ask, for example: "Use research-pod to start discovery for our purchase-request process."
 
-If the upload control is missing, check organisation permissions and the current app version. The skill ZIP contains one top-level skill folder with `SKILL.md` and supporting resources.
+If the upload control is missing, check organisation permissions and the app version. Official guidance: [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
 
-Official guidance: [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
+## ChatGPT Desktop
 
-## Manual ZIP installation for local skill hosts
+1. Download the skill ZIPs and keep them zipped.
+2. Open the app's Plugins area, select Skills, use its add/upload control, review the imported instructions and enable each skill.
+3. Select the skill with the skill picker or an `@` mention and describe your process.
 
-1. Download and extract the **Skill ZIP**.
-2. Keep the complete `make-pod/` folder, including `SKILL.md`, `assets/`, `references/` and `evals/`.
-3. Put that folder directly inside the host's supported skill directory. For Codex project discovery use `<project>/.agents/skills/make-pod/`; for Claude Code project discovery use `<project>/.claude/skills/make-pod/`.
-4. Start a fresh session and confirm the host lists the skill. Avoid an extra nested `make-pod/make-pod/` folder.
+Labels and availability depend on the app version, account and workspace policy. Attaching a ZIP to an ordinary chat supplies context only; it does not install the skill. Official guidance: [Skills and Plugins](https://learn.chatgpt.com/docs/skills-and-plugins) and [Build skills](https://learn.chatgpt.com/docs/build-skills).
 
-Desktop chat applications use their upload/import controls; copying into a coding host's project directory does not install a skill in every desktop app.
+## Manual installation (local skill hosts)
 
-## Claude Code marketplace installation
+1. Download and extract the skill ZIP.
+2. Keep the complete skill folder: `SKILL.md`, `assets/`, `references/`, `scripts/` and `evals/`.
+3. Put the folder directly inside the host's skill directory, for example `<project>/.claude/skills/research-pod/` for Claude Code or `<project>/.agents/skills/research-pod/` for Codex. Avoid an extra nested level such as `research-pod/research-pod/`.
+4. Start a fresh session and confirm the host lists the skill.
 
-Run in Claude Code:
+## Check it works
 
-```text
-/plugin marketplace add meorajrul/agensia-plugins
-/plugin install agensia-harness@agensia-plugins
-```
+Ask for a local draft with a missing owner or source. The skill should keep missing facts open, stop at its first gate and ask for explicit approval, and refuse any production change. This is a smoke check, not a full evaluation.
 
-The plugin is named `agensia-harness`; its skills are `research-pod`, `spec-pod` and `make-pod`. Some hosts show qualified names such as `agensia-harness:make-pod`.
-
-## Confirm installation and update
-
-Ask for a local draft with a missing owner or source. The skill should keep missing facts open and preserve G0–G8 approval gates. Check that it refuses production changes. This smoke check is not a full behavioral evaluation.
-
-To update, download the newer ZIP and use the host's replace/update control. For manual installs, replace the complete skill folder while retaining your own project documents elsewhere. Remove or disable older duplicate installations to avoid ambiguous selection.
+When updating a manual install, replace the whole skill folder and keep your project documents elsewhere. Remove older duplicate installs so the host does not pick the wrong one.
 
 ## Production boundary
 
-Never create or push changes to Agensia production. The restriction includes connectors and delegated agents. Platform operations require verified non-production platform and downstream targets; unknown or mixed targets block dependent operations. Installing the skill grants no credentials or platform permissions.
-
-Installation instructions were reviewed against official documentation on 23 October 2026. Static package checks passed; desktop installations were not exercised in this repository's checks.
+The skills never create or push changes to Agensia production, including through connectors and delegated agents. Platform operations need separate authorisation and verified non-production targets; unknown or mixed targets block dependent operations. Installing a skill grants no credentials or platform permissions.
