@@ -1,4 +1,4 @@
-# Harnessability and failure modes — Phase 0 of the Agensia Harness Lifecycle
+# Harnessability and failure modes — Phase 0 of the Agensia Harness Lifecycle (platform-neutral)
 
 Use at Stage 4, before Gate D2. Phase 0 asks, before anything is designed: how well can this process be governed by a harness, what can go wrong, and what is the baseline we will measure against. It does not design the Pod and does not decide tier or autonomy.
 
@@ -17,7 +17,7 @@ Related: `evidence-and-verification.md`, `ideation-directions.md`, and the lifec
 
 ## 1. Why Phase 0
 
-An agent is a model plus a harness. On Agensia the platform is the inner harness, and the Pod design pack (ontology, Talent operations, Workflows, validators, goldens, gates) is the outer harness the builder assembles. Some client processes are easy to wrap in a harness: written rules, structured inputs, clean systems, clear owners. Others are not. Finding out now saves a Pod that cannot be controlled, and gives the failure-mode list that the harness must answer.
+An agent is a model plus a harness. The agent platform is the inner harness (examples: Agensia, Claude Agent SDK, OpenAI Agents SDK, ChatGPT), and the design pack (knowledge packs, capability definitions, workflows, validators, goldens, gates) is the outer harness the builder assembles. Some client processes are easy to wrap in a harness: written rules, structured inputs, clean systems, clear owners. Others are not. Finding out now saves a Pod that cannot be controlled, and gives the failure-mode list that the harness must answer.
 
 ```mermaid
 flowchart LR
@@ -114,7 +114,7 @@ Guidance for the "control needed later" columns:
 | V | Owner goal, strata quotas | Paired comparison, regression suite |
 | G | May and must-not lists, approval tiers | Approval-bypass tests, override rate |
 
-Later, a failure seen twice in operation is promoted up a ladder: note, then a rule in the ontology (guide), then a validator or approval gate (computational sensor), then a golden regression case. Phase 0 gives the first rung of that ladder.
+Later, a failure seen twice in operation is promoted up a ladder: note, then a rule in the knowledge pack (guide; an ontology rule on Agensia), then a validator or approval gate (computational sensor), then a golden regression case. Phase 0 gives the first rung of that ladder.
 
 ## 7. Handing over to the next steps
 

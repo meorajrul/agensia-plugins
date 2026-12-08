@@ -30,7 +30,7 @@ pack:
 # --- Roles: who acts. kind = human | agent | system. Lanes, RACI and permissions use these IDs.
 roles: []
   # - {id: ROLE-001, name: Process owner, kind: human, org: client, description: Owns the process and signs off scope}
-  # - {id: ROLE-002, name: Intake Agent, kind: agent, talent: Intake Agent}    # becomes a Talent in make-pod
+  # - {id: ROLE-002, name: Intake Agent, kind: agent, talent: Intake Agent}    # becomes a capability in make-pod (a Talent on Agensia)
   # - {id: ROLE-003, name: ERP, kind: system}
 
 # --- Needs: ONLY items that are not already in the research index. Tag them.

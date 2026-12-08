@@ -99,7 +99,7 @@ Working assumptions (each becomes an `ASM-###` in `synthesis/prd-inputs.md`; nev
 
 ## 5. Source plan per research question
 
-Mark each cell with what will be used, or `–`. Name the specific interviewee role, document or search angle. Streams: **UR** own user research · **MTG** meetings · **DOC** client documents and data · **WEB** web and benchmark · **INT** internal Agensia knowledge (our capability, never client evidence).
+Mark each cell with what will be used, or `–`. Name the specific interviewee role, document or search angle. Streams: **UR** own user research · **MTG** meetings · **DOC** client documents and data · **WEB** web and benchmark · **INT** internal builder-organisation knowledge, for example Agensia (our capability, never client evidence).
 
 | RQ | UR | MTG | DOC | WEB | INT | Preferred role to ask | Confidentiality or consent limits |
 |---|---|---|---|---|---|---|---|

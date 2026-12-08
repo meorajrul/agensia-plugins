@@ -59,7 +59,7 @@ Reject and rewrite a question that is:
 - **Solution-first** — names a design before the problem is confirmed.
 - **Wrong-role** — asks a performer for authority, or a sponsor for procedure.
 - **Already answered** — the material holds it; turn it into a confirmation.
-- **Jargon** — uses Pod, Talent, ontology or harness level with a client who does not use those words.
+- **Jargon** — uses Pod, capability, knowledge pack or harness level (or platform terms such as Talent and ontology) with a client who does not use those words.
 - **An answer in disguise** — "Don't you think the real issue is the approval step?"
 
 ## 5. Run rounds

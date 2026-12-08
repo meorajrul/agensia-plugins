@@ -53,7 +53,7 @@ For each screen and for each agent response surface, specify:
 
 ## 4. Document and report specs
 
-For each generated document `DOC-nn`: purpose, audience and the action they take; owner; trigger and delivery channel; template version; page structure (header, body sections in order, footer); per-field table `field | source (system/object/field or ontology source) | transformation or calculation | unit | required | missing-value treatment`; citations and provenance note; branding source; export formats; print rules; length range; binding/variable split; acceptance checks; golden sample reference.
+For each generated document `DOC-nn`: purpose, audience and the action they take; owner; trigger and delivery channel; template version; page structure (header, body sections in order, footer); per-field table `field | source (system/object/field or knowledge-pack source) | transformation or calculation | unit | required | missing-value treatment`; citations and provenance note; branding source; export formats; print rules; length range; binding/variable split; acceptance checks; golden sample reference.
 
 ## 5. Chart specs
 
@@ -73,7 +73,7 @@ For each chart `CHT-nn`: the question it answers and the decision it supports; a
 }
 ```
 
-If the platform renders charts through its own composer, name the target chart or layout type and keep the stub as the specification.
+If the target platform renders charts through its own composer (Composer on Agensia), name the target chart or layout type and keep the stub as the specification.
 
 ## 6. Output contracts
 

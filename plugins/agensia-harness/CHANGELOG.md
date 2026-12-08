@@ -1,10 +1,37 @@
 # Agensia Harness changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-08
 
+The method now works for any agent platform. Agensia becomes one platform profile among several, and the plugin installs on more hosts. Nothing Agensia-specific was removed: it is labelled as the Agensia profile or moved into profile references. Plugin, skill and folder names are unchanged.
+
+**Platform-neutral core with profiles**
+- Five profiles: `generic`, `agensia`, `claude-agent-sdk`, `openai-agents` and `chatgpt`. Every profile starts from the same generic design and adds an adapter under `2-pod/adapters/<profile>/`. Vendor field names carry the date they were checked and a source list.
+- New references: `platform-profiles.md` (choosing a profile, neutral vocabulary, where an enforced control can live, what no platform enforces, layered production recipe, adding a profile), `profile-generic.md`, `profile-agensia.md` and `profile-claude-openai.md`.
+- "Pod" now means the governed agent you design: a Pod on Agensia, an agent, assistant or GPT elsewhere.
+
+**make-pod**
+- `SKILL.md` rewritten in neutral terms and shortened; the Agensia-specific rules moved into `profile-agensia.md`.
+- New templates: agent spec, instructions, capability card, tools and permissions, and environments.
+
+**research-pod and spec-pod**
+- `SKILL.md`, references and assets neutralised; workspace-specific examples removed. The platform is recorded as a constraint, not researched or specified.
+
+**podkit**
+- `init --platform <profile>` records `project.platform` (default `generic`) and creates the folders for that profile.
+- New checks P007 and P008 for the neutral design files and environments.
+- A pure-Python YAML reader is bundled, so PyYAML is optional.
+
+**Multi-host packaging**
+- Added `gemini-extension.json`, OpenAI interface metadata in `plugin.json` and `agents/openai.yaml` for each skill.
+- Claude plugin ZIP export, and a check that plugin version and name match across manifests.
+- Installation guide for Claude, OpenAI Codex, ChatGPT, Gemini CLI, GitHub Copilot, Cursor and other Agent Skills hosts.
+
+**Other**
 - Licensed under Apache-2.0 (previously marked proprietary).
-- READMEs rewritten for users: what each skill does, when to use it, how a project runs, with overview diagrams. Release history now lives only in this changelog.
-- Installation guide covers all three skills and Claude Code marketplace install.
+- READMEs rewritten for users: what each skill does, when to use it, how a project runs, with overview diagrams, platform profiles and hosts. Release history now lives only in this changelog.
+- Three evaluation cases added, one per skill, for non-Agensia platforms.
+
+**Unchanged:** gates, evidence rules, harness levels HL0–HL4 and the non-waivable production prohibition, now worded for any platform: never create or push changes to production on the target platform or any downstream system.
 
 ## 1.4.0 — 2026-12-07
 

@@ -1,6 +1,6 @@
 # Diagram standard
 
-Diagrams are traced artefacts, not decoration. This file lists the mandatory set D1–D10, the rules every diagram obeys, a Mermaid skeleton for each, and how diagrams are rendered. Diagrams are human reference for review and sign-off; they never go into the platform upload set.
+Diagrams are traced artefacts, not decoration. This file lists the mandatory set D1–D10, the rules every diagram obeys, a Mermaid skeleton for each, and how diagrams are rendered. Diagrams are human reference for review and sign-off; they never go into any platform's upload or knowledge set.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Diagrams are traced artefacts, not decoration. This file lists the mandatory set
 |---|---|---|---|---|
 | D1 | Pod overview | PRD §1 | Always | Outcome, inputs, capabilities, outputs, humans in the loop, KPIs |
 | D2 | Level 0 context | FDS §3 | Always | The Pod as one process; external human roles, systems and data stores; flows labelled with IR and DR IDs |
-| D3 | Level 1 decomposition | FDS §4 | Always | At most nine capabilities (future Talents or Workflows) with data stores and flows |
+| D3 | Level 1 decomposition | FDS §4 | Always | At most nine capabilities (future capabilities or workflows) with data stores and flows |
 | D4 | As-is swimlane | FDS §5 | Per core process | Lanes are roles; pain points tagged with the CLM that supports them |
 | D5 | To-be swimlane(s) | FDS §5 | Per core process | Human, agent and system lanes; PS IDs; HC gates drawn distinctly; escalation paths; both branches of every gateway |
 | D6 | Role and authority matrix | User matrix | Always | Roles against capabilities: RACI and proposed HL; human and agent visibly distinct |
@@ -54,7 +54,7 @@ Diagrams are traced artefacts, not decoration. This file lists the mandatory set
 2. **Preferred render**: when the host offers a diagram skill or capability, use it to produce a polished version from the same source. When the workspace has a diagram rule or placement contract, follow it. Do not open web-based generators unless the user asks.
 3. **Storage**: put the render source and the export beside the volume in `1-requirements/diagrams/`, named `<volume>-<id>.<ext>` (for example `fds-d5-tobe.svg`) in lower-kebab-case. Embed with `![Figure caption](diagrams/fds-d5-tobe.svg)`.
 4. **Consistency**: a polished render is checked against the YAML by the author before review; if they disagree, the YAML wins and the picture is redrawn.
-5. **Upload**: diagrams are never in `2-pod/upload/`. The platform receives text; the picture is for people.
+5. **Upload**: diagrams are never in the platform's upload or knowledge set (on Agensia, `2-pod/upload/`). The platform receives text; the picture is for people.
 
 ## 4. Skeletons
 

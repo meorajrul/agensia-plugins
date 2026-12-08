@@ -7,7 +7,7 @@ owner: <accountable role>
 updated: <YYYY-MM-DD>
 ---
 
-> **Non-production only.** Steering changes are made and tested in a verified non-production target. Never create or push changes to Agensia production. No approval waives this rule.
+> **Non-production only.** Steering changes are made and tested in a verified non-production target. Never create or push changes to production on the target platform (Agensia or any other) or any downstream system. No approval waives this rule.
 
 # Steering log
 

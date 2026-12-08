@@ -20,7 +20,7 @@ Every input gets one block, written once, before anything is extracted from it. 
 | `SRC-MTG-###` | Meeting | One meeting: transcript and notes | `@hh:mm:ss` or `#L120-L134` |
 | `SRC-DOC-###` | Client document or data | SOP, org chart, policy, data sample, export | `p.4`, `§2.1`, `sheet:Tab!A1:D20` |
 | `SRC-WEB-###` | Web page | Case study, product page, report, regulation text | `§heading`; snapshot in `inputs/web-captures/` |
-| `SRC-INT-###` | Internal Agensia knowledge | Our product facts, prior Pods | marks "our capability", **never client evidence** |
+| `SRC-INT-###` | Internal builder-organisation knowledge (Agensia on Agensia projects) | Our product facts, prior Pods | marks "our capability", **never client evidence** |
 
 ## Fields
 
@@ -28,7 +28,7 @@ Every input gets one block, written once, before anything is extracted from it. 
 |---|---|---|
 | `title` | yes | Human title of the source |
 | `type` | yes | `UR`, `MTG`, `DOC`, `WEB` or `INT` (matches the ID) |
-| `source_role` | yes | `client_stakeholder_statement` · `client_document` · `client_data` · `consultant_observation` · `vendor_marketing` · `vendor_case_study` · `independent_case_study` · `analyst_report` · `news_or_press` · `regulator_or_standard` · `academic` · `community_forum` · `agensia_internal`. Vendor material supports only "vendor-claimed" outcomes |
+| `source_role` | yes | `client_stakeholder_statement` · `client_document` · `client_data` · `consultant_observation` · `vendor_marketing` · `vendor_case_study` · `independent_case_study` · `analyst_report` · `news_or_press` · `regulator_or_standard` · `academic` · `community_forum` · `agensia_internal` (the builder organisation's own knowledge; stable code). Vendor material supports only "vendor-claimed" outcomes |
 | `date` | yes | Date of the content (publication, meeting or document date) |
 | `accessed` | yes | Date you read or fetched it |
 | `location` | yes | Project-relative path or URL |

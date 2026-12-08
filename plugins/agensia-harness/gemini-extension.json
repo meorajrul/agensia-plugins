@@ -1,0 +1,5 @@
+{
+  "name": "agensia-harness",
+  "version": "1.5.0",
+  "description": "Research, specify and design governed AI agents (Pods) for any agent platform through a gated lifecycle: research-pod, spec-pod and make-pod. Local drafting by default; never changes production."
+}

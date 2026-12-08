@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""podkit - project toolkit for the Agensia Harness Lifecycle.
+"""podkit - project toolkit for the Harness Lifecycle (governed agent design on any platform).
 
-One file, Python 3.10+, standard library plus PyYAML. Run it isolated:
+One file, Python 3.10+, standard library plus PyYAML (a pure-Python copy ships in _vendor/ and is
+used when PyYAML is not installed). Run it isolated:
 
     python3 -I scripts/podkit.py <command> [options]
 
 Commands (paths are relative to the current working directory):
 
     init <dir> --key <slug> --title <t> --client <c> [--pod --vertical --tier --owner-role]
-        Create the project folder tree. Never overwrites; refuses if pod-project.yaml exists.
+         [--platform generic|agensia|claude-agent-sdk|openai-agents|chatgpt]
+        Create the project folder tree for the platform profile (default generic). Never overwrites; refuses if pod-project.yaml exists.
     status <dir> [--write]
-        Print phase, gates, ID counts, check summary and the next step. --write refreshes
+        Print phase, platform, gates, ID counts, check summary and the next step. --write refreshes
         the GENERATED status block in the root README.md.
     index <dir>
         Parse the 0-research registers into handoff/research-index.yaml and refresh the
@@ -53,15 +55,23 @@ from pathlib import Path
 
 try:
     import yaml
-except ImportError:  # friendly message instead of a traceback
-    sys.stderr.write('podkit needs PyYAML. Install it with: pip install pyyaml\n')
-    raise SystemExit(2)
+except ImportError:
+    # Hosts without PyYAML (ChatGPT and claude.ai sandboxes): use the pure-Python copy shipped
+    # next to this file in _vendor/ (PyYAML, MIT licence; see _vendor/PyYAML-LICENSE).
+    sys.path.insert(0, str(Path(__file__).resolve().parent / '_vendor'))
+    try:
+        import yaml
+    except ImportError:  # friendly message instead of a traceback
+        sys.stderr.write('podkit needs PyYAML. Install it with: pip install pyyaml\n')
+        raise SystemExit(2)
 
 LAYOUT = 'agensia-harness-lifecycle/1'
 PHASE_DIRS = ['0-research', '1-requirements', '2-pod', '3-verify', '4-operate', '5-evolve']
 RESEARCH, REQS, POD, VERIFY, OPERATE, EVOLVE = PHASE_DIRS
 REQ_FILE = 'requirements.yaml'
 WF_FILE = 'workflows.yaml'
+PLATFORMS = ['generic', 'agensia', 'claude-agent-sdk', 'openai-agents', 'chatgpt']
+GENERIC_FAMILY = {'generic', 'claude-agent-sdk', 'openai-agents', 'chatgpt'}
 GATE_ORDER = ['D0', 'D1', 'D2', 'D3', 'R0', 'R1', 'R2', 'R3'] + ['G%d' % i for i in range(9)]
 
 
@@ -114,6 +124,27 @@ def load_yaml(path, what=None):
     except yaml.YAMLError as exc:
         raise PodkitError('%s is not valid YAML: %s' % (what or path.name, str(exc).splitlines()[0]), 2)
     return data
+
+
+def project_platform(root, man=None):
+    """Platform profile of a project. A missing `project.platform` is read as agensia when the
+    project already has 2-pod/pod-spec.md or 2-pod/upload/, otherwise generic (older projects)."""
+    root = Path(root)
+    man = man if man is not None else load_manifest(root)
+    value = man['project'].get('platform')
+    if empty(value):
+        return 'agensia' if ((root / POD / 'pod-spec.md').is_file() or (root / POD / 'upload').is_dir()) else 'generic'
+    value = str(value).strip().lower()
+    if value not in PLATFORMS:
+        raise PodkitError('project.platform "%s" is not one of: %s' % (value, ', '.join(PLATFORMS)), 2)
+    return value
+
+
+def safe_platform(root):
+    try:
+        return project_platform(root)
+    except PodkitError:
+        return 'generic'
 
 
 def project_root(arg):
@@ -441,10 +472,6 @@ PHASE_README = {
            'Requirements as code: requirements.yaml is the canonical source; the human documents are rendered from it and from narrative.',
            'requirements.yaml, prd.md, user-matrix.md, fds.md, output-specs.md, stories/, acceptance-plan.md, traceability.md, baseline/, diagrams/. GENERATED blocks are rewritten by `podkit generate`; text outside the markers is yours.',
            'Skill: spec-pod. Gates R0 to R3. Run `podkit generate`, then `podkit check --scope spec` (add `--strict` before R3), then `podkit baseline`.'),
-    POD: ('Phase 2 - Build the Pod (make-pod)',
-          'The Pod design pack: spec, ETCLOVG harness, ontology packs, Workflow registry and the flat upload set.',
-          'pod-spec.md, harness.md, process.md, pod-charter.md, sipoc-raci.md, data-connector.md, role-binding.md, ontology/, workflows/workflows.yaml, upload/ (flat files only, exactly as uploaded), platform-fields.json.',
-          'Skill: make-pod. Gates G0 to G8. Run `podkit check --scope pod`. Note: upload/ holds a hidden .gitkeep so the empty folder survives version control; it is not part of the upload set.'),
     VERIFY: ('Phase 3 - Verify',
              'Owner goals, golden sets and run records that show the Pod meets its acceptance criteria.',
              'goldens/ (blind content stays with the owner), runs/ (one record per run), verification-log.md (append-only AC and TC results with evidence).',
@@ -544,7 +571,6 @@ LEAF_DIRS = {
     '%s/diagrams' % REQS: 'Diagram sources and renders. For humans only: never uploaded to the platform.',
     '%s/_versions' % REQS: 'Snapshots written by `podkit baseline`: vX.Y.Z/ with receipt.sha256.',
     '%s/_build' % REQS: 'Check and diff reports.',
-    '%s/ontology' % POD: 'Ontology packs (authoring view): ontology-<outcome>.md.',
     '%s/_build' % POD: 'Build evidence for the Pod pack: scripts, renders, check reports.',
     '%s/goldens' % VERIFY: 'Golden sets: goldens-<outcome>.md. Blind content stays with the owner.',
     '%s/runs' % VERIFY: 'One record per evaluation run: YYYYMMDD-run.md.',
@@ -553,9 +579,60 @@ LEAF_DIRS = {
 }
 
 
-def readme_text(folder):
-    title, purpose, contents, skill = PHASE_README[folder]
+POD_README = {
+    'agensia': ('Phase 2 - Build the Pod (make-pod)',
+                'The Pod design pack for the Agensia platform: spec, ETCLOVG harness, ontology packs, Workflow registry and the flat upload set.',
+                'pod-spec.md, harness.md, process.md, pod-charter.md, sipoc-raci.md, data-connector.md, role-binding.md, ontology/, knowledge/ (optional authoring view), workflows/workflows.yaml, upload/ (flat files only, exactly as uploaded), platform-fields.json, adapters/.',
+                'Skill: make-pod (Agensia profile). Gates G0 to G8. Run `podkit check --scope pod`. Note: upload/ holds a hidden .gitkeep so the empty folder survives version control; it is not part of the upload set.'),
+    'generic': ('Phase 2 - Build the Pod (make-pod)',
+                'The design pack for the governed agent you design (the Pod): agent spec, instructions, capabilities, tools and permissions, environments, ETCLOVG harness, knowledge packs and the Workflow registry.',
+                'agent-spec.md, instructions.md, capabilities/, tools-and-permissions.yaml, environments.yaml, harness.md, knowledge/, workflows/workflows.yaml, adapters/ (platform configuration generated from the neutral files). Templates are in the make-pod skill assets.',
+                'Skill: make-pod. Gates G0 to G8. Run `podkit check --scope pod`. Platform profile: %s.'),
+}
+
+
+def pod_readme(platform):
+    if platform == 'agensia':
+        return POD_README['agensia']
+    t, p, c, sk = POD_README['generic']
+    return t, p, c, sk % platform
+
+
+def readme_text(folder, platform='generic'):
+    title, purpose, contents, skill = pod_readme(platform) if folder == POD else PHASE_README[folder]
     return '# %s\n\n**Purpose.** %s\n\n**What goes here.** %s\n\n**Skill and gates.** %s\n' % (title, purpose, contents, skill)
+
+
+POD_DIRS = {
+    'all': {
+        '%s/knowledge' % POD: 'Knowledge packs (authoring view): one folder or file per pack, with owner, version and provenance for every source.',
+        '%s/adapters' % POD: 'Platform configuration generated from the neutral files in 2-pod/, one subfolder per platform profile. Regenerate it; do not hand-edit generated files.',
+    },
+    'generic': {
+        '%s/capabilities' % POD: 'One capability card per capability: trigger ("Use when..."), bounded procedure, output and limits.',
+    },
+    'agensia': {
+        '%s/ontology' % POD: 'Ontology packs (authoring view): ontology-<outcome>.md. In the Agensia profile this is the knowledge-pack folder; knowledge/ may stay empty.',
+    },
+}
+
+TOOLS_SKELETON = (
+    '# Tools and permissions (make-pod). One entry per tool the agent can reach.\n'
+    '# effect: read | write | irreversible. hl: harness level HL0-HL4 the tool is allowed at.\n'
+    '# approval: the approval gate (HC-###) that releases a write or irreversible call, or null.\n'
+    '# environment: an id from environments.yaml.\n'
+    'schema: agent-tools/1\n'
+    'tools: []\n'
+    '# - {name: lookup_invoice, effect: read, hl: HL1, approval: null, environment: sandbox}\n'
+    '# - {name: post_correction, effect: write, hl: HL3, approval: HC-001, environment: sandbox}\n')
+ENVIRONMENTS_SKELETON = (
+    '# Environments (make-pod). A target is production, or unknown, until verification evidence says otherwise.\n'
+    '# kind: production | non-production. verified: true only when the evidence field says how it was checked.\n'
+    'schema: agent-environments/1\n'
+    'environments: []\n'
+    '# - {id: sandbox, kind: non-production, verified: true, evidence: "Credentials only reach the vendor test tenant (checked 2026-01-10)."}\n')
+ADAPTER_NOTE = ('Generated configuration for the %s profile, built from the neutral files in 2-pod/. '
+                'Regenerate it when those files change; do not hand-edit generated files.')
 
 
 def q(v):
@@ -563,14 +640,15 @@ def q(v):
 
 
 def manifest_text(a):
+    platform = getattr(a, 'platform', 'generic')
     gates = '\n'.join('  %s: open' % g for g in GATE_ORDER)
     return (
         'schema: agensia-pod-project/1\nproject:\n  key: %s\n  title: %s\n  client: %s\n  pod: %s\n  vertical: %s\n  tier: %s\n'
-        '  owner_role: %s\n  builder_is_owner: false\n  created: %s\n  layout: %s\nlifecycle:\n  phase: 0-research\n'
+        '  platform: %s            # generic | agensia | claude-agent-sdk | openai-agents | chatgpt\n  owner_role: %s\n  builder_is_owner: false\n  created: %s\n  layout: %s\nlifecycle:\n  phase: 0-research\n'
         'gates:                       # open | approved YYYY-MM-DD <approver role> | waived YYYY-MM-DD <reason>\n%s\n'
         'baselines:\n  B1: null                   # requirements, e.g. v1.0.0\n  B2: null                   # design, e.g. pod-contract v1.0\n'
         'paths: {research: 0-research, requirements: 1-requirements, pod: 2-pod, verify: 3-verify, operate: 4-operate, evolve: 5-evolve, handover: handover}\n'
-        % (q(a.key), q(a.title), q(a.client), q(a.pod or a.key), q(a.vertical or ''), a.tier, q(a.owner_role), today(), LAYOUT, gates))
+        % (q(a.key), q(a.title), q(a.client), q(a.pod or a.key), q(a.vertical or ''), a.tier, platform, q(a.owner_role), today(), LAYOUT, gates))
 
 
 def requirements_skeleton(a):
@@ -594,10 +672,11 @@ def status_block_text(root):
     man = load_manifest(root)
     proj = man['project']
     gates = man.get('gates') or {}
+    platform = project_platform(root, man)
     rows = [(g, str(gates.get(g, 'open'))) for g in GATE_ORDER]
     lines = ['**Phase:** %s' % (man.get('lifecycle') or {}).get('phase', '-'),
-             '**Project:** %s (%s) - client: %s - tier: %s' % (proj.get('title', ''), proj.get('key', ''), proj.get('client', ''), proj.get('tier', '')),
-             '', md_table(['Gate', 'Name', 'State'], [(g, GATE_NAMES[g], st) for g, st in rows]), '']
+             '**Project:** %s (%s) - client: %s - tier: %s - platform: %s' % (proj.get('title', ''), proj.get('key', ''), proj.get('client', ''), proj.get('tier', ''), platform),
+             '', md_table(['Gate', 'Name', 'State'], [(g, gate_name(g, platform), st) for g, st in rows]), '']
     counts = id_counts(root)
     lines.append(md_table(['ID type', 'Count'], sorted(counts.items(), key=lambda kv: natkey(kv[0]))) if counts else '_No registered items yet._')
     lines += ['', '_Refreshed by `podkit status --write`. Do not edit this block._']
@@ -605,9 +684,10 @@ def status_block_text(root):
 
 
 def root_readme(a):
-    return ('# %s\n\nClient: %s. Pod: %s. Tier: %s.\n\nReading order: `0-research/` then `1-requirements/` then `2-pod/` then `3-verify/`, `4-operate/`, `5-evolve/`. '
+    platform = getattr(a, 'platform', 'generic')
+    return ('# %s\n\nClient: %s. Pod (the governed agent you design): %s. Platform profile: %s. Tier: %s.\n\nReading order: `0-research/` then `1-requirements/` then `2-pod/` then `3-verify/`, `4-operate/`, `5-evolve/`. '
             'The human pack is rendered into `handover/`. Run commands as `python3 -I <skill-dir>/scripts/podkit.py <command> <project-root>`, for example `status <project-root>`, for the live board.\n\n'
-            '## Status board\n\n%s\n' % (a.title, a.client, a.pod or a.key, a.tier, wrap_block('status', '_Run `podkit status --write` to fill this block._')))
+            '## Status board\n\n%s\n' % (a.title, a.client, a.pod or a.key, platform, a.tier, wrap_block('status', '_Run `podkit status --write` to fill this block._')))
 
 
 def tree_lines(paths):
@@ -634,16 +714,31 @@ def cmd_init(args):
         raise PodkitError('refusing to initialise: %s/pod-project.yaml already exists' % args.dir, 1)
     if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', args.key or ''):
         raise PodkitError('--key must be lower-kebab-case (letters, digits, hyphens)', 2)
+    platform = getattr(args, 'platform', 'generic') or 'generic'
+    if platform not in PLATFORMS:
+        raise PodkitError('--platform must be one of: %s' % ', '.join(PLATFORMS), 2)
+    args.platform = platform
     files = {'pod-project.yaml': manifest_text(args), 'README.md': root_readme(args)}
     for folder in PHASE_DIRS:
-        files['%s/README.md' % folder] = readme_text(folder)
+        files['%s/README.md' % folder] = readme_text(folder, platform)
     files.update(REGISTERS)
     files.update(PLAIN_FILES)
     files['%s/%s' % (REQS, REQ_FILE)] = requirements_skeleton(args)
     files['%s/workflows/%s' % (POD, WF_FILE)] = WORKFLOWS_SKELETON
     for d, note in LEAF_DIRS.items():
         files['%s/README.md' % d] = '# %s\n\n%s\n' % (d.split('/')[-1], note)
-    files['%s/upload/.gitkeep' % POD] = ''  # upload/ must stay a flat set of uploaded files: no README here
+    pod_dirs = dict(POD_DIRS['all'])
+    if platform == 'agensia':
+        pod_dirs.update(POD_DIRS['agensia'])
+        files['%s/upload/.gitkeep' % POD] = ''  # upload/ must stay a flat set of uploaded files: no README here
+    else:
+        pod_dirs.update(POD_DIRS['generic'])
+        files['%s/tools-and-permissions.yaml' % POD] = TOOLS_SKELETON
+        files['%s/environments.yaml' % POD] = ENVIRONMENTS_SKELETON
+    for d, note in pod_dirs.items():
+        files['%s/README.md' % d] = '# %s\n\n%s\n' % (d.split('/')[-1], note)
+    if platform != 'generic':
+        files['%s/adapters/%s/README.md' % (POD, platform)] = '# %s\n\n%s\n' % (platform, ADAPTER_NOTE % platform)
     created, skipped = [], []
     root.mkdir(parents=True, exist_ok=True)
     for relp in sorted(files):
@@ -700,9 +795,15 @@ def id_counts(root):
 GATE_NAMES = {
     'D0': 'Intake', 'D1': 'Research plan locked', 'D2': 'Evidence and directions', 'D3': 'Playback confirmed',
     'R0': 'Pack plan', 'R1': 'Outcome and scope', 'R2': 'Design review', 'R3': 'Baseline B1',
-    'G0': 'Intake', 'G1': 'Identity', 'G2': 'Skills \u2192 Talents and Outcomes', 'G3': 'Authority', 'G4': 'Escalation',
-    'G5': 'Persona, audience, format', 'G6': 'Ontology packs', 'G7': 'Golden set', 'G8': 'Emit and submission readiness',
+    'G0': 'Intake', 'G1': 'Identity', 'G2': 'Capabilities and outcomes', 'G3': 'Authority', 'G4': 'Escalation',
+    'G5': 'Persona, audience, format', 'G6': 'Knowledge and workflows', 'G7': 'Golden set', 'G8': 'Emit and readiness',
 }
+AGENSIA_GATE_NAMES = {'G2': 'Skills \u2192 Talents and Outcomes', 'G6': 'Ontology packs', 'G8': 'Emit and submission readiness'}
+
+
+def gate_name(g, platform='generic'):
+    return (AGENSIA_GATE_NAMES.get(g) if platform == 'agensia' else None) or GATE_NAMES[g]
+
 NEXT_STEP = {
     'D0': 'research-pod: finish intake (inputs registered, coverage grid, ranked open questions).',
     'D1': 'research-pod: lock the research plan (RQ-##, scope, source plan, benchmark outline).',
@@ -713,11 +814,21 @@ NEXT_STEP = {
     'R2': 'spec-pod: hold the design review; run `podkit check --scope spec`.',
     'R3': 'spec-pod: run `podkit check --scope spec --strict`, collect signoff, run `podkit baseline`.',
     'G0': 'make-pod: start the Pod pack from the baselined requirements (intake).',
-    'G1': 'make-pod: settle the Pod identity.', 'G2': 'make-pod: turn skills into Talents and Outcomes.',
+    'G1': 'make-pod: settle the Pod identity.', 'G2': 'make-pod: turn skills into capabilities and Outcomes.',
     'G3': 'make-pod: decide authority and harness levels.', 'G4': 'make-pod: define escalation.',
-    'G5': 'make-pod: set persona, audience and format.', 'G6': 'make-pod: write the ontology packs and assemble the upload set; run `podkit check --scope pod`.',
-    'G7': 'make-pod: build and run the golden set.', 'G8': 'make-pod: emit the platform fields and confirm submission readiness.',
+    'G5': 'make-pod: set persona, audience and format.', 'G6': 'make-pod: write the knowledge packs and finish the design pack; run `podkit check --scope pod`.',
+    'G7': 'make-pod: build and run the golden set.', 'G8': 'make-pod: emit the adapter configuration and confirm handoff readiness.',
 }
+AGENSIA_NEXT_STEP = {
+    'G2': 'make-pod: turn skills into Talents and Outcomes.',
+    'G6': 'make-pod: write the ontology packs and assemble the upload set; run `podkit check --scope pod`.',
+    'G8': 'make-pod: emit the platform fields and confirm submission readiness.',
+}
+
+
+def next_step(g, platform='generic'):
+    return (AGENSIA_NEXT_STEP.get(g) if platform == 'agensia' else None) or NEXT_STEP[g]
+
 
 
 def check_summaries(root):
@@ -742,10 +853,12 @@ def cmd_status(args):
     proj, gates = man['project'], man.get('gates') or {}
     print('Project: %s - %s' % (proj.get('key'), proj.get('title')))
     print('Phase: %s' % (man.get('lifecycle') or {}).get('phase', '-'))
+    platform = project_platform(root, man)
+    print('Platform: %s' % platform)
     print('\nGates')
     for g in GATE_ORDER:
         if g in gates:
-            print('  %-3s %-32s %s' % (g, GATE_NAMES[g], gates[g]))
+            print('  %-3s %-32s %s' % (g, gate_name(g, platform), gates[g]))
     counts = id_counts(root)
     print('\nCounts per ID type')
     print('  ' + (', '.join('%s %d' % kv for kv in sorted(counts.items(), key=lambda kv: natkey(kv[0]))) or '(none)'))
@@ -754,7 +867,7 @@ def cmd_status(args):
     for s in summ or ['(none yet - run `podkit check`)']:
         print('  ' + s)
     nxt = next((g for g in GATE_ORDER if gate_state(gates.get(g, 'open')) == 'open'), None)
-    print('\nNext step: %s' % ('Gate %s %s: %s' % (nxt, GATE_NAMES[nxt], NEXT_STEP[nxt]) if nxt else 'all gates are closed'))
+    print('\nNext step: %s' % ('Gate %s %s: %s' % (nxt, gate_name(nxt, platform), next_step(nxt, platform)) if nxt else 'all gates are closed'))
     if args.write:
         readme = root / 'README.md'
         if not readme.is_file():
@@ -1758,6 +1871,58 @@ ETCLOVG = ['Execution', 'Tool', 'Context', 'Lifecycle', 'Observability', 'Verifi
 WRITE_KINDS = {'erp_action', 'integration_action'}
 
 
+def _load_pod_yaml(root, name, add, code):
+    """Returns (data, ok). A parse problem is a finding, not a crash."""
+    path = root / POD / name
+    if not path.is_file():
+        return None, False
+    try:
+        data = yaml.safe_load(read(path))
+    except yaml.YAMLError as exc:
+        add(code, 'error', name, '%s/%s' % (POD, name), '%s is not valid YAML: %s' % (name, str(exc).splitlines()[0]), 'Fix the YAML syntax.')
+        return None, False
+    return data, True
+
+
+def check_tools(root, add):
+    """P008: write and irreversible tools need an approval gate or HL2 or lower; every tool needs a verified non-production environment."""
+    TP, ENV = '%s/tools-and-permissions.yaml' % POD, '%s/environments.yaml' % POD
+    tdata, ok = _load_pod_yaml(root, 'tools-and-permissions.yaml', add, 'P008')
+    if not ok:
+        return
+    tools = (tdata.get('tools') if isinstance(tdata, dict) else None) or []
+    envs = {}
+    edata, _ = _load_pod_yaml(root, 'environments.yaml', add, 'P008')
+    for e in (edata.get('environments') if isinstance(edata, dict) else None) or []:
+        if isinstance(e, dict) and not empty(e.get('id')):
+            envs[str(e['id'])] = e
+    for t in tools:
+        if not isinstance(t, dict):
+            add('P008', 'error', '', TP, 'A tools entry is not a mapping.', 'Write each tool as {name, effect, hl, approval, environment}.')
+            continue
+        name = str(t.get('name') or '?')
+        effect = str(t.get('effect') or '').strip().lower()
+        if effect not in ('read', 'write', 'irreversible'):
+            add('P008', 'error', name, TP, 'Tool %s has effect "%s"; it must be read, write or irreversible.' % (name, t.get('effect') or ''),
+                'Set effect to read, write or irreversible (use irreversible when in doubt).')
+        elif effect != 'read':
+            hl = hl_n(t.get('hl'))
+            if empty(t.get('approval')) and (hl is None or hl > 2):
+                add('P008', 'error', name, TP, 'Tool %s has effect %s but names no approval gate and is not limited to HL2 or lower.' % (name, effect),
+                    'Name the approval gate (approval: HC-###) that releases the call, or set hl to HL2 or lower.')
+        env_id = t.get('environment')
+        env = envs.get(str(env_id)) if not empty(env_id) else None
+        if env is None:
+            add('P008', 'error', name, TP, 'Tool %s targets environment "%s", which is unknown (not in environments.yaml).' % (name, env_id if not empty(env_id) else ''),
+                'Add the environment to environments.yaml with its kind and verification evidence, or point the tool at a verified non-production one.')
+        elif str(env.get('kind') or '').strip().lower() != 'non-production':
+            add('P008', 'error', name, TP, 'Tool %s targets environment %s, which is %s.' % (name, env_id, str(env.get('kind') or 'of unknown kind')),
+                'Production is never a target. Use a verified non-production environment or remove the tool.')
+        elif not truthy(env.get('verified')) or empty(env.get('evidence')):
+            add('P008', 'error', name, ENV, 'Environment %s is not verified as non-production (verified: true with evidence is required).' % env_id,
+                'Verify the environment and record how in its evidence field; until then treat it as unknown.')
+
+
 def check_pod(root, strict):
     wf_path = root / POD / 'workflows' / WF_FILE
     wf = load_yaml(wf_path, '%s/workflows/%s' % (POD, WF_FILE))
@@ -1865,8 +2030,16 @@ def check_pod(root, strict):
         for fm in fms:
             if not any(fm['id'] in l for l in gs_rows):
                 add('P005', 'warning', fm['id'], '%s/harness.md' % POD, 'Failure mode %s has no guide or sensor row.' % fm['id'], 'Add at least one guide and one sensor (GS-###) that cite %s.' % fm['id'])
-    # P006
     man = load_manifest(root)
+    # P007, P008: the neutral design files of the generic-family profiles
+    if project_platform(root, man) in GENERIC_FAMILY:
+        for name, what in (('agent-spec.md', 'agent specification'), ('instructions.md', 'agent instructions'),
+                           ('tools-and-permissions.yaml', 'tools and permissions register')):
+            if not (root / POD / name).is_file():
+                add('P007', 'warning', name, '%s/%s' % (POD, name), 'The %s (%s) is not present yet.' % (what, name),
+                    'Write it from the make-pod template (make-pod assets) and keep it in %s/.' % POD)
+        check_tools(root, add)
+    # P006
     gates = man.get('gates') or {}
     for chain in (['D0', 'D1', 'D2', 'D3'], ['R0', 'R1', 'R2', 'R3'], ['G%d' % i for i in range(9)]):
         for a, b in zip(chain, chain[1:]):
@@ -2053,7 +2226,7 @@ def gen_traceability(root, data):
 
 def gen_user_matrix(root, data):
     roles = sorted_items(dl(data, 'roles'))
-    cat = md_table(['Role', 'Name', 'Kind', 'Organisation or Talent', 'Description'],
+    cat = md_table(['Role', 'Name', 'Kind', 'Organisation or capability', 'Description'],
                    [[r.get('id'), r.get('name'), r.get('kind'), r.get('org') or r.get('talent') or '', r.get('description') or ''] for r in roles]) if roles else '_No roles yet._'
     raci_rows = []
     for rc in sorted(dl(data, 'raci'), key=lambda x: natkey(x.get('activity', ''))):
@@ -2172,7 +2345,7 @@ def gen_context_l0(data):
     return mermaid(lines) + '\n\n' + legend
 
 
-def gen_decomposition_l1(data):
+def gen_decomposition_l1(data, platform='generic'):
     roles = by_id(dl(data, 'roles'))
     procs = [p for p in dl(data, 'process') if not p.get('asis')]
     agents = [r for r in sorted_items(dl(data, 'roles')) if r.get('kind') == 'agent']
@@ -2219,7 +2392,7 @@ def gen_decomposition_l1(data):
         lines.append('  %s[("%s")]' % (mid('d', d), d))
         for g in sorted(gs):
             lines.append('  %s --- %s' % (mid('g', g), mid('d', d)))
-    out = mermaid(lines) + '\n\n*Figure - Level 1 decomposition. One group per %s; each group is a future Talent or Workflow.*' % what
+    out = mermaid(lines) + '\n\n*Figure - Level 1 decomposition. One group per %s; each group is a future %s or Workflow.*' % (what, 'Talent' if platform == 'agensia' else 'capability')
     if n_cap > 9:
         out += '\n\n> Warning: %d capabilities drawn; keep it to 9 or fewer by merging groups.' % n_cap
     return out
@@ -2309,7 +2482,7 @@ def gen_checkpoints(data):
 def render_all(root, data):
     """{file: {block: content}} for every GENERATED block podkit owns."""
     rn = {'traceability.md': gen_traceability(root, data), 'user-matrix.md': gen_user_matrix(root, data), 'prd.md': gen_prd(root, data)}
-    rn['fds.md'] = {'context-l0': NOTE + '\n\n' + gen_context_l0(data), 'decomposition-l1': NOTE + '\n\n' + gen_decomposition_l1(data),
+    rn['fds.md'] = {'context-l0': NOTE + '\n\n' + gen_context_l0(data), 'decomposition-l1': NOTE + '\n\n' + gen_decomposition_l1(data, safe_platform(root)),
                     'swimlane-tobe': NOTE + '\n\n' + gen_swimlane(data), 'activity-table': NOTE + '\n\n' + gen_activity_table(data),
                     'decision-tables': NOTE + '\n\n' + gen_decision_tables(data), 'checkpoints': NOTE + '\n\n' + gen_checkpoints(data)}
     return rn
@@ -2718,7 +2891,7 @@ def cmd_handover(args):
 
 # --------------------------------------------------------------------------- CLI
 def build_parser():
-    ap = argparse.ArgumentParser(prog='podkit', description='Project toolkit for the Agensia Harness Lifecycle.')
+    ap = argparse.ArgumentParser(prog='podkit', description='Project toolkit for the Harness Lifecycle (governed agent design on any platform).')
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('init', help='create the project folder tree')
     p.add_argument('dir')
@@ -2729,6 +2902,7 @@ def build_parser():
     p.add_argument('--vertical', default='')
     p.add_argument('--tier', default='silver', choices=['bronze', 'silver', 'gold', 'tbd'])
     p.add_argument('--owner-role', dest='owner_role', default='Process owner')
+    p.add_argument('--platform', default='generic', choices=PLATFORMS, help='platform profile (default generic)')
     p.set_defaults(fn=cmd_init)
     p = sub.add_parser('status', help='show phase, gates, counts and the next step')
     p.add_argument('dir')

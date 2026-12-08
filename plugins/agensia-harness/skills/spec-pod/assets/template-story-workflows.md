@@ -123,7 +123,7 @@ Pattern used: <linear | routing | parallel reads | coordinator and workers | gen
 
 ## 9. Link to the future Workflow
 
-Future Workflow: **WF-### (assigned in make-pod)** · Talent: <name> · reusable output: <OUT-##>. make-pod's registry (`workflows.yaml`) references this story as `ST-###`; this card is not edited there.
+Future Workflow: **WF-### (assigned in make-pod)** · Capability: <name> · reusable output: <OUT-##>. make-pod's registry (`workflows.yaml`) references this story as `ST-###`; this card is not edited there.
 
 ## Open items
 

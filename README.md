@@ -1,6 +1,6 @@
 # Agensia Plugins
 
-Skills for designing **governed AI agents ("Pods") on the Agensia platform**, from the first client conversation to a tested, handed-over Pod design.
+Skills for designing **governed AI agents for any agent platform**, from the first client conversation to a tested, handed-over design. The governed agent you design is called a Pod: a Pod on Agensia, an agent, assistant or GPT elsewhere. The method is platform-neutral, with ready-made profiles for generic, Agensia, Claude Agent SDK, OpenAI Agents and ChatGPT.
 
 The collection ships one plugin, **`agensia-harness`**, with three skills that run in sequence:
 
@@ -8,7 +8,7 @@ The collection ships one plugin, **`agensia-harness`**, with three skills that r
 |---|---|---|---|
 | 1 | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | Understand what a client really wants: from your own user research, meeting transcripts and similar projects on the web | A cited research base, 2–3 candidate directions and a client-confirmed playback |
 | 2 | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | Agree *what* will be built, in a form that can be tested and signed | `requirements.yaml` plus a visual handover pack: PRD, User and Role Matrix, FDS, story cards, acceptance plan |
-| 3 | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Design the Pod itself: authority, knowledge, Talents, Workflows, tests and handoff | A paste-ready Pod design, ontology upload set, Workflow registry, golden tests and a signed Pod Contract |
+| 3 | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Design the agent itself: instructions, capabilities, authority, knowledge, workflows, tests and handoff | A platform-neutral design pack plus an adapter for your platform, knowledge packs, workflow registry, golden tests and a signed contract |
 
 Each step can also run on its own. Steps 1 and 2 are recommended for external clients, vague requests, or when the builder is not the process owner.
 
@@ -33,11 +33,11 @@ flowchart LR
 
   subgraph OUT["Outputs"]
     H["Handover pack<br/>PRD · User matrix · FDS"]
-    P["Pod design<br/>ontology · Talents · Workflows"]
+    P["Agent design<br/>instructions · capabilities · workflows"]
     T["Golden tests and<br/>run records"]
   end
 
-  NP["Authorised non-production<br/>Agensia workspace"]
+  NP["Your agent platform (non-production):<br/>generic · Agensia · Claude · OpenAI · ChatGPT"]
   HUM(["Accountable human<br/>approves every gate"])
 
   IN --> R
@@ -52,9 +52,35 @@ flowchart LR
 
 Every fact is traced to who said it, every agent action has an explicit authority level, every requirement has a test, and nothing moves forward without a named human approving the gate.
 
+## Works with
+
+**Hosts that can run the skills** (any host that supports the Agent Skills format). Step-by-step setup is in the [installation guide](docs/INSTALL.md).
+
+| Host | Install route |
+|---|---|
+| Claude Code | Plugin marketplace |
+| claude.ai and Claude Desktop | Marketplace, skill ZIPs or plugin ZIP |
+| OpenAI Codex | Plugin marketplace or `.agents/skills/` |
+| ChatGPT | Skill ZIP upload |
+| Gemini CLI | `gemini skills install` |
+| GitHub Copilot | Plugin marketplace or `.agents/skills/` |
+| Cursor and other Agent Skills hosts | Copy skills to `.agents/skills/` |
+
+**Platforms you can design for** (set with `podkit init --platform`; the default is `generic`):
+
+| Profile | Design for |
+|---|---|
+| `generic` | Any platform, or one not chosen yet; the design converts later without rework |
+| `agensia` | The Agensia platform: Pod spec, ontology packs, upload set, Workflows |
+| `claude-agent-sdk` | Claude Agent SDK, Claude Code subagents and skills |
+| `openai-agents` | OpenAI Agents SDK and the Responses API |
+| `chatgpt` | ChatGPT plugins, skills and workspace agents |
+
+Every profile starts from the same generic design; only the adapter differs. See [platform profiles](plugins/agensia-harness/skills/make-pod/references/platform-profiles.md).
+
 ## How a project runs
 
-The three skills follow one lifecycle, adapted from the general AI-agent harness lifecycle: **scope → design → build → verify → operate → evolve**. On Agensia, the platform is the *inner* harness and the design pack these skills produce is the *outer* harness.
+The three skills follow one lifecycle, adapted from the general AI-agent harness lifecycle: **scope → design → build → verify → operate → evolve**. On any platform, the platform is the *inner* harness and the design pack these skills produce is the *outer* harness.
 
 ```mermaid
 flowchart LR
@@ -75,7 +101,7 @@ Every new project gets the same folder, so anyone can find any artefact:
 ├── README.md, pod-project.yaml   status board and manifest (gates, baselines)
 ├── 0-research/                   Step 1: raw inputs, sources, evidence, benchmark, synthesis, playback
 ├── 1-requirements/               Step 2: requirements.yaml, PRD, user matrix, FDS, stories, baseline
-├── 2-pod/                        Step 3: Pod spec, harness, ontology, workflows, flat upload set
+├── 2-pod/                        Step 3: agent spec, harness, knowledge, workflows, platform adapters
 ├── 3-verify/                     golden tests, run records
 ├── 4-operate/                    Pod Contract, deployment handoff, operating playbook
 ├── 5-evolve/                     change requests, steering log
@@ -93,11 +119,11 @@ claude plugin marketplace add meorajrul/agensia-plugins
 claude plugin install agensia-harness@agensia-plugins
 ```
 
-For Claude Desktop, ChatGPT and manual installs, see the [installation guide](docs/INSTALL.md).
+For Claude Desktop, OpenAI Codex, ChatGPT, Gemini CLI, GitHub Copilot, Cursor and manual installs, see the [installation guide](docs/INSTALL.md).
 
 **2. Start a project.** For example:
 
-> *Use research-pod to start discovery for an invoice-approval Pod for Acme. Here are two meeting transcripts and their AP policy.*
+> *Use research-pod to start discovery for an invoice-approval agent for Acme. We will build on the OpenAI Agents SDK. Here are two meeting transcripts and their AP policy.*
 
 The skill creates the project folder, registers your material, asks the clarifying questions it needs and stops at gate D0 for your approval.
 
@@ -105,17 +131,17 @@ The skill creates the project folder, registers your material, asks the clarifyi
 
 > *Use spec-pod to write the requirements pack from the confirmed research.*
 >
-> *Use make-pod to design the Pod from the signed requirements.*
+> *Use make-pod to design the agent from the signed requirements.*
 
 ## Project toolkit
 
-Each skill includes `scripts/podkit.py` (Python 3.10+ and PyYAML). The skills run it for you; you can also run it yourself:
+Each skill includes `scripts/podkit.py` (Python 3.10+; a YAML reader is bundled). The skills run it for you; you can also run it yourself:
 
 | Command | What it does |
 |---|---|
-| `init` | Create the project folder (never overwrites) |
+| `init` | Create the project folder for a platform with `--platform` (never overwrites) |
 | `status` | Show phase, gates, counts and the next step |
-| `check` | Validate research, requirements or Pod design; every finding has a code and a fix |
+| `check` | Validate research, requirements or agent design; every finding has a code and a fix |
 | `generate` | Rebuild traceability, role matrices and diagrams from `requirements.yaml` |
 | `baseline` / `diff` | Freeze a signed requirements version; compare a change against it |
 | `handover` | Build the single-file HTML handover pack |
@@ -124,7 +150,7 @@ Usage: `python3 -I <skill-dir>/scripts/podkit.py <command> <project-folder>`. A 
 
 ## Safety boundary
 
-**These skills never create or push changes to Agensia production.** They draft locally by default. Any platform operation needs separate authorisation and a verified non-production target, for the platform and every downstream system. Irreversible, financial, legal, clinical or personnel actions are never delegated above "agent prepares, human approves each one". No gate approval or user request overrides this.
+**These skills never create or push changes to production, on the target platform (Agensia or any other) or in any downstream system.** They draft locally by default. Any platform operation needs separate authorisation and a verified non-production target, for the platform and every downstream system. Irreversible, financial, legal, clinical or personnel actions are never delegated above "agent prepares, human approves each one". No gate approval or user request overrides this.
 
 ## Who it is for
 
@@ -136,15 +162,15 @@ flowchart LR
   H --> O["Operations"]
 ```
 
-Solution architects, consultants and delivery teams who design Pods for clients or internal process owners. Bring your own process material, approved sources and accountable owner; no customer data or environment configuration is bundled.
+Solution architects, consultants and delivery teams who design governed agents for clients or internal process owners, on any platform. Bring your own process material, approved sources and accountable owner; no customer data or environment configuration is bundled.
 
 
 ## Documentation
 
 | Read | For |
 |---|---|
-| [Plugin guide](plugins/agensia-harness/README.md) | What each skill produces, key concepts, references |
-| [Installation](docs/INSTALL.md) | Claude Code, Claude Desktop, ChatGPT and manual install |
+| [Plugin guide](plugins/agensia-harness/README.md) | What each skill produces, platform profiles, key concepts, references |
+| [Installation](docs/INSTALL.md) | Claude, OpenAI Codex, ChatGPT, Gemini CLI, Copilot, Cursor and manual install |
 | [Portability](docs/PORTABILITY.md) | Using the skills in other hosts; local checks and exports |
 | [Lifecycle guide](docs/agensia-harness-lifecycle.html) | Visual overview of phases, harness layers and the project folder |
 | [Changelog](plugins/agensia-harness/CHANGELOG.md) | Release history |
@@ -170,5 +196,5 @@ These are intended users of the plugins. PMO means project management; GTM means
 
 [Browse every skill](docs/skill-catalog.md) · [Name migration](docs/skill-name-migration.json)
 
-Catalog fingerprint: `ab1d8c680f701d47caae2c4c05eb93e8f841e6ec6ae36c2decd633148b291067`.
+Catalog fingerprint: `c8ffcb685bf8528d592f916e01927f6a0a71f4c0d1915d64339b4d0203edb101`.
 <!-- END BUNDLE CATALOG -->

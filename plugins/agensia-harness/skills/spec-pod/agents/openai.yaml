@@ -1,0 +1,5 @@
+interface:
+  display_name: "Spec Pod"
+  short_description: "Turn research into baselined, change-controlled requirements"
+policy:
+  allow_implicit_invocation: true

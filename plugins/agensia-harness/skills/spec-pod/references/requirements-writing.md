@@ -34,7 +34,7 @@ Each requirement is:
 - **Singular** — one "shall"; split "and/or".
 - **Unambiguous** — none of the words in §4; every adjective is a number, a threshold or a named rule.
 - **Verifiable** — a test can pass or fail it.
-- **Feasible** — within known platform capability, or flagged as a dependency.
+- **Feasible** — within known capability of the target platform, or flagged as a dependency.
 - **Complete** — names the actor, the trigger or condition, and the response.
 - **Consistent** — uses the glossary’s terms and the matrices’ role names.
 - **Implementation-free** — states what, not how, unless the "how" is a client constraint.

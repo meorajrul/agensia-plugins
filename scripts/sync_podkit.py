@@ -8,6 +8,7 @@ a standalone skill export keeps working:
     shared/podkit/references/harness-lifecycle.md -> <skill>/references/harness-lifecycle.md
     shared/podkit/references/project-layout.md    -> <skill>/references/project-layout.md
     shared/podkit/assets/handover-template.html   -> <skill>/assets/handover-template.html
+    shared/podkit/_vendor/**                      -> <skill>/scripts/_vendor/** (pure-Python PyYAML fallback)
 
 Default writes the copies. `--check` writes nothing and exits 1 listing drift. A canonical file
 that does not exist yet is skipped with a notice; in `--check` it only counts as drift when a
@@ -28,10 +29,21 @@ FILES = {
 }
 
 
+def vendor_files(root):
+    """Every file under shared/podkit/_vendor (no bytecode), mapped to its scripts/_vendor target."""
+    base = root / SOURCE / '_vendor'
+    if not base.is_dir():
+        return {}
+    return {'_vendor/' + p.relative_to(base).as_posix(): 'scripts/_vendor/' + p.relative_to(base).as_posix()
+            for p in sorted(base.rglob('*')) if p.is_file() and '__pycache__' not in p.parts and p.suffix not in ('.pyc', '.pyo')}
+
+
 def plan(root):
     """Yield (source, target, source_exists) for every vendored file."""
+    files = dict(FILES)
+    files.update(vendor_files(root))
     for skill in SKILLS:
-        for src, dst in FILES.items():
+        for src, dst in files.items():
             yield root / SOURCE / src, root / PLUGIN / skill / dst, (root / SOURCE / src).is_file()
 
 

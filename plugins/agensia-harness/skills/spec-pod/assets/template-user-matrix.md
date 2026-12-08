@@ -48,7 +48,7 @@ This volume is the one place where role names are defined. Lanes in the FDS, RAC
 _Run podkit generate._
 <!-- END GENERATED:role-catalogue -->
 
-Columns shown: ID, name, kind (human / agent / system), organisation, lane used in the FDS, and for an agent the future Talent name. Roles are functions, not people: the people who hold them are recorded in the role-binding source built in make-pod.
+Columns shown: ID, name, kind (human / agent / system), organisation, lane used in the FDS, and for an agent the future capability name (a Talent on Agensia). Roles are functions, not people: the people who hold them are recorded in the role-binding source built in make-pod.
 
 ## 4. Role and authority matrix (Figure 1, D6)
 

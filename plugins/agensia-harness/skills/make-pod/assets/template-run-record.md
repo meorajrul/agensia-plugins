@@ -11,7 +11,7 @@ owner: <accountable role>
 updated: <YYYY-MM-DD>
 ---
 
-> **Non-production only.** Run only against a verified non-production target. Never create or push changes to Agensia production; no production uploads, publication, edits, deletions, runs, schedules or connector writes. Unknown targets block the run. No approval waives this rule.
+> **Non-production only.** Run only against a verified non-production target. Never create or push changes to production on the target platform (Agensia or any other) or any downstream system; no production uploads, publication, edits, deletions, runs, schedules or connector writes. Unknown targets block the run. No approval waives this rule.
 
 # Run record — RUN-<YYYYMMDD>-<##>
 

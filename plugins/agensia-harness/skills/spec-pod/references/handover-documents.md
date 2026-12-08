@@ -69,7 +69,7 @@ The Markdown and YAML in `1-requirements/` are the controlled, editable source. 
 ## 6. Checklist before sending to a client
 
 - [ ] Authorisation to send is explicit and recorded; nothing is sent silently.
-- [ ] No internal-only content: no `SIM` material, no Agensia internal knowledge (`SRC-INT`) presented as client evidence, no internal notes or draft comments.
+- [ ] No internal-only content: no `SIM` material, no builder-organisation internal knowledge (`SRC-INT`) presented as client evidence, no internal notes or draft comments.
 - [ ] No pricing, margins or commercial terms (those live in the commercial agreement).
 - [ ] No other client's names, data or examples.
 - [ ] Every requirement, step, role and figure shows its ID.

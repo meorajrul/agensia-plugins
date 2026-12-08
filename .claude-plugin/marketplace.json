@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
   "name": "agensia-plugins",
-  "description": "Dedicated Agensia platform skills for the Pod lifecycle: discovery, requirements as code and governed harness and Pod design.",
+  "description": "Skills for the governed-agent lifecycle on any agent platform: discovery, requirements as code and harness and agent design, with profiles for generic, Agensia, Claude, OpenAI and ChatGPT.",
   "version": "1.0.0",
   "owner": {
     "name": "Meor Ajrul",

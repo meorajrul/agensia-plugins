@@ -1,0 +1,51 @@
+# environments.yaml — environment registry for a governed agent (schema agensia-environments/1)
+# Home: 2-pod/environments.yaml. Records every environment the agent, its tools or its tests could touch.
+#
+# Rules
+# - kind: production | non-production.
+# - A production entry is listed so that it is recognised and denied. It is NEVER the target of any tool
+#   in tools-and-permissions.yaml, workflow, test or deployment step. Design approval does not waive this.
+# - verified: true only when evidence shows the target is non-production and the agent's credentials
+#   cannot reach production. Otherwise false. An unverified or unknown environment blocks every dependent operation.
+# - evidence: what was observed (label, account or project id, network test result, a denied production call),
+#   by whom and where it is stored. Never put secrets, tokens or key values in this file.
+# - credentials_scope: describe the scope (workspace key, project service account, read-only role), not the credential.
+# - resources: the downstream systems, hosts, workspaces or projects the environment includes.
+# - checked: date of the last verification (YYYY-MM-DD). Re-verify on any change to credentials, network or tools.
+# - Layers that together show "never change production": non-production credentials only; network egress that
+#   excludes production hosts; no production tools in the agent's tool set; a per-call check against this file
+#   that fails closed; a server-side refusal in the called system; the environment id in every run record.
+
+schema: agensia-environments/1
+agent: <agent working name>
+platform: <generic | agensia | claude-agent-sdk | openai-agents | chatgpt>
+updated: <YYYY-MM-DD>
+
+environments: []
+
+# ---------------------------------------------------------------------------
+# Example (commented out): one verified non-production environment and one production entry.
+# ---------------------------------------------------------------------------
+# environments:
+#   - id: ENV-NONPROD-01
+#     kind: non-production
+#     platform: <workspace, project or tenant name on the target platform>
+#     resources:
+#       - <finance system test tenant>
+#       - <procurement system sandbox>
+#     credentials_scope: project service account limited to the test tenant; no production secret reachable
+#     verified: true
+#     evidence: >
+#       Test tenant label read on <date> by <role>; production host call denied by network allow-list
+#       (log reference <id>); credential tested against production and refused.
+#     checked: <YYYY-MM-DD>
+#
+#   - id: ENV-PROD-01
+#     kind: production
+#     platform: <production workspace or tenant>
+#     resources:
+#       - <finance system production tenant>
+#     credentials_scope: none for this agent
+#     verified: false
+#     evidence: Listed only so that it is denied. Never a tool target.
+#     checked: <YYYY-MM-DD>

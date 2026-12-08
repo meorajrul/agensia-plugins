@@ -22,14 +22,14 @@ Use at Stage 3 and for every change request. A baseline is a formally approved, 
 |---|---|---|
 | B0 Commercial | Commercial agreement or statement of work signed | Scope, deliverables, exclusions, acceptance clause, change clause |
 | B1 Requirements | spec-pod Gate R3 | `requirements.yaml` and RP-01 to RP-08, signed |
-| B2 Design | make-pod Gate G8 (Pod Contract) | Pod spec, harness, ontology packs, Workflow specs, golden-set version, thresholds, pinned model and judge configuration |
+| B2 Design | make-pod Gate G8 (Pod Contract) | Pod spec (agent spec), harness, knowledge packs, workflow specs, golden-set version, thresholds, pinned model and judge configuration |
 | B3 Accepted release | Client acceptance of the delivered Pod | Test results per test ID, acceptance record or deemed-acceptance date |
 
 Each later baseline traces up to the earlier one. B1 is the reference for scope questions; B2 for design questions; B3 for "it used to work" questions.
 
 ## 2. Configuration items
 
-`requirements.yaml`; requirements pack volumes; traceability (RP-07); output specs and golden samples; and, once make-pod runs: Pod spec, harness spec, Talent operations, role system messages, ontology pack versions and source inventory, Workflow definitions, connector scopes, model identifier, evaluation set version and thresholds, judge configuration. Each item has an ID, version and owner.
+`requirements.yaml`; requirements pack volumes; traceability (RP-07); output specs and golden samples; and, once make-pod runs: Pod spec, harness spec, capability definitions (Talent operations on Agensia), role instructions, knowledge-pack versions and source inventory, Workflow definitions, connector scopes, model identifier, evaluation set version and thresholds, judge configuration. Each item has an ID, version and owner.
 
 ## 3. Sign-off evidence
 

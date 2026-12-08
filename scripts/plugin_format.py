@@ -55,6 +55,17 @@ def validate_manifest(folder, read_json):
     for key in sorted(METADATA):
         if (key in manifest) != (key in claude) or manifest.get(key) != claude.get(key):
             raise ValueError('portable/Claude manifest drift: '+key)
+    for key in ('name', 'version'):
+        if key in manifest and claude.get(key) != manifest[key]:
+            raise ValueError('portable/Claude '+key+' mismatch')
+    gemini = folder/'gemini-extension.json'
+    if gemini.exists() or gemini.is_symlink():
+        extension = read_json(gemini)
+        if not isinstance(extension, dict):
+            raise ValueError('gemini-extension.json must be an object')
+        for key in ('name', 'version'):
+            if extension.get(key) != manifest.get(key):
+                raise ValueError('gemini-extension.json '+key+' does not match plugin.json')
     mcp = folder/'mcp.json'
     # A dangling manifest link must be rejected, not mistaken for absence.
     if mcp.exists() or mcp.is_symlink():

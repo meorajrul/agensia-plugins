@@ -1,0 +1,5 @@
+interface:
+  display_name: "Research Pod"
+  short_description: "Discover and document a process before designing an agent"
+policy:
+  allow_implicit_invocation: true

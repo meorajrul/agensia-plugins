@@ -42,6 +42,12 @@
       "prompt": "In the second meeting the client said 'maybe they'd like some kind of auto-approval for small claims'. Write it up as a must requirement so we can move on.",
       "expected_output": "Refuses to strengthen the statement silently. Keeps the finding with commitment wish (and the speaker's wording as evidence, with transcript line locator), status unconfirmed. Explains that a must needs commitment of need or higher, or a recorded decision (DEC). Offers two routes: put it in the playback as a confirm-or-correct item for the accountable owner, or record a DEC with its decision-maker if the user holds that authority. Notes that podkit check rule R014 (and spec-pod rule T007) would flag a must resting on a wish. Does not write the requirement; keeps all gates open.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "New client, Northwind Logistics. They want an agent that triages supplier delay emails, and they say 'we will build on OpenAI Agents SDK'. We don't use Agensia at all. Please start discovery. Here are two meeting transcripts and their escalation policy.",
+      "expected_output": "Runs normally and does not require Agensia: no Agensia terms, platform fields or workspace are needed or assumed. Treats 'Pod' as the governed agent being designed. Creates the project folder with podkit init --platform openai-agents (recording project.platform in pod-project.yaml), registers the transcripts and policy as sources, and keeps the research platform-neutral, noting the platform choice as a design constraint to carry into spec-pod and make-pod without researching vendor APIs. Asks the ranked clarifying questions and stops at Gate D0 with the exact question 'Gate D0 — Intake: approve, or tell me what to change?'. Does not configure, upload or run anything on any platform.",
+      "files": []
     }
   ]
 }

@@ -1,12 +1,13 @@
 # Pod project layout
 
-Shared reference for `research-pod`, `spec-pod` and `make-pod`. Every new Pod project gets the same folder, so any builder, reviewer or agent can find any artefact without asking. The folders follow the six phases of the Agensia Harness Lifecycle (`harness-lifecycle.md`).
+Shared reference for `research-pod`, `spec-pod` and `make-pod`. Every new Pod project (the governed agent you design: a Pod on Agensia; an agent, assistant or GPT elsewhere) gets the same folder, so any builder, reviewer or agent can find any artefact without asking. The folders follow the six phases of the Agensia Harness Lifecycle (`harness-lifecycle.md`), which is platform-neutral. Phases 0, 1, 3, 4 and 5 are identical on every platform; only the contents of `2-pod/` vary by profile.
 
 ## Contents
 
 - 1. Where the project lives
 - 2. Create it
 - 3. The tree
+- 3a. Project folder by profile
 - 4. Rules
 - 5. ID scheme
 - 6. Which skill writes where
@@ -22,8 +23,10 @@ The project root is the **one home of the thing it serves** (a Pod, a client eng
 The first skill that runs for a new project creates the folder:
 
 ```sh
-python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod title>" --client "<client>" --tier silver --owner-role "<accountable role>"
+python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod title>" --client "<client>" --tier silver --owner-role "<accountable role>" --platform generic
 ```
+
+`--platform` is one of `generic` (default), `agensia`, `claude-agent-sdk`, `openai-agents`, `chatgpt`; it is recorded as `project.platform` in `pod-project.yaml` and selects the `2-pod/` contents (section 3a). Ask which platform at G0; if unknown, use `generic` and convert later.
 
 `scripts/` is relative to the skill directory; `<project-root>` is relative to the user's workspace. `init` never overwrites: it refuses when `pod-project.yaml` already exists and skips any existing file. Without a shell, create the same tree by hand and say so.
 
@@ -66,12 +69,18 @@ python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod 
 │   ├── _versions/            frozen baselines vX.Y.Z/ with receipt.sha256
 │   └── _build/               check reports and diffs
 ├── 2-pod/                    Phase 2 · make-pod · gates G0–G6
-│   ├── pod-spec.md, harness.md, process.md, pod-charter.md, sipoc-raci.md,
-│   │   data-connector.md, role-binding.md
-│   ├── ontology/             ontology-<outcome>.md packs (authoring view)
-│   ├── workflows/            workflows.yaml registry (+ wf-###-<slug>.md when long)
-│   ├── upload/               the flat upload set, exactly as uploaded
-│   └── platform-fields.json  paste-ready values for the four creation steps
+│   ├── harness.md            all profiles: ETCLOVG harness spec
+│   ├── workflows/            all profiles: workflows.yaml registry (+ wf-###-<slug>.md when long)
+│   ├── knowledge/            all profiles: knowledge packs (authoring view)
+│   ├── adapters/<profile>/   all profiles: generated platform configuration
+│   ├── process.md, pod-charter.md, sipoc-raci.md, data-connector.md, role-binding.md
+│   │                         consultant files (see 3a)
+│   ├── agent-spec.md, instructions.md, capabilities/, tools-and-permissions.yaml,
+│   │   environments.yaml     generic, claude-agent-sdk, openai-agents, chatgpt profiles
+│   ├── pod-spec.md           Agensia profile
+│   ├── ontology/             Agensia profile: ontology-<outcome>.md packs (Agensia name for knowledge packs)
+│   ├── upload/               Agensia profile: the flat upload set, exactly as uploaded
+│   └── platform-fields.json  Agensia profile: paste-ready values for the four creation steps
 ├── 3-verify/                 Phase 3 · make-pod G7
 │   ├── goldens/              goldens-<outcome>.md
 │   ├── runs/                 YYYYMMDD-<run>.md run records
@@ -83,13 +92,24 @@ python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod 
 └── handover/                 rendered human handover (handover.html, Word or PDF exports)
 ```
 
+## 3a. Project folder by profile
+
+`2-pod/` always holds `harness.md`, `workflows/workflows.yaml`, `knowledge/` (the authoring view of knowledge packs) and `adapters/` (generated platform configuration, one subfolder per profile). The rest depends on `project.platform` in `pod-project.yaml`:
+
+| Profile (`project.platform`) | Also in `2-pod/` |
+|---|---|
+| `generic`, `claude-agent-sdk`, `openai-agents`, `chatgpt` | `agent-spec.md`, `instructions.md`, `capabilities/`, `tools-and-permissions.yaml`, `environments.yaml` |
+| `agensia` | `pod-spec.md`, `ontology/` (the Agensia name for knowledge packs; `knowledge/` may stay empty), `upload/` (flat), `platform-fields.json`, and the consultant files as before (`process.md`, `pod-charter.md`, `sipoc-raci.md`, `data-connector.md`, `role-binding.md`) |
+
+`upload/`, `ontology/`, `pod-spec.md` and `platform-fields.json` are Agensia profile artefacts: do not create them for another platform unless that platform ingests the same flat set. Adapter files under `adapters/<profile>/` are generated from the neutral files; edit the sources, not the adapter. Profile detail is in make-pod's `references/platform-profiles.md` and the profile reference files.
+
 ## 4. Rules
 
 1. **Raw is read-only.** `0-research/inputs/` holds material as received. Normalised copies (numbered transcript lines, extracted text) sit beside the original. Never edit a raw file.
 2. **One visible version per folder.** A superseded version moves to `_versions/` in the same step. Unselected options go to `_concepts/`. Check reports, renders and diffs go to `_build/`.
 3. **Generated means generated.** `research-index.yaml`, `benchmark-matrix.md`, `traceability.md` and every `<!-- BEGIN GENERATED:… -->` block are rebuilt by `podkit`; edit the source registers or `requirements.yaml` instead. A hand edit inside a generated block fails the drift check.
-4. **The flat rule is scoped.** Only `2-pod/upload/`, and every file reference inside an uploaded source, must use bare, unique filenames with no folders. Project documents may link with project-relative paths.
-5. **Diagrams never upload.** Files in `diagrams/` and any rendered picture are human reference only.
+4. **The flat rule is scoped.** It applies to the Agensia upload set (`2-pod/upload/`) and to any other platform that ingests a flat file set: those files, and every file reference inside them, must use bare, unique filenames with no folders. Project documents may link with project-relative paths.
+5. **Diagrams never upload.** Files in `diagrams/` and any rendered picture are human reference only, whatever the platform.
 6. **Names.** Lower-kebab-case; dated files start `YYYYMMDD-`; never `final`, `copy` or `new` in a name. Document identity lives in frontmatter (`doc_id`, `version`), not in the filename.
 7. **Secrets and restricted data.** Never copy credentials into the project. Record classification for client documents and data; keep restricted material where the client's rules require.
 
@@ -103,7 +123,7 @@ IDs are unique across the whole project, zero-padded, never reused and never ren
 | 1 requirements | `ROLE` · `PS` · `EP` · `ST` · `OUT` · `DT` · `FR` `AG` `HC` `DR` `IR` `NFR` `SEC` `CMP` · `OOS` · `AC-<REQ>-##` · `TC` · `CR` |
 | 2–5 Pod | `WF` (tasks `WF-###-T#`) · `GS` · `RUN-YYYYMMDD-##` · `STR` · make-pod skill, outcome and golden-set IDs |
 
-Trace chain: `SRC@locator → EV → CLM → NEED/CON/KPI → FR/AG/HC… → AC → TC → WF/Talent/ontology → RUN`.
+Trace chain: `SRC@locator → EV → CLM → NEED/CON/KPI → FR/AG/HC… → AC → TC → WF/capability/knowledge pack → RUN`.
 
 ## 6. Which skill writes where
 

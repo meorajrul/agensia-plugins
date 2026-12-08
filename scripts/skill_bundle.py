@@ -77,12 +77,18 @@ def excluded_name(name):
     return (name in SKIP or name.startswith(('.env', '.~lock.')) or name.endswith('.local')
             or '.local.' in name or name.endswith(('.pyc', '.bak')))
 
-def safe_files(folder, portable=False, reject_links=False, root_adapters=True):
+def safe_files(folder, portable=False, reject_links=False, root_adapters=True, keep=()):
     folder = Path(folder)
     if unsafe_path(folder):
         if reject_links:
             raise ValueError('Protected or linked source path: '+str(folder))
         return
+    keep = {k.casefold() for k in keep}
+    def omitted(base, name):
+        low = name.casefold()
+        if not portable or low in keep:
+            return False
+        return low in PORTABLE_PRIVATE or (root_adapters and base==folder and low in PORTABLE_SKIP)
     def walk_error(error):
         raise error
     for base, dirs, files in os.walk(folder, followlinks=False, onerror=walk_error):
@@ -96,7 +102,7 @@ def safe_files(folder, portable=False, reject_links=False, root_adapters=True):
         for name in sorted(dirs):
             if base.name.casefold()=='patches':
                 continue  # Ignored CG generated patch runs; keep static files in patches/.
-            if excluded_name(name) or (portable and (name.casefold() in PORTABLE_PRIVATE or (root_adapters and base==folder and name.casefold() in PORTABLE_SKIP))):
+            if excluded_name(name) or omitted(base, name):
                 continue
             if is_link(base/name):
                 if reject_links:
@@ -108,7 +114,7 @@ def safe_files(folder, portable=False, reject_links=False, root_adapters=True):
             p = base/name
             if base.name.casefold()=='reports' and name.casefold().endswith('-drift.md'):
                 continue
-            if excluded_name(name) or (portable and (name.casefold() in PORTABLE_PRIVATE or (root_adapters and base==folder and name.casefold() in PORTABLE_SKIP))):
+            if excluded_name(name) or omitted(base, name):
                 continue
             if is_link(p):
                 if reject_links:
@@ -348,7 +354,13 @@ def export(plugin, name, output):
     for target, entries in packages:
         write_archive(target, entries)
 
-def export_plugin(plugin, output):
+PLUGIN_FORMATS = {'portable': ('-plugin.zip', ()), 'claude': ('-claude-plugin.zip', ('.claude-plugin',))}
+
+def export_plugin(plugin, output, fmt='portable'):
+    # 'claude' keeps .claude-plugin/ so claude.ai and Claude Desktop can take the ZIP via Upload plugin.
+    if fmt not in PLUGIN_FORMATS:
+        raise ValueError('Unsupported plugin export format: '+str(fmt))
+    suffix, keep = PLUGIN_FORMATS[fmt]
     # Names are identifiers, never paths, even on a different operating system.
     if not isinstance(plugin,str) or not re.fullmatch(r'(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?',plugin):
         raise ValueError('Invalid plugin selection')
@@ -357,7 +369,7 @@ def export_plugin(plugin, output):
         raise ValueError('No safe matching plugin')
     validate_plugin_manifest(folder)
     dest=output_directory(output)
-    target=dest/(plugin+'-plugin.zip')
+    target=dest/(plugin+suffix)
     entries=[]
     doc_names = ('PORTABILITY.md', 'INSTALL.md', 'skill-catalog.md', 'skill-name-migration.json')
     guides = []
@@ -367,7 +379,7 @@ def export_plugin(plugin, output):
             raise ValueError('Protected or linked package guide')
         if guide.is_file():
             guides.append(guide)
-    for f in safe_files(folder,portable=True,reject_links=True):
+    for f in safe_files(folder,portable=True,reject_links=True,keep=keep):
         relative=f.relative_to(folder).as_posix()
         transform=None
         if f.suffix.lower()=='.md':
@@ -408,12 +420,13 @@ def main():
     e=sub.add_parser('export',help='Export selected standalone skill ZIPs with their resources');e.add_argument('--plugin',required=True);e.add_argument('--skill');e.add_argument('--output',required=True)
     p=sub.add_parser('export-plugin',help='Export one complete Agent Plugins v1 package; does not install it')
     p.add_argument('--plugin',required=True);p.add_argument('--output',required=True,help='Relative output directory outside plugin sources')
+    p.add_argument('--format',choices=sorted(PLUGIN_FORMATS),default='portable',help="portable (default) omits host adapters; claude keeps .claude-plugin/ for Claude plugin upload")
     a=ap.parse_args()
     try:
         if a.action=='validate':validate(a.base,a.workspace,a.target_root)
         elif a.action=='paths':return 1 if report_paths(a.target_root,a.json)['errors'] else 0
         elif a.action=='docs':render(a.check)
-        elif a.action=='export-plugin':export_plugin(a.plugin,a.output)
+        elif a.action=='export-plugin':export_plugin(a.plugin,a.output,a.format)
         else:export(a.plugin,a.skill,a.output)
     except (ValueError,OSError,subprocess.CalledProcessError,subprocess.TimeoutExpired) as e:
         print(str(e),file=sys.stderr);return 1

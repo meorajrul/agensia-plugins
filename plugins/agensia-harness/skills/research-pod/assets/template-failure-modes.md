@@ -15,7 +15,7 @@ glance:
   - {label: Layers covered, value: "<n of 7>"}
 ---
 
-<!-- Project path: 0-research/synthesis/failure-modes.md. Phase 0 of the Agensia Harness Lifecycle. Method: references/harnessability-and-failure-modes.md.
+<!-- Project path: 0-research/synthesis/failure-modes.md. Phase 0 of the Agensia Harness Lifecycle (platform-neutral). Method: references/harnessability-and-failure-modes.md.
      `FM-###` blocks are parsed by `podkit index` / `podkit check`. Later, make-pod must map every FM to at least one guide and one sensor in the harness specification (rule P005).
      The worked example is in an HTML comment: copy it, do not uncomment it. -->
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>The Agensia Harness Lifecycle · Agensia Harness 1.4.0 docs</title>
+<title>The Agensia Harness Lifecycle · Agensia Harness 1.5.0 docs</title>
 <meta name="description" content="How Agensia projects move from scope to evolve: six phases, three skills, seven harness layers, one steering loop.">
 <script>
 try { var t = localStorage.getItem('agensia-lifecycle-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -340,7 +340,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <aside class="sidebar" id="sidebar" aria-label="Page navigation">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">A</div>
-    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 1.4.0</div></div>
+    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 1.5.0</div></div>
     <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark theme" title="Toggle dark theme">&#9681;</button>
   </div>
   <input class="nav-filter" id="navFilter" type="search" placeholder="Filter sections" aria-label="Filter sections" autocomplete="off">
@@ -372,14 +372,14 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <div class="content">
 
 <header class="hero-card" id="top">
-  <span class="eyebrow">Agensia Harness 1.4.0 &middot; docs</span>
+  <span class="eyebrow">Agensia Harness 1.5.0 &middot; docs</span>
   <h1>The Agensia Harness Lifecycle</h1>
   <p class="lede">One way of working for every Pod project: discover, specify, build, verify, operate and evolve. Each phase has a skill, a gate, a folder and an artefact you can point at.</p>
   <div class="hero-eq" aria-label="Two equations">
     <div class="chip-eq">Agent = <b>Model</b> + Harness</div>
-    <div class="chip-eq">Pod = Agensia platform + design pack</div>
+    <div class="chip-eq">Agent = model + harness (platform + design pack)</div>
   </div>
-  <p style="margin:10px 0 0;font-size:14px;color:var(--muted)">Everything in an agent system that is not the model is harness. On Agensia the platform supplies the inner harness; the design pack you build is the outer one.</p>
+  <p style="margin:10px 0 0;font-size:14px;color:var(--muted)">Everything in an agent system that is not the model is harness. The agent platform supplies the inner harness; the design pack you build is the outer one. The lifecycle is platform-neutral: Agensia is the worked example, and platform specifics live in make-pod&rsquo;s platform profiles.</p>
   <div class="stats" style="margin-top:20px">
     <div class="stat"><div class="v">6</div><div class="k">phases, with a steering loop</div></div>
     <div class="stat"><div class="v">3</div><div class="k">skills, one per step</div></div>
@@ -427,7 +427,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
         <dt>Skill</dt><dd><a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a> (step 3)</dd>
         <dt>Gates</dt><dd><span class="gate">G0 Intake</span><span class="gate">G1 Identity</span><span class="gate">G2 Skills to Talents and Outcomes</span><span class="gate">G3 Authority</span><span class="gate">G4 Escalation</span><span class="gate">G5 Persona, audience, format</span><span class="gate">G6 Ontology packs</span></dd>
         <dt>Folder</dt><dd><code>2-pod/</code></dd>
-        <dt>Exit artefact</dt><dd>Pod spec, ETCLOVG harness spec, ontology packs, <code>workflows.yaml</code> and the flat upload set.</dd>
+        <dt>Exit artefact</dt><dd>Agent spec and instructions for the chosen platform, ETCLOVG harness spec, knowledge packs and <code>workflows.yaml</code>. Agensia profile: Pod spec, ontology packs and the flat upload set.</dd>
         <dt>Key work</dt><dd>Constraints that narrow the solution before the agent acts, feedback that tells it how to correct itself, and gates that stop non-compliant work. Guardrails cover calls and responses. One reusable saved Workflow per repeatable named output.</dd>
       </dl></div></div>
     <div class="phase-detail" id="phase-3"><div class="card"><span class="tag">Phase 3 &middot; Verify</span>
@@ -455,7 +455,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
         <dt>Gates</dt><dd>No new gate: changes go through change requests against the baselines.</dd>
         <dt>Folder</dt><dd><code>5-evolve/</code></dd>
         <dt>Exit artefact</dt><dd>Change-request log, steering log and harness-level history.</dd>
-        <dt>Key work</dt><dd>Classify every change against the baseline, turn every repeated issue into a better guide or sensor, and re-run the golden sets after any model, ontology, Workflow or harness change.</dd>
+        <dt>Key work</dt><dd>Classify every change against the baseline, turn every repeated issue into a better guide or sensor, and re-run the golden sets after any model, knowledge, workflow or harness change.</dd>
       </dl></div></div>
   </div>
 </section>
@@ -467,7 +467,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <div class="figure">
     <svg viewBox="0 0 900 310" role="img" aria-labelledby="st-t st-d" xmlns="http://www.w3.org/2000/svg">
       <title id="st-t">The steering loop</title>
-      <desc id="st-d">A signal is checked for repetition. If seen once it is logged. If seen twice it becomes a steering entry and climbs four rungs: a note in the ontology or rule text, a validator or approval gate, a golden regression case, and a new baseline after PROMOTE.</desc>
+      <desc id="st-d">A signal is checked for repetition. If seen once it is logged. If seen twice it becomes a steering entry and climbs four rungs: a note in the knowledge pack or rule text, a validator or approval gate, a golden regression case, and a new baseline after PROMOTE.</desc>
       <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sv-arrow"/></marker></defs>
       <rect class="sv-box soft" x="10" y="40" width="180" height="56" rx="10"/>
       <text class="sv-t b" x="100" y="62" text-anchor="middle">Signal</text>
@@ -484,7 +484,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
       <path class="sv-line" d="M100,182 V224" marker-end="url(#ah)"/><text class="sv-lbl" x="108" y="208">yes</text>
       <!-- ladder -->
       <rect class="sv-box" x="240" y="214" width="150" height="68" rx="10"/>
-      <text class="sv-t b" x="315" y="236" text-anchor="middle">1 Note</text><text class="sv-t s" x="315" y="254" text-anchor="middle">ontology or rule text</text><text class="sv-t s" x="315" y="270" text-anchor="middle">(guide)</text>
+      <text class="sv-t b" x="315" y="236" text-anchor="middle">1 Note</text><text class="sv-t s" x="315" y="254" text-anchor="middle">knowledge-pack or rule text</text><text class="sv-t s" x="315" y="270" text-anchor="middle">(guide)</text>
       <rect class="sv-box" x="408" y="164" width="150" height="68" rx="10"/>
       <text class="sv-t b" x="483" y="186" text-anchor="middle">2 Control</text><text class="sv-t s" x="483" y="204" text-anchor="middle">validator or approval gate</text><text class="sv-t s" x="483" y="220" text-anchor="middle">(computational sensor)</text>
       <rect class="sv-box" x="576" y="114" width="150" height="68" rx="10"/>
@@ -506,37 +506,37 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <!-- ============ INNER / OUTER ============ -->
 <section class="block" id="inner-outer">
   <h2>Inner and outer harness</h2>
-  <p class="sub-lede">A capable model still fails with poor context, weak tools, no durable state or unsafe permissions. On Agensia the harness is built in two parts, by two different parties.</p>
+  <p class="sub-lede">A capable model still fails with poor context, weak tools, no durable state or unsafe permissions. The harness is built in two parts, by two different parties.</p>
   <div class="nest" role="group" aria-label="Outer harness wraps inner harness wraps model">
     <div class="lbl">Outer harness <span>built by the builder, with these skills</span></div>
     <ul>
-      <li>Project folder and confirmed research</li><li>Requirements pack and acceptance plan</li><li>Ontology packs and Talent Operations</li><li>Workflow specifications and harness levels</li><li>Approvals, validators, golden sets and the change process</li>
+      <li>Project folder and confirmed research</li><li>Requirements pack and acceptance plan</li><li>Knowledge packs and capability definitions</li><li>Workflow specifications and harness levels</li><li>Approvals, validators, golden sets and the change process</li>
     </ul>
     <div class="in">
-      <div class="lbl">Inner harness <span>shipped by the Agensia platform</span></div>
-      <ul><li>Role System Message generation and retrieval over the ontology</li><li>Talent routing and the Workflow engine</li><li>Decision Desk, Composer and connectors</li></ul>
+      <div class="lbl">Inner harness <span>shipped by the agent platform: Agensia, Claude Agent SDK, OpenAI Agents SDK, ChatGPT</span></div>
+      <ul><li>Prompt assembly and retrieval over knowledge</li><li>Capability routing and the workflow engine</li><li>Decision services and connectors</li><li class="agx">Agensia example: role System Message, ontology retrieval, Talent routing, Workflow engine, Decision Desk, Composer</li></ul>
       <div class="core">Model</div>
     </div>
   </div>
-  <p class="figcap">Figure 2 &mdash; Pod = Agensia platform (inner) + the Pod design pack (outer).</p>
-  <div class="callout info"><span class="co">Why the split matters</span><p>A well-built outer harness raises the chance that the Pod gets it right and gives it feedback that corrects mistakes before a human has to. This page describes design practice; it does not claim that the platform implements any particular control, and it grants no authority.</p></div>
+  <p class="figcap">Figure 2 &mdash; Agent = model + harness: the agent platform (inner) + the design pack (outer).</p>
+  <div class="callout info"><span class="co">Why the split matters</span><p>A well-built outer harness raises the chance that the Pod gets it right and gives it feedback that corrects mistakes before a human has to. This page describes design practice; it does not claim that any platform implements a particular control, and it grants no authority.</p></div>
 </section>
 
 <!-- ============ ETCLOVG ============ -->
 <section class="block" id="etclovg">
-  <h2>ETCLOVG: seven harness layers on Agensia</h2>
-  <p class="sub-lede">The first four layers are the structural core: where the Pod runs, what it can call, what it sees and how work flows. The last three are the control plane: whether it can be inspected, measured and governed.</p>
+  <h2>ETCLOVG: seven harness layers</h2>
+  <p class="sub-lede">The first four layers are the structural core: where the agent runs, what it can call, what it sees and how work flows. The last three are the control plane: whether it can be inspected, measured and governed. Each row gives the neutral components first, then the Agensia example.</p>
 
   <div class="band-lbl">Structural core</div>
-  <div class="layer"><div class="lt">E</div><div><h4>Execution environment</h4><p>Workspace and environment, Converse, connector environments, non-production verification</p><div class="dn">Designed in: spec-pod FDS &sect;9; make-pod G0</div></div><div><span class="k">Guides</span><p>Target-verification checklist, environment rule</p></div><div><span class="k">Sensors</span><p>Target read-back, environment label and resource checks</p></div></div>
-  <div class="layer"><div class="lt">T</div><div><h4>Tool interface</h4><p>Connectors, Workflow task kinds, MCP servers</p><div class="dn">Designed in: spec-pod IR and AG; make-pod G3, G6</div></div><div><span class="k">Guides</span><p>Talent Operation tool limits, task templates</p></div><div><span class="k">Sensors</span><p>Permission-denial tests, call and receipt logs, read-back after each write</p></div></div>
-  <div class="layer"><div class="lt">C</div><div><h4>Context and memory</h4><p>Ontology packs, role System Message, Talent Operations, Collections, role-binding source</p><div class="dn">Designed in: spec-pod outputs and decisions; make-pod G5, G6</div></div><div><span class="k">Guides</span><p>Competency questions, decision tables, lexicon, exemplars</p></div><div><span class="k">Sensors</span><p>Citation validity, retrieval hit, superseded-source check</p></div></div>
-  <div class="layer"><div class="lt">L</div><div><h4>Lifecycle and orchestration</h4><p>Role and sub-roles, Talent routing, saved Workflows, Blueprints, schedules, Decision Desk return</p><div class="dn">Designed in: spec-pod swimlanes and story cards; make-pod G2, G4, G6</div></div><div><span class="k">Guides</span><p>&ldquo;Use when&hellip;&rdquo; triggers, Workflow task order, escalation table</p></div><div><span class="k">Sensors</span><p>Routing tests, Workflow run state, Desk round-trip check</p></div></div>
+  <div class="layer"><div class="lt">E</div><div><h4>Execution environment</h4><p>Workspace and environment, runtime or sandbox, connector environments, non-production verification</p><div class="dn">Agensia example: Workspace and environment, Converse, connector environments</div><div class="dn">Designed in: spec-pod FDS &sect;9; make-pod G0</div></div><div><span class="k">Guides</span><p>Target-verification checklist, environment rule</p></div><div><span class="k">Sensors</span><p>Target read-back, environment label and resource checks</p></div></div>
+  <div class="layer"><div class="lt">T</div><div><h4>Tool interface</h4><p>Connectors, tools, workflow step kinds, MCP servers</p><div class="dn">Agensia example: Connectors, Workflow task kinds, MCP servers</div><div class="dn">Designed in: spec-pod IR and AG; make-pod G3, G6</div></div><div><span class="k">Guides</span><p>Capability tool limits, step templates</p></div><div><span class="k">Sensors</span><p>Permission-denial tests, call and receipt logs, read-back after each write</p></div></div>
+  <div class="layer"><div class="lt">C</div><div><h4>Context and memory</h4><p>Knowledge packs, instructions, capability procedures, collections, role-binding source</p><div class="dn">Agensia example: Ontology packs, role System Message, Talent Operations, Collections</div><div class="dn">Designed in: spec-pod outputs and decisions; make-pod G5, G6</div></div><div><span class="k">Guides</span><p>Competency questions, decision tables, lexicon, exemplars</p></div><div><span class="k">Sensors</span><p>Citation validity, retrieval hit, superseded-source check</p></div></div>
+  <div class="layer"><div class="lt">L</div><div><h4>Lifecycle and orchestration</h4><p>Role and specialists, capability routing, saved workflows, schedules, decision-service return</p><div class="dn">Agensia example: Role and sub-roles, Talent routing, saved Workflows, Blueprints, Decision Desk return</div><div class="dn">Designed in: spec-pod swimlanes and story cards; make-pod G2, G4, G6</div></div><div><span class="k">Guides</span><p>&ldquo;Use when&hellip;&rdquo; triggers, workflow step order, escalation table</p></div><div><span class="k">Sensors</span><p>Routing tests, workflow run state, decision-service round-trip check</p></div></div>
 
   <div class="band-lbl">Control plane</div>
-  <div class="layer cp"><div class="lt">O</div><div><h4>Observability and operations</h4><p>Run and step IDs, human receipts, Composer views, case overview, trace ledger</p><div class="dn">Designed in: make-pod G8, Phase 4</div></div><div><span class="k">Guides</span><p>Trace and receipt specification</p></div><div><span class="k">Sensors</span><p>Trace completeness, dashboard freshness</p></div></div>
-  <div class="layer cp"><div class="lt">V</div><div><h4>Verification and evaluation</h4><p>Golden sets, acceptance plan, PROMOTE / HOLD / BLOCK gate, platform pre-checks, <code>podkit check</code></p><div class="dn">Designed in: spec-pod RP-06; make-pod G7</div></div><div><span class="k">Guides</span><p>Signed owner goal, strata quotas</p></div><div><span class="k">Sensors</span><p>Paired comparison, evaluator audit, regression suite</p></div></div>
-  <div class="layer cp"><div class="lt">G</div><div><h4>Governance and security</h4><p>Harness levels HL0&ndash;HL4, Control Envelope, human_request gates, RACI, role-permission matrix, change control, production prohibition</p><div class="dn">Designed in: spec-pod user matrix; make-pod G3, G4</div></div><div><span class="k">Guides</span><p>May and Must-not lists, approval tiers</p></div><div><span class="k">Sensors</span><p>Approval-bypass tests, override rate, CR log</p></div></div>
+  <div class="layer cp"><div class="lt">O</div><div><h4>Observability and operations</h4><p>Run and step IDs, human receipts, dashboards, case views, trace ledger</p><div class="dn">Agensia example: Run and step IDs, human receipts, Composer views, case overview</div><div class="dn">Designed in: make-pod G8, Phase 4</div></div><div><span class="k">Guides</span><p>Trace and receipt specification</p></div><div><span class="k">Sensors</span><p>Trace completeness, dashboard freshness</p></div></div>
+  <div class="layer cp"><div class="lt">V</div><div><h4>Verification and evaluation</h4><p>Golden sets, acceptance plan, PROMOTE / HOLD / BLOCK gate, platform pre-checks, <code>podkit check</code></p><div class="dn">Agensia example: Same, with Agensia platform pre-checks</div><div class="dn">Designed in: spec-pod RP-06; make-pod G7</div></div><div><span class="k">Guides</span><p>Signed owner goal, strata quotas</p></div><div><span class="k">Sensors</span><p>Paired comparison, evaluator audit, regression suite</p></div></div>
+  <div class="layer cp"><div class="lt">G</div><div><h4>Governance and security</h4><p>Harness levels HL0&ndash;HL4, control envelope, approval gates, RACI, role-permission matrix, change control, production prohibition</p><div class="dn">Agensia example: Control Envelope, <code>human_request</code> gates</div><div class="dn">Designed in: spec-pod user matrix; make-pod G3, G4</div></div><div><span class="k">Guides</span><p>May and Must-not lists, approval tiers</p></div><div><span class="k">Sensors</span><p>Approval-bypass tests, override rate, CR log</p></div></div>
   <div class="callout info"><span class="co">Layers are not islands</span><p>A new tool changes what context is needed; a new governance rule changes what counts as done. Record cross-layer impact in the change request. Every failure mode (<code>FM-###</code>) from discovery maps to at least one guide and one sensor in the harness spec.</p></div>
 </section>
 
@@ -549,7 +549,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
     <thead><tr><th class="corner"></th><th>Guide &mdash; feedforward, before the Pod acts</th><th>Sensor &mdash; feedback, after the Pod acts</th></tr></thead>
     <tbody>
       <tr><th scope="row"><span class="tag-c">COMP</span>Computational<br><small>deterministic</small></th><td>Decision tables, permission scopes, templates, required input lists</td><td>Validators, read-back checks, golden-set scoring, <code>podkit check</code></td></tr>
-      <tr><th scope="row"><span class="tag-i">INF</span>Inferential<br><small>semantic</small></th><td>Ontology procedures, Talent Operations, role messages, exemplars</td><td>Human review at a checkpoint, evaluator-model judgement, owner playback</td></tr>
+      <tr><th scope="row"><span class="tag-i">INF</span>Inferential<br><small>semantic</small></th><td>Knowledge-pack procedures, capability instructions, role messages, exemplars</td><td>Human review at a checkpoint, evaluator-model judgement, owner playback</td></tr>
     </tbody>
   </table></div>
   <div class="grid-2" style="margin-top:16px">
@@ -579,7 +579,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
     <div class="card skill accent"><h3><span class="step">STEP 3</span>make-pod</h3>
       <div class="gates"><span class="gate">G0</span><span class="gate">G1</span><span class="gate">&hellip;</span><span class="gate">G8</span></div>
       <p>Designs the governed Pod, then verifies and hands it over.</p>
-      <ul><li>Pod spec, process and charter</li><li>ETCLOVG harness spec with guides and sensors</li><li>Ontology packs, <code>workflows.yaml</code>, flat upload set</li><li>Golden sets and run records</li><li>Pod Contract (B2), deployment handoff, playbook, trace ledger</li></ul>
+      <ul><li>Agent spec (Pod spec) and charter</li><li>ETCLOVG harness spec with guides and sensors</li><li>Knowledge packs and <code>workflows.yaml</code> (Agensia: ontology packs, flat upload set)</li><li>Golden sets and run records</li><li>Pod Contract (B2), deployment handoff, playbook, trace ledger</li></ul>
       <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod/SKILL.md</a></div>
   </div>
   <div class="callout tip"><span class="co">Recommended, not mandatory</span><p>make-pod still runs on its own. Use the full chain for external clients, vague requests, or when the builder is not the process owner.</p></div>
@@ -621,12 +621,17 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 ├── _versions/                frozen baselines vX.Y.Z/ with receipt.sha256
 └── _build/                   check reports and diffs</pre></details>
   <details class="tree"><summary>2-pod/ <span class="s">Phase 2 &middot; make-pod &middot; G0&ndash;G6</span></summary><pre>2-pod/
-├── pod-spec.md, harness.md, process.md, pod-charter.md, sipoc-raci.md,
-│   data-connector.md, role-binding.md
-├── ontology/                 ontology-&lt;outcome&gt;.md packs (authoring view)
-├── workflows/                workflows.yaml registry (+ wf-###-&lt;slug&gt;.md when long)
-├── upload/                   the FLAT upload set, exactly as uploaded
-└── platform-fields.json      paste-ready values for the four creation steps</pre></details>
+├── harness.md                all profiles: ETCLOVG harness spec
+├── workflows/                all profiles: workflows.yaml registry
+├── knowledge/                all profiles: knowledge packs (authoring view)
+├── adapters/&lt;profile&gt;/       all profiles: generated platform configuration
+├── agent-spec.md, instructions.md, capabilities/,
+│   tools-and-permissions.yaml, environments.yaml
+│                             generic, claude-agent-sdk, openai-agents, chatgpt
+├── pod-spec.md               Agensia profile
+├── ontology/                 Agensia profile: ontology packs (knowledge packs)
+├── upload/                   Agensia profile: the FLAT upload set
+└── platform-fields.json      Agensia profile: values for the four creation steps</pre></details>
   <details class="tree"><summary>3-verify/ &middot; 4-operate/ &middot; 5-evolve/ <span class="s">Phases 3 to 5</span></summary><pre>3-verify/                     Phase 3 · make-pod G7
 ├── goldens/                  goldens-&lt;outcome&gt;.md
 ├── runs/                     YYYYMMDD-&lt;run&gt;.md run records
@@ -658,7 +663,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
     <div class="node q" role="listitem"><b>FR / AG / HC</b><span>requirement</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
     <div class="node q" role="listitem"><b>AC</b><span>criterion</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
     <div class="node q" role="listitem"><b>TC</b><span>test or eval</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="node p" role="listitem"><b>WF</b><span>Workflow, Talent</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="node p" role="listitem"><b>WF</b><span>workflow, capability</span></div><span class="arrow" aria-hidden="true">&rarr;</span>
     <div class="node v" role="listitem"><b>RUN</b><span>eval run</span></div>
   </div>
   <div class="legend"><span><i style="background:var(--paper)"></i>Phase 0 research</span><span><i style="background:var(--accent-tint)"></i>Phase 1 requirements</span><span><i style="background:var(--accent)"></i>Phase 2 Pod</span><span><i style="background:var(--amber-soft);border-color:var(--amber-solid)"></i>Phase 3 verify</span></div>
@@ -695,7 +700,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <h2>Anti-patterns</h2>
   <p class="sub-lede">Seven ways harness work goes wrong, each with the usual remedy.</p>
   <div class="grid-2">
-    <div class="card ap"><h4><span class="x">&times;</span>The 1,000-page manual</h4><p>One giant instruction or ontology file that nobody can maintain or retrieve from.</p><div class="fix"><b>Instead:</b> a short map plus small, single-purpose, versioned sources.</div></div>
+    <div class="card ap"><h4><span class="x">&times;</span>The 1,000-page manual</h4><p>One giant instruction or knowledge file that nobody can maintain or retrieve from.</p><div class="fix"><b>Instead:</b> a short map plus small, single-purpose, versioned sources.</div></div>
     <div class="card ap"><h4><span class="x">&times;</span>Rules without enforcement</h4><p>&ldquo;Follow the policy&rdquo; in a prompt is only probabilistic.</p><div class="fix"><b>Instead:</b> add the validator, permission or approval gate.</div></div>
     <div class="card ap"><h4><span class="x">&times;</span>Knowledge outside the project</h4><p>Decisions in chat, email or someone&rsquo;s head are invisible to the Pod and the next builder.</p><div class="fix"><b>Instead:</b> record them in the project folder with IDs.</div></div>
     <div class="card ap"><h4><span class="x">&times;</span>One-shotting and premature completion</h4><p>Building everything at once, or declaring done before the tests pass.</p><div class="fix"><b>Instead:</b> work story by story; a story is done only when its tests pass with evidence.</div></div>
@@ -748,7 +753,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <div class="ck-group"><h3>Phase 5 &middot; Evolve <small>5-evolve/</small></h3><ul class="checklist">
     <li><label><input type="checkbox" data-k="p5a"><span>Every change classified against the baseline and logged as a change request.</span></label></li>
     <li><label><input type="checkbox" data-k="p5b"><span>Repeated issues become steering entries and climb the ladder to a control.</span></label></li>
-    <li><label><input type="checkbox" data-k="p5c"><span>Golden sets re-run after every model, ontology, Workflow or harness change.</span></label></li>
+    <li><label><input type="checkbox" data-k="p5c"><span>Golden sets re-run after every model, knowledge, workflow or harness change.</span></label></li>
     <li><label><input type="checkbox" data-k="p5d"><span>Recurring freshness review of sources and saved configuration.</span></label></li>
   </ul></div>
 </section>
@@ -756,15 +761,15 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <!-- ============ BOUNDARY ============ -->
 <section class="block" id="boundary">
   <h2>Production boundary</h2>
-  <div class="callout danger"><span class="co">Never create or push changes to Agensia production</span>
-    <p>These skills never create or push changes to Agensia production. Phases 2 to 5 describe design, verification and operation in a verified <strong>non-production</strong> target only. Production release is a separate, human-controlled process outside the skills.</p>
+  <div class="callout danger"><span class="co">Never create or push changes to production</span>
+    <p>These skills never create or push changes to production: on the target platform (Agensia or any other) or any downstream system. Phases 2 to 5 describe design, verification and operation in a verified <strong>non-production</strong> target only. Production release is a separate, human-controlled process outside the skills.</p>
     <p><strong>No gate, phase or lifecycle step waives this boundary.</strong></p></div>
 </section>
 
 <!-- ============ BASIS ============ -->
 <section class="block" id="basis">
   <h2>Basis and further reading</h2>
-  <p class="sub-lede">The lifecycle adapts the general AI harness lifecycle to Agensia Pods. These are the sources named in the basis page, listed as cited in the AI Harness Lifecycle basis document. They are background reading: this page does not repeat their claims, and does not restate any figures from them.</p>
+  <p class="sub-lede">The lifecycle adapts the general AI harness lifecycle to governed agents (Pods), with Agensia as the worked example. These are the sources named in the basis page, listed as cited in the AI Harness Lifecycle basis document. They are background reading: this page does not repeat their claims, and does not restate any figures from them.</p>
   <ol class="sources">
     <li><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents" rel="noopener noreferrer" target="_blank">Anthropic &mdash; Effective harnesses for long-running agents</a><p>Keeping long-running agent work coherent across sessions, with feature lists and progress notes. As cited in the AI Harness Lifecycle basis document.</p></li>
     <li><a href="https://openai.com/index/harness-engineering/" rel="noopener noreferrer" target="_blank">OpenAI &mdash; Harness engineering: leveraging Codex in an agent-first world</a><p>Treating documentation as the system of record when agents do the building. As cited in the AI Harness Lifecycle basis document.</p></li>
@@ -776,7 +781,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <p style="font-size:13.5px;color:var(--muted)">Related pages in this repository: the <a href="../plugins/agensia-harness/README.md">agensia-harness README</a> and the three skill files, <a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod</a>, <a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod</a> and <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a>.</p>
 </section>
 
-<footer class="footer">Agensia Harness 1.4.0 &middot; docs</footer>
+<footer class="footer">Agensia Harness 1.5.0 &middot; docs</footer>
 </div>
 </main>
 

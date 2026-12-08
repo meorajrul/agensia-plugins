@@ -99,4 +99,38 @@ class BundleTests(unittest.TestCase):
                 bundle.render();bundle.validate()
                 self.assertEqual(len(bundle.skills()),1)
 
+    def test_claude_plugin_export_keeps_claude_manifest_and_portable_does_not(self):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+            root=Path(tmp).resolve();skill=self.fixture(root)
+            (skill/'agents').mkdir();(skill/'agents/openai.yaml').write_text('policy:\n  allow_implicit_invocation: true\n',encoding='utf-8')
+            out=os.path.relpath(root/'out')
+            with patch.object(bundle,'ROOT',root):
+                bundle.export_plugin('example',out)
+                bundle.export_plugin('example',out,'claude')
+                with zipfile.ZipFile(root/'out/example-plugin.zip') as z:
+                    names=set(z.namelist())
+                    self.assertNotIn('example/.claude-plugin/plugin.json',names)
+                    self.assertIn('example/skills/example/agents/openai.yaml',names)
+                with zipfile.ZipFile(root/'out/example-claude-plugin.zip') as z:
+                    names=set(z.namelist())
+                    self.assertIn('example/.claude-plugin/plugin.json',names)
+                    self.assertIn('example/plugin.json',names)
+                    self.assertIn('example/skills/example/SKILL.md',names)
+                with self.assertRaisesRegex(ValueError,'Unsupported'):bundle.export_plugin('example',out,'bogus')
+
+    def test_manifest_versions_and_names_must_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();self.fixture(root)
+            plugin=root/'plugins/example'
+            schema='https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
+            (plugin/'plugin.json').write_text(json.dumps({'$schema':schema,'name':'example','version':'1.0.0'}),encoding='utf-8')
+            (plugin/'.claude-plugin/plugin.json').write_text(json.dumps({'name':'example','version':'1.0.0'}),encoding='utf-8')
+            (plugin/'gemini-extension.json').write_text(json.dumps({'name':'example','version':'1.0.0','description':'x'}),encoding='utf-8')
+            with patch.object(bundle,'ROOT',root):
+                bundle.validate_plugin_manifest(plugin)
+                (plugin/'gemini-extension.json').write_text(json.dumps({'name':'example','version':'1.0.1'}),encoding='utf-8')
+                with self.assertRaisesRegex(ValueError,'gemini-extension.json version'):bundle.validate_plugin_manifest(plugin)
+                (plugin/'gemini-extension.json').write_text(json.dumps({'name':'other','version':'1.0.0'}),encoding='utf-8')
+                with self.assertRaisesRegex(ValueError,'gemini-extension.json name'):bundle.validate_plugin_manifest(plugin)
+
 if __name__=='__main__':unittest.main()

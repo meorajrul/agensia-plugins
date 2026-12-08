@@ -24,7 +24,7 @@ glance:
 > Status: <draft | agreed> at gate R2. <n> outputs, each with a binding/variable split and a golden sample.
 > Binding elements are contractual; variable elements may differ from the sample without being a defect.
 
-Source of truth for the list: `requirements.yaml` → `outputs` (OUT-##). Each OUT has one section here. Wireframes and chart mock-ups are human reference stored in `diagrams/`; they are never uploaded to the platform.
+Source of truth for the list: `requirements.yaml` → `outputs` (OUT-##). Each OUT has one section here. Wireframes and chart mock-ups are human reference stored in `diagrams/`; they are never uploaded to the target platform.
 
 ## Document control
 

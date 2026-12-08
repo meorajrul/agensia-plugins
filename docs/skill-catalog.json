@@ -3,27 +3,27 @@
     "plugin": "agensia-harness",
     "name": "make-pod",
     "path": "plugins/agensia-harness/skills/make-pod/SKILL.md",
-    "description": "Step 3 of the Agensia Pod chain (research-pod, then spec-pod, then make-pod); also runs on its own. Build, verify, operate and evolve a governed Agensia Pod as a harness (Agensia Harness Lifecycle phases 2–5) with P2A: Outcome, Context, Sources, Scope, Authority, Output and Verification through G0–G8 gates aligned to the Agensia wizard (Overview, Ontology, Talent, Pod Hierarchy). Covers ETCLOVG harness layers, guides and sensors, harness levels HL0–HL4, control envelopes, ontology packs, Talents, a registry of repeatable saved Workflows, Decision Desk, human checkpoints, golden sets, run records and the steering loop, in a standard project folder. Use when the user asks to create, build, design or agentify a Pod, write or evaluate its prompt, outcomes, Talents, Workflows or ontology, set what an agent may do, or check whether a Pod change meets its owner’s goals. Imports spec-pod requirements.yaml at Stage 0 when present.",
+    "description": "Design a governed AI agent (\"Pod\") for any platform — generic, Agensia, Claude Agent SDK, OpenAI Agents or ChatGPT — through approval gates G0–G8: role and outcomes, capabilities, explicit authority levels HL0–HL4, escalation, instructions, knowledge packs, tools and permissions, repeatable workflows with human approval before irreversible actions, golden tests, run records and handoff. Use when the user asks to create, design, review or change an AI agent, assistant, GPT or Pod, decide what it may do, write its instructions or knowledge, plan its workflows or tests, or check whether a change helped. Step 3 after research-pod and spec-pod; also runs alone.",
     "departments": "Engineering, PMO, Operations",
-    "sha256": "3b4bcd0a2c76d319db992b688a446b7fed2ae50b12cbfb94c5ee18555fdc674c",
+    "sha256": "482bbd53f59ef0e9051ddeb382130de2ea46dfb08d11d8c114ca6af7f78c3f22",
     "shared_scripts_sha256": null
   },
   {
     "plugin": "agensia-harness",
     "name": "research-pod",
     "path": "plugins/agensia-harness/skills/research-pod/SKILL.md",
-    "description": "Step 1 of the Agensia Pod chain (research-pod, then spec-pod, then make-pod) and Phase 0 (Scope and readiness) of the Agensia Harness Lifecycle. Creates the standard Pod project folder, then finds out what the client actually wants from three streams: your own user research, client meeting transcripts and similar projects on the web. Forces the clarifying interview, locks a research plan, registers every source, extracts quoted evidence and atomic findings with provenance, commitment and confidence, verifies high-impact claims, benchmarks comparable projects, audits harnessability and failure modes, generates 2–3 candidate Pod directions and closes with a confirm-or-correct playback under gates D0–D3. Hands spec-pod a generated research index of citable IDs. Use when the user asks to research, discover or scope a new Pod, agent or AI use case, process client transcripts, benchmark similar projects, or asks what the client really wants. Not for the requirements pack (spec-pod) or Pod design (make-pod).",
+    "description": "Discover what a client really needs before building an AI agent (\"Pod\") on any platform: creates the standard project folder, processes your own user research, client meeting transcripts and similar projects on the web into cited, verified findings, audits readiness and failure modes, proposes 2–3 candidate directions and closes with a client confirm-or-correct playback under gates D0–D3. Use when the user asks to research, discover or scope a new agent, assistant or AI use case, make sense of client transcripts, benchmark similar projects, or work out what the client really wants. Step 1 before spec-pod and make-pod.",
     "departments": "Engineering, PMO, Operations",
-    "sha256": "11c8db72ccbd33ff594d53d1e8bcc01b259caf8c6a4c1351ea4fb9ec720dad13",
+    "sha256": "862ea2d768c1af77f7df53332a30e1402f96a34863e84e603e7d8e2123f415f9",
     "shared_scripts_sha256": null
   },
   {
     "plugin": "agensia-harness",
     "name": "spec-pod",
     "path": "plugins/agensia-harness/skills/spec-pod/SKILL.md",
-    "description": "Step 2 of the Agensia Pod chain (research-pod, then spec-pod, then make-pod) and Phase 1 (Design) of the Agensia Harness Lifecycle. Writes Pod requirements as code: one canonical requirements.yaml (roles, process steps, functional, agent-authority, checkpoint, data, integration and non-functional requirements, acceptance criteria, tests) citing research IDs, linted with fix messages, generating traceability, role matrices and Mermaid diagrams, frozen as a signed SHA-256 baseline with ID-level diffs for change requests. Produces visual handover documents in one consistent template: PRD, User and Role Matrix, FDS (overview, Level 0, Level 1, human/agent/system swimlanes, checkpoint sequences, states, decision tables), output specs, story cards and acceptance plan; gates R0–R3. Use when the user asks for a PRD, FDS, user or role matrix, swimlane, user stories, acceptance criteria, traceability, requirements sign-off or a change request for a Pod. Not for discovery (research-pod) or Pod design (make-pod).",
+    "description": "Write testable, signable requirements for an AI agent (\"Pod\") on any platform: one canonical requirements.yaml with stable IDs, acceptance criteria and tests, linted and frozen as a signed baseline, plus visual handover documents in one template — PRD, User and Role Matrix, FDS (overview, Level 0, Level 1, human/agent/system swimlanes) — under gates R0–R3, and change requests diffed against the baseline. Use when the user asks for a PRD, FDS, user or role matrix, swimlanes, user stories, acceptance criteria, traceability, requirements sign-off or a change request. Step 2 between research-pod and make-pod.",
     "departments": "Engineering, PMO, Operations",
-    "sha256": "da69af38e5b606da633c9441aceca09799f155497e3fc40254396cb97447ec07",
+    "sha256": "729a432f0f9c23a3d6d9cbfe5a2b2041f4c3b358784ee6f3a01efd5312c22d1c",
     "shared_scripts_sha256": null
   }
 ]

@@ -60,7 +60,7 @@ Requirement ID prefix follows `type`: functional FR · agent AG · checkpoint HC
 |---|---|---|
 | `schema` | `agensia-requirements/1` | |
 | `pack` | key, doc_prefix, title, semver version, status, tier, owner_role, research_index, baseline | `-draft` suffix until baselined; owner is a role |
-| `roles` | id, name, kind, org, description; agents add `talent` | The only place role names are defined; lanes, RACI and permissions repeat them exactly |
+| `roles` | id, name, kind, org, description; agents add `talent` (the key is a stable code: the capability name, a Talent on Agensia) | The only place role names are defined; lanes, RACI and permissions repeat them exactly |
 | `needs` | Needs not already in the research index | Tag every one; an `ASM` need is listed in open items |
 | `kpis` | id, name, kind (primary / secondary / guardrail), baseline, target, floor, unit, timeframe, method, needs | Exactly one primary, at least one guardrail |
 | `scope` | `in`, `out` (OOS items with reason and optional revisit), `unchanged` | Exclusions protect scope more than inclusions |

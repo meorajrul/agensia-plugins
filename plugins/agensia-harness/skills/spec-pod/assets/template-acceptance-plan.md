@@ -71,7 +71,7 @@ Thresholds are agreed with the acceptance authority at gate R3. The owner goal (
 
 ## 4. Pinned configuration for acceptance
 
-Golden-set version · judge or rubric configuration (a judge that is a model is validated against a human-labelled sample) · model identifier · ontology pack versions (filled at make-pod gate G8).
+Golden-set version · judge or rubric configuration (a judge that is a model is validated against a human-labelled sample) · model identifier · knowledge-pack versions (filled at make-pod gate G8).
 
 ## 5. User acceptance testing
 

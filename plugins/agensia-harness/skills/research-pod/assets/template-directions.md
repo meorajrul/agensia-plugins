@@ -71,7 +71,7 @@ Recommendation and reason: <…>. Choice recorded in `playback/validation-log.md
 | Remaining (2–3) | | |
 | Premortem run | yes / no | RSK and OQ items raised: |
 
-Kill criteria applied: no two-sentence pitch; fewer than two NEEDs; violates a hard CON; depends on a contradicted or superseded CLM; not deliverable on the Agensia platform; no beneficiary; would need above HL2 for a new Pod.
+Kill criteria applied: no two-sentence pitch; fewer than two NEEDs; violates a hard CON; depends on a contradicted or superseded CLM; not deliverable on the target platform; no beneficiary; would need above HL2 for a new Pod.
 
 ## 3. Fields
 

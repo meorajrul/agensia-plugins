@@ -64,7 +64,7 @@ Kill a candidate, and record the reason, if it:
 2. serves fewer than two NEEDs;
 3. violates a hard CON;
 4. depends on a contradicted or superseded CLM;
-5. is not deliverable on the Agensia platform (check against platform capability, the architecture or Pod-scoping resources when available, or ask);
+5. is not deliverable on the target platform (check against that platform's capability, the architecture or Pod-scoping resources when available, or ask; on Agensia, the Agensia platform);
 6. has no clear beneficiary stakeholder;
 7. would need more than HL2 for a new Pod.
 

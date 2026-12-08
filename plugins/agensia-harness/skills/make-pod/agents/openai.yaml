@@ -1,0 +1,5 @@
+interface:
+  display_name: "Make Pod"
+  short_description: "Design a governed agent through gates G0-G8"
+policy:
+  allow_implicit_invocation: true

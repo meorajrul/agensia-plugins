@@ -17,11 +17,11 @@ The B1 baseline is the input to make-pod, not a replacement for it. make-pod sti
 | `process` | Stage 0 activity table (the PS IDs become activity IDs; the columns match make-pod's import order) | G0 |
 | `stories` + `outputs` | Outcome candidates (one named output each) and the Workflow registry (`workflows.yaml`: `stories`, `output`) | G2, G6 |
 | `requirements` type AG, `process` HL values | Harness-level proposals (still "proposed — confirm") | G3 (decided there) |
-| `requirements` type HC, `process` escalations | Escalation table, human decision routes, Decision Desk candidates; `human_request` tasks in Workflows | G4, G6 |
+| `requirements` type HC, `process` escalations | Escalation table, human decision routes, decision-service candidates (Decision Desk on Agensia); approval steps in workflows (`human_request` tasks on Agensia) | G4, G6 |
 | `permissions`, `requirements` type IR and DR | Role-permission verification, connector catalogue and scopes, control verification (each `enforced_by` becomes a control to prove) | G3, G6 |
-| `decisions` | Decision tables in ontology packs | G2, G6 |
+| `decisions` | Decision tables in knowledge packs (ontology packs on Agensia) | G2, G6 |
 | `tests` | Golden-set seeds across the five strata (positive and negative cases); draft of the owner goal | G7 |
-| `requirements` types NFR, SEC, CMP | Harness spec constraints and platform pre-check inputs | G3, G7 |
+| `requirements` types NFR, SEC, CMP | Harness spec constraints and target-platform pre-check inputs | G3, G7 |
 | Failure modes (`FM-###`) from the research index | Guides and sensors in the harness spec (every FM maps to at least one guide and one sensor) | G3 |
 | `risks`, `assumptions`, `open_questions` | Pod spec risk and open-question registers | All |
 | `signoff`, baseline receipt | Pod Contract references; change classification | G8 onward |
@@ -35,14 +35,14 @@ The B1 baseline is the input to make-pod, not a replacement for it. make-pod sti
 | RP-02 role catalogue, RACI, permissions, authority | `sipoc-raci.md`, role binding, harness spec inputs, HL proposals | G0–G3 |
 | RP-03 activity table (exact columns), swimlane | Stage 0 activity table | G0 |
 | RP-03 data and integrations | Data and connector catalogue | G0, G3 |
-| RP-03 checkpoints and escalation | Escalation table, human decision routes, Decision Desk candidates | G4 |
-| RP-04 output specs, templates, golden samples | Promise-to-source check; Workflow template registry; ontology report-layout sources | G2, G6 |
+| RP-03 checkpoints and escalation | Escalation table, human decision routes, decision-service candidates | G4 |
+| RP-04 output specs, templates, golden samples | Promise-to-source check; Workflow template registry; knowledge-pack report-layout sources | G2, G6 |
 | RP-05 story cards | Saved Workflow specifications (task kinds, gates, receipts) | G6, G8 |
 | RP-06 acceptance plan and test cases | Golden-set seeds across five strata; draft owner goal | G7 |
 | RP-07 traceability | Pod spec requirements register (IDs and tags carry over) | All |
 | RP-08 baseline record and CR log | Pod Contract references; change classification | G8 onward |
 
-Diagrams in `1-requirements/diagrams/` are human reference. They are not copied into `2-pod/upload/`, and the platform never receives them.
+Diagrams in `1-requirements/diagrams/` are human reference. They are not copied into the platform's upload or knowledge set (on Agensia, `2-pod/upload/`), and the platform never receives them.
 
 ## Rules on import
 

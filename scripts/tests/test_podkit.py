@@ -61,7 +61,7 @@ class Base(unittest.TestCase):
 class InitTests(Base):
     def test_init_creates_tree_and_refuses_second_run(self):
         root = self.tmp / 'new'
-        code, out = run('init', root, '--key', 'demo-pod', '--title', 'Demo', '--client', 'Acme')
+        code, out = run('init', root, '--key', 'demo-pod', '--title', 'Demo', '--client', 'Acme', '--platform', 'agensia')
         self.assertEqual(code, 0)
         for rel in ['pod-project.yaml', 'README.md', '0-research/research-log.md', '0-research/inputs/meetings/README.md', '0-research/sources/source-register.md',
                     '1-requirements/requirements.yaml', '2-pod/workflows/workflows.yaml', '2-pod/upload/.gitkeep', '3-verify/verification-log.md',
@@ -74,7 +74,7 @@ class InitTests(Base):
         self.assertEqual(yaml.safe_load((root / 'pod-project.yaml').read_text(encoding='utf-8'))['gates']['G8'], 'open')
         self.assertEqual(yaml.safe_load((root / '1-requirements/requirements.yaml').read_text(encoding='utf-8'))['requirements'], [])
         (root / 'README.md').write_text('mine', encoding='utf-8')
-        code, out = run('init', root, '--key', 'demo-pod', '--title', 'Demo', '--client', 'Acme')
+        code, out = run('init', root, '--key', 'demo-pod', '--title', 'Demo', '--client', 'Acme', '--platform', 'agensia')
         self.assertEqual(code, 1)
         self.assertIn('already exists', out)
         self.assertEqual((root / 'README.md').read_text(encoding='utf-8'), 'mine')
@@ -526,6 +526,145 @@ class PodTests(Base):
         code, found = self.codes(root, 'pod')
         sev = {f['id']: f['severity'] for f in found['P003']}
         self.assertEqual(sev, {'flow.bpmn': 'error', 'policy.pdf': 'warning'})
+
+
+TOOLS_OK = """schema: agent-tools/1
+tools:
+  - {name: lookup, effect: read, hl: HL1, approval: null, environment: sandbox}
+  - {name: post, effect: write, hl: HL3, approval: HC-001, environment: sandbox}
+"""
+ENV_OK = """schema: agent-environments/1
+environments:
+  - {id: sandbox, kind: non-production, verified: true, evidence: "test tenant only"}
+  - {id: live, kind: production, verified: true, evidence: "prod"}
+  - {id: maybe, kind: non-production, verified: false, evidence: ""}
+"""
+
+
+class PlatformTests(Base):
+    def init(self, platform=None):
+        self.n = getattr(self, 'n', 0) + 1
+        root = self.tmp / ('p%d-%s' % (self.n, platform or 'default'))
+        extra = ['--platform', platform] if platform else []
+        self.assertEqual(run('init', root, '--key', 'demo', '--title', 'Demo', '--client', 'Acme', *extra)[0], 0)
+        return root
+
+    def test_default_is_generic_layout(self):
+        root = self.init()
+        import yaml
+        self.assertEqual(yaml.safe_load((root / 'pod-project.yaml').read_text(encoding='utf-8'))['project']['platform'], 'generic')
+        for rel in ['2-pod/knowledge/README.md', '2-pod/adapters/README.md', '2-pod/capabilities/README.md', '2-pod/tools-and-permissions.yaml',
+                    '2-pod/environments.yaml', '2-pod/workflows/workflows.yaml']:
+            self.assertTrue((root / rel).is_file(), rel)
+        self.assertFalse((root / '2-pod/upload').exists())
+        self.assertFalse((root / '2-pod/ontology').exists())
+        text = ((root / 'README.md').read_text(encoding='utf-8') + (root / '2-pod/README.md').read_text(encoding='utf-8'))
+        self.assertNotIn('Agensia', text)
+        self.assertIn('the governed agent you design', text)
+        self.assertIn('Platform: generic', run('status', root)[1])
+
+    def test_agensia_layout(self):
+        root = self.init('agensia')
+        for rel in ['2-pod/upload/.gitkeep', '2-pod/ontology/README.md', '2-pod/knowledge/README.md', '2-pod/adapters/agensia/README.md']:
+            self.assertTrue((root / rel).is_file(), rel)
+        self.assertFalse((root / '2-pod/capabilities').exists())
+        self.assertFalse((root / '2-pod/tools-and-permissions.yaml').exists())
+        self.assertIn('Agensia', (root / '2-pod/README.md').read_text(encoding='utf-8'))
+        self.assertIn('Talents', run('status', root)[1])
+        self.assertEqual(self.codes(root, 'pod')[0], 0)
+
+    def test_sdk_profiles_and_bad_platform(self):
+        for plat in ('claude-agent-sdk', 'openai-agents', 'chatgpt'):
+            root = self.init(plat)
+            self.assertTrue((root / '2-pod/adapters' / plat / 'README.md').is_file())
+            self.assertTrue((root / '2-pod/capabilities').is_dir())
+            self.assertNotIn('Agensia', (root / '2-pod/README.md').read_text(encoding='utf-8'))
+        with self.assertRaises(SystemExit):
+            run('init', self.tmp / 'bad', '--key', 'd', '--title', 'D', '--client', 'C', '--platform', 'nope')
+
+    def test_missing_platform_backward_compatible(self):
+        root = self.project()  # fixture has upload/ and no platform field
+        self.assertEqual(pk.project_platform(root), 'agensia')
+        shutil.rmtree(root / '2-pod/upload')
+        self.assertEqual(pk.project_platform(root), 'generic')
+
+    def test_p003_applies_in_any_profile(self):
+        root = self.init('chatgpt')
+        (root / '2-pod/upload').mkdir()
+        (root / '2-pod/upload/flow.png').write_text('x', encoding='utf-8')
+        code, found = self.codes(root, 'pod')
+        self.assertEqual(found['P003'][0]['severity'], 'error')
+
+    def test_p007_missing_files_warn_only_for_generic_family(self):
+        root = self.init('generic')
+        code, found = self.codes(root, 'pod')
+        self.assertEqual(sorted(f['id'] for f in found['P007']), ['agent-spec.md', 'instructions.md'])
+        self.assertTrue(all(f['severity'] == 'warning' for f in found['P007']))
+        (root / '2-pod/agent-spec.md').write_text('x', encoding='utf-8')
+        (root / '2-pod/instructions.md').write_text('x', encoding='utf-8')
+        self.assertNotIn('P007', self.codes(root, 'pod')[1])
+        self.assertNotIn('P007', self.codes(self.init('agensia'), 'pod')[1])
+
+    def p008(self, tools, envs=ENV_OK):
+        root = self.init('generic')
+        (root / '2-pod/tools-and-permissions.yaml').write_text(tools, encoding='utf-8')
+        (root / '2-pod/environments.yaml').write_text(envs, encoding='utf-8')
+        return self.codes(root, 'pod')[1].get('P008', [])
+
+    def test_p008_clean(self):
+        self.assertEqual(self.p008(TOOLS_OK), [])
+
+    def test_p008_write_without_gate(self):
+        res = self.p008("tools:\n  - {name: post, effect: write, hl: HL3, approval: null, environment: sandbox}\n")
+        self.assertEqual([f['id'] for f in res], ['post'])
+        self.assertIn('approval gate', res[0]['message'])
+        self.assertEqual(self.p008("tools:\n  - {name: draft, effect: irreversible, hl: HL2, approval: null, environment: sandbox}\n"), [])
+        self.assertTrue(self.p008("tools:\n  - {name: x, effect: delete, environment: sandbox}\n"))
+
+    def test_p008_environment_rules(self):
+        for env, word in (('live', 'production'), ('maybe', 'not verified'), ('ghost', 'unknown'), (None, 'unknown')):
+            line = '{name: t, effect: read, environment: %s}' % env if env else '{name: t, effect: read}'
+            res = self.p008('tools:\n  - %s\n' % line)
+            self.assertEqual(len(res), 1, env)
+            self.assertEqual(res[0]['severity'], 'error')
+            self.assertIn(word, res[0]['message'])
+
+    def test_p008_bad_yaml_is_a_finding(self):
+        res = self.p008('tools: [\n')
+        self.assertIn('not valid YAML', res[0]['message'])
+
+
+class YamlFallbackTests(unittest.TestCase):
+    def test_vendored_yaml_used_when_pyyaml_missing(self):
+        saved = {k: v for k, v in sys.modules.items() if k == 'yaml' or k.startswith('yaml.')}
+        for k in saved:
+            del sys.modules[k]
+
+        class Block:  # hides an installed PyYAML until the vendored folder is on sys.path
+            @staticmethod
+            def find_spec(name, path=None, target=None):
+                if name == 'yaml' and not any(p.endswith('_vendor') for p in sys.path):
+                    raise ImportError('blocked for test')
+        sys.meta_path.insert(0, Block)
+        try:
+            sp = importlib.util.spec_from_file_location('podkit_nopyyaml', PODKIT)
+            mod = importlib.util.module_from_spec(sp)
+            sp.loader.exec_module(mod)
+            self.assertEqual(Path(mod.yaml.__file__).resolve().parent.parent, (PODKIT.parent / '_vendor').resolve())
+            self.assertEqual(mod.yaml.safe_load('a: [1, 2]\nb: {c: x}'), {'a': [1, 2], 'b': {'c': 'x'}})
+        finally:
+            sys.meta_path.remove(Block)
+            for k in [k for k in sys.modules if k == 'yaml' or k.startswith('yaml.')]:
+                del sys.modules[k]
+            sys.modules.update(saved)
+            sys.path[:] = [p for p in sys.path if not p.endswith('_vendor')]
+
+    def test_vendored_copies_are_identical(self):
+        for skill in ('research-pod', 'spec-pod', 'make-pod'):
+            for f in (PODKIT.parent / '_vendor').rglob('*.py'):
+                dst = SKILLS / skill / 'scripts/_vendor' / f.relative_to(PODKIT.parent / '_vendor')
+                self.assertEqual(dst.read_bytes(), f.read_bytes())
+            self.assertTrue((SKILLS / skill / 'scripts/_vendor/PyYAML-LICENSE').is_file())
 
 
 class HandoverTests(Base):

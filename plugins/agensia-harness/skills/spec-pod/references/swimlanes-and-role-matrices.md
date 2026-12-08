@@ -1,6 +1,6 @@
 # Swimlanes and user-role matrices
 
-Use at Stage 2 for the user matrix (RP-02) and the FDS (RP-03). The swimlane shows who does what in which order; the RACI shows who is responsible and accountable; the role-permission matrix shows what each role may do to each data object. The first two are enforced by people; the third must be enforced by the platform. All of them are generated from `requirements.yaml` (`roles`, `process`, `raci`, `permissions`); the diagram rules are in `references/diagram-standard.md`.
+Use at Stage 2 for the user matrix (RP-02) and the FDS (RP-03). The swimlane shows who does what in which order; the RACI shows who is responsible and accountable; the role-permission matrix shows what each role may do to each data object. The first two are enforced by people; the third must be enforced by the target platform or the systems it calls. All of them are generated from `requirements.yaml` (`roles`, `process`, `raci`, `permissions`); the diagram rules are in `references/diagram-standard.md`.
 
 ## Contents
 
@@ -38,7 +38,7 @@ Every lane is a role, and its `kind` decides how it is drawn and what it may do.
 | Lane kind | Role kind in YAML | Drawn as | Notes |
 |---|---|---|---|
 | Human | `human` | Ink outline, white fill | A person acting in a role; may be Accountable |
-| Agent | `agent` | Green fill | Named after the Talent it will become, for example "Intake Agent"; Responsible only |
+| Agent | `agent` | Green fill | Named after the capability it will become (a Talent on Agensia), for example "Intake Agent"; Responsible only |
 | System | `system` | Grey fill | A deterministic system or connector (ERP, mailbox) |
 | Human checkpoint | step with an `HC` requirement | Amber hexagon | Placed in the approver's lane |
 
@@ -82,7 +82,7 @@ Check before gate R2:
 
 - Every lane name appears in the RACI and the permission matrix, spelled identically (they all come from `roles`).
 - Every ROLE is used at least once (T006); every RACI role has a lane or is explicitly "consulted / informed only".
-- Every agent lane maps to a planned Talent name and at least one story.
+- Every agent lane maps to a planned capability name and at least one story.
 - Every user task in the swimlane has an HC requirement and appears as an "ask a human" step in a story card.
 - Roles, not people.
 

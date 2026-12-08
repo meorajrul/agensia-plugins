@@ -58,7 +58,7 @@ flowchart LR
 | Kind | Meaning | Drawn as |
 |---|---|---|
 | Human lane | A person acting in a role | Ink outline, white fill |
-| Agent lane | A future Talent acting under proposed authority | Green fill |
+| Agent lane | A future capability acting under proposed authority | Green fill |
 | System lane | A deterministic system or connector | Grey fill |
 | Human checkpoint | A human approval, review or response (HC-###) | Amber hexagon |
 
@@ -87,9 +87,9 @@ _Run podkit generate._
 _Run podkit generate._
 <!-- END GENERATED:decomposition-l1 -->
 
-*Figure 3 — Level 1 decomposition (D3): at most nine capabilities, each a future Talent or Workflow, with the data stores and flows between them.*
+*Figure 3 — Level 1 decomposition (D3): at most nine capabilities, each a future capability or workflow, with the data stores and flows between them.*
 
-| # | Capability | Becomes (Talent / Workflow) | Stories | Key requirements | Data stores |
+| # | Capability | Becomes (capability / workflow) | Stories | Key requirements | Data stores |
 |---|---|---|---|---|---|
 | 1 | | | ST-### | FR-### | DR-### |
 
@@ -173,7 +173,7 @@ One sequence diagram per checkpoint. Skeleton for HC-001 (copy for each HC):
 sequenceDiagram
   autonumber
   participant AG as <ROLE-### Agent>
-  participant DD as Decision Desk
+  participant DD as Decision service
   participant AP as <ROLE-### Approver>
   participant SY as <ROLE-### System>
   AG->>DD: prepare case with evidence (HC-001)

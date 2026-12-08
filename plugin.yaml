@@ -1,6 +1,6 @@
 name: agensia-plugins
 version: 1.0.0
-description: Dedicated Agensia Pod discovery, requirements, harness and governed Pod design skills.
+description: Discovery, requirements, harness and governed agent (Pod) design skills for any agent platform.
 author: Meor Ajrul
 provides_tools: []
 provides_hooks: []

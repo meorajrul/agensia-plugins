@@ -10,7 +10,7 @@
 #   non-production target moves a Workflow to verified. Unknown environment = blocked.
 # - IDs (WF-###, WF-###-T#) are never reused or renumbered.
 # - Sources are bare upload filenames (flat upload set, no folders).
-# - Never target Agensia production. Design approval does not waive this.
+# - Never target production on any platform or downstream system. Design approval does not waive this.
 # Check with: python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod   (rules P001, P002, P004)
 
 schema: agensia-workflows/1

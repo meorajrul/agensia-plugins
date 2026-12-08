@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agensia-harness",
-  "version": "1.4.0",
-  "description": "Run Agensia Pod work as one lifecycle with a standard project folder and a bundled podkit checker: research-pod (Step 1 discovery from interviews, transcripts and the web, playback), spec-pod (Step 2 requirements as code, handover documents, baseline and change control) and make-pod (Step 3 G0\u2013G8 design gates, harness levels, ETCLOVG harness spec, ontology, Workflow registry and acceptance checks). Local drafting by default. Strictly prohibits production mutations; platform operations require verified non-production platform and downstream targets.",
+  "version": "1.5.0",
+  "description": "Research, specify and design governed AI agents (Pods) for any agent platform, with a standard project folder and a bundled podkit checker: research-pod (Step 1 discovery from interviews, transcripts and the web, playback), spec-pod (Step 2 requirements as code, handover documents, baseline and change control) and make-pod (Step 3 G0\u2013G8 design gates, harness levels, platform-neutral design pack with profiles for generic, Agensia, Claude Agent SDK, OpenAI Agents and ChatGPT). Local drafting by default. Strictly prohibits production mutations on the target platform or any downstream system.",
   "author": {
     "name": "Meor Ajrul",
     "email": "meor@agensia.com"
@@ -27,5 +27,15 @@
     "requirements-as-code",
     "podkit",
     "handover"
-  ]
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Agensia Harness",
+        "shortDescription": "Research, specify and design governed AI agents for any platform",
+        "developerName": "Meor Ajrul",
+        "category": "Productivity"
+      }
+    }
+  }
 }

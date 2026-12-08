@@ -35,7 +35,7 @@ flowchart LR
   MT["Stream 2: meetings (SRC-MTG)"] --> EX
   DC["Stream 3: client documents and data (SRC-DOC)"] --> EX
   WB["Web and benchmark (SRC-WEB)"] --> BM["Benchmark items"]
-  IN["Internal Agensia knowledge (SRC-INT)"] --> CAP["Capability checks only"]
+  IN["Internal builder-organisation knowledge, for example Agensia (SRC-INT)"] --> CAP["Capability checks only"]
   EX --> EV["EV and CLM"]
   BM --> EV
   EV --> VER["Verification (different role)"]

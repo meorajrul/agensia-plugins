@@ -37,7 +37,7 @@ Use at Stage 2 for the story cards (RP-05). There is **one card per story**, a f
 | Produce a document | `document_template_output` | Bound template version, populated fields, inspected output |
 | Make one write | `erp_action` / `integration_action` | Exact authorised mutation, built-in consent where required, separate read-back |
 
-Verify in make-pod that the target editor supports each kind; the card records intent, not platform proof.
+Verify in make-pod that the target platform's workflow editor supports each kind; the card records intent, not platform proof.
 
 ## 3. Step fields
 
@@ -90,7 +90,7 @@ Each step names what proves it ran: transcript, tool-call log, source citations,
 | Linear chain | Most stories: read → label → draft → check → ask → write → read back |
 | Routing | Inputs of distinct types need different handling (route by a classification step) |
 | Parallel reads | Independent sources can be read at once, then combined |
-| Coordinator and workers | Unpredictable sub-tasks; keep inside one Talent and bound the loop |
+| Coordinator and workers | Unpredictable sub-tasks; keep inside one capability and bound the loop |
 | Generate and check | Output quality can be stated as a rubric |
 
 Keep the shortest pattern that meets the acceptance rules. Complexity is a cost, not a feature.

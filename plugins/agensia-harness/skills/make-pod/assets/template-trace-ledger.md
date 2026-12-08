@@ -7,7 +7,7 @@ owner: <accountable role>
 updated: <YYYY-MM-DD>
 ---
 
-> **Non-production only.** Record only runs in a verified non-production target. Never create or push changes to Agensia production. No approval waives this rule.
+> **Non-production only.** Record only runs in a verified non-production target. Never create or push changes to production on the target platform (Agensia or any other) or any downstream system. No approval waives this rule.
 
 # Trace ledger
 

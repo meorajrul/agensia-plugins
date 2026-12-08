@@ -15,7 +15,7 @@ glance:
   - {label: Suggested tier, value: "<bronze | silver | gold | tbd>"}
 ---
 
-<!-- Project path: 0-research/synthesis/harnessability.md. Phase 0 of the Agensia Harness Lifecycle. Method: references/harnessability-and-failure-modes.md.
+<!-- Project path: 0-research/synthesis/harnessability.md. Phase 0 of the Agensia Harness Lifecycle (platform-neutral). Method: references/harnessability-and-failure-modes.md.
      This audit measures how well the client's process can be governed by a harness (rules, structure, systems, owners, reversibility).
      It SUGGESTS an expected tier and HL band. It never decides them: harness levels are assigned at design (make-pod G3) and tier follows from them. -->
 

@@ -17,15 +17,15 @@ project: <pod-project.yaml, or none>                 # optional: Agensia Harness
 requirements_baseline: <requirements pack version, e.g. B1 v1.0.0, or none>   # optional
 ---
 
-> **Non-production only.** Verify the platform and downstream resources before operations. Never create or push changes to Agensia production; no production uploads, publication, edits, deletions, runs, schedules or connector writes. Unknown targets block operations. No design approval waives this rule.
+> **Non-production only.** Verify the platform and downstream resources before operations. Never create or push changes to production on the target platform (Agensia or any other) or any downstream system; no production uploads, publication, edits, deletions, runs, schedules or connector writes. Unknown targets block operations. No design approval waives this rule.
 
 # Harness Spec — <name>
 
 ## Harness layers (ETCLOVG)
 
-> Agent = model + harness. On Agensia the platform is the inner harness; this file specifies the outer harness. One row per layer. A layer with no guide or no sensor is an open item, not a pass. `verified` needs observed evidence for this configuration; `specified` is designed only; `blocked` is unavailable or failed.
+> Agent = model + harness. The agent platform (Agensia, Claude Agent SDK, OpenAI Agents, ChatGPT or other) is the inner harness; this file specifies the outer harness. One row per layer. A layer with no guide or no sensor is an open item, not a pass. `verified` needs observed evidence for this configuration; `specified` is designed only; `blocked` is unavailable or failed.
 
-| Layer | Agensia components used | Design decision | Canonical artefact (file in the project) | Guides (feedforward) | Sensors (feedback) | Status |
+| Layer | Platform components used | Design decision | Canonical artefact (file in the project) | Guides (feedforward) | Sensors (feedback) | Status |
 |---|---|---|---|---|---|---|
 | E Execution environment | <workspace, environment, connector environments> | <verified non-production target; label check> | <pod-spec.md#environment> | <GS-###> | <GS-###> | specified |
 | T Tool interface | <connectors, Workflow task kinds, Talent Operation tool limits> | <which tools, which rights> | <workflows/workflows.yaml> | <GS-###> | <GS-###> | specified |

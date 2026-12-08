@@ -29,7 +29,7 @@ title: <short title>
 purpose: <what we wanted from this meeting; the RQs it touches>
 rq: [RQ-01]
 attendees:                         # map every speaker to a P-id and a role
-  - {id: P-01, role: <role>, org: <client | agensia | partner>}
+  - {id: P-01, role: <role>, org: <client | builder organisation | partner>}
   - {id: P-02, role: <role>, org: <client>}
 consent:
   recorded: true | false

@@ -1,6 +1,6 @@
 # Workflow execution and capability verification
 
-**Production prohibition:** never create or push changes to Agensia production, including uploads, submissions, publication, edits, deletions, runs, schedules or connected production writes. Verify the platform and downstream resources are non-production before operations; unknown targets block operations. No approval or delegated tool/agent can waive this rule.
+**Production prohibition:** never create or push changes to production on the target platform (Agensia or any other) or any downstream system, including uploads, submissions, publication, edits, deletions, runs, schedules or connected production writes. Verify the platform and downstream resources are non-production before operations; unknown targets block operations. No approval or delegated tool/agent can waive this rule.
 
 Use at G0/G6/G8 for repeatable or decision-bearing work. Pair with the [operating process](converse-operating-process.md), [case operations contract](case-operations-contract.md) and [prompt playbook](converse-prompt-playbook.md). This is a design and acceptance contract, not a claim that the platform implements every control. It grants no publication, execution or connector authority.
 

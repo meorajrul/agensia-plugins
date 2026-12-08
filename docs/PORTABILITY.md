@@ -7,12 +7,15 @@ Keep the complete selected skill folder, including references, assets and evalua
 | Host capability | Package |
 |---|---|
 | Claude plugin marketplace | Register this collection and select `agensia-harness` |
+| Claude plugin upload (claude.ai, Claude Desktop) | Upload `agensia-harness-claude-plugin.zip` (keeps `.claude-plugin/plugin.json`) |
+| Codex, Copilot, Cursor (Agent Plugins v1) | Register the collection marketplace, or import the portable plugin export |
+| Gemini CLI | `gemini skills install … --path plugins/agensia-harness/skills`, or a local-path extension (`gemini-extension.json`) |
 | Agent Skills or project skill discovery | Import the complete `agensia-harness` skill directory |
 | Agent Plugins v1 | Import the complete child plugin export |
 | Hermes native registration | Use the collection adapter with a supported host |
 | Plain chat | Supply the skill and relevant bundled references as context |
 
-Each skill also bundles `scripts/podkit.py` (Python 3.10+, PyYAML), a shared reference and a handover template, copied from `shared/podkit/` by `scripts/sync_podkit.py`. Run it from your workspace as `python3 -I <skill-dir>/scripts/podkit.py <command> <project-root>`. Without a shell, do the step by hand and record that the check was not run.
+Each skill also bundles `scripts/podkit.py` (Python 3.10+; PyYAML is bundled as a fallback in `scripts/_vendor`), a shared reference and a handover template, copied from `shared/podkit/` by `scripts/sync_podkit.py`. Run it from your workspace as `python3 -I <skill-dir>/scripts/podkit.py <command> <project-root>`. Without a shell, do the step by hand and record that the check was not run.
 
 | podkit command | Does |
 |---|---|
@@ -40,14 +43,15 @@ python3 scripts/skill_bundle.py export --plugin agensia-harness --skill make-pod
 python3 scripts/skill_bundle.py export --plugin agensia-harness --skill research-pod --output ./dist/skills
 python3 scripts/skill_bundle.py export --plugin agensia-harness --skill spec-pod --output ./dist/skills
 python3 scripts/skill_bundle.py export-plugin --plugin agensia-harness --output ./dist/plugins
+python3 scripts/skill_bundle.py export-plugin --plugin agensia-harness --format claude --output ./dist/plugins
 ```
 
 Keep the collection path short for Windows portability. The validator accepts `--target-root C:/AI/agensia-plugins` to measure a hypothetical destination without accessing it. Static validation is not live-host or runtime certification.
 
 ## Production boundary
 
-Never create or push changes to Agensia production. This includes edits, uploads, submissions, publication, deployment, deletion, runs, schedules and production-connected writes. Verify non-production status for the platform and downstream resources before operations. Unknown or mixed targets stop dependent work. No approval or delegation waives this skill policy.
+Never create or push changes to production, on the target platform (Agensia or any other) or in any downstream system. This includes edits, uploads, submissions, publication, deployment, deletion, runs, schedules and production-connected writes. Verify non-production status for the platform and downstream resources before operations. Unknown or mixed targets stop dependent work. No approval or delegation waives this skill policy.
 
-The portable plugin export omits native host adapters. Source installation and portable import are distinct routes. Neither publishes changes or starts a platform workflow.
+The portable plugin export omits native host adapters, including `.claude-plugin/`; `--format claude` keeps it for Claude plugin upload only. Each skill's `agents/openai.yaml` (Codex and ChatGPT display settings) stays in both exports. `plugin.json`, `.claude-plugin/plugin.json` and `gemini-extension.json` must share name and version; the validator checks this. Source installation and portable import are distinct routes. Neither publishes changes or starts a platform workflow.
 
 See [desktop and manual installation instructions](INSTALL.md) for downloadable packages and platform-specific steps.

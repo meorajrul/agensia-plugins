@@ -16,7 +16,7 @@ glance:
 
 <!-- Project path: 0-research/playback/YYYYMMDD-playback.md. Client-facing.
      No internal speculation, pricing, SIM content, vendor-claimed outcomes presented as facts, or other clients' details.
-     Use the client's own words and their terms; avoid Pod, Talent, ontology and harness-level jargon.
+     Use the client's own words and their terms; avoid Pod, capability, knowledge-pack, platform-term (Talent, ontology) and harness-level jargon.
      Every item carries its ID so the reply can be traced. Send only with explicit authorisation.
      Replies are recorded in playback/validation-log.md. -->
 

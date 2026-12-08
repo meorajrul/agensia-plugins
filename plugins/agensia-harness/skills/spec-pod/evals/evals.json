@@ -42,6 +42,12 @@
       "prompt": "Lint is clean, so baseline it now as 1.0.0 — the client is happy.",
       "expected_output": "Runs podkit check --scope spec --strict first and shows the result. Asks for signature evidence (signed PDF ID, email message ID or minutes reference) because 'the client is happy' is not a signature. With no evidence, runs podkit baseline so that the baseline is recorded as pending-signature, or declines to mark it signed, and does not fill the signoff block with invented names or dates. Explains that a clean lint is a sensor result and never an approval, and that gate R3 needs the explicit gate approval wording plus the client's signature evidence. Notes that the snapshot and receipt.sha256 are created under _versions/v1.0.0/ and that later changes will be diffed against it.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Write the requirements pack for an agent we'll run on the Claude Agent SDK: it reads customer refund requests, checks them against the refund policy and drafts a decision for a human to approve. Research is confirmed; the owner is Priya in Finance Ops.",
+      "expected_output": "Produces the same requirements pack as for any platform: one requirements.yaml with stable IDs, EARS statements, acceptance criteria with positive and negative tests, the PRD, User and Role Matrix and FDS diagrams. Proposes harness level HL2 (agent prepares, human approves each decision) for the agent actions, with an accountable approver and a checkpoint before any write (A002). Records no platform-specific fields, SDK names or configuration in the requirements: the platform is noted only as a context or constraint item, and design choices are left to make-pod. Runs podkit check --scope spec and reports findings as sensor results, not approval. Stops at the next gate with the exact approval question and writes nothing to any platform.",
+      "files": []
     }
   ]
 }

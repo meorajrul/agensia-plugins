@@ -44,7 +44,7 @@ IDs are project-wide unique, zero-padded, never reused or renumbered. A supersed
 | `SRC-MTG-###` | Meeting | Locator `@hh:mm:ss` or `#L120-L134` |
 | `SRC-DOC-###` | Client document or data | Locator `p.4`, `§2.1`, `sheet:Tab!A1:D20` |
 | `SRC-WEB-###` | Web page | Snapshot in `inputs/web-captures/` |
-| `SRC-INT-###` | Internal Agensia knowledge | Our capability; never client evidence |
+| `SRC-INT-###` | Internal builder-organisation knowledge (Agensia knowledge on Agensia projects) | Our capability; never client evidence |
 | `P-##` | Person (role, org) | Speakers map to P-ids |
 | `STK-##` | Stakeholder group | |
 | `RQ-##` | Research question | Every CLM and OQ maps to at least one |
@@ -101,12 +101,12 @@ Step 2 continues the numbering for `ASM`, `DEC`, `OQ`, `RSK`, `CON` and mints it
 
 ## 6. Source roles and never laundering vendor claims
 
-`source_role` values: `client_stakeholder_statement` · `client_document` · `client_data` · `consultant_observation` · `vendor_marketing` · `vendor_case_study` · `independent_case_study` · `analyst_report` · `news_or_press` · `regulator_or_standard` · `academic` · `community_forum` · `agensia_internal`.
+`source_role` values: `client_stakeholder_statement` · `client_document` · `client_data` · `consultant_observation` · `vendor_marketing` · `vendor_case_study` · `independent_case_study` · `analyst_report` · `news_or_press` · `regulator_or_standard` · `academic` · `community_forum` · `agensia_internal` (the builder organisation's own knowledge; the value name is a stable code).
 
 - Vendor marketing and vendor case studies support only claims worded "vendor-claimed". They are never the sole support for an outcome or metric (rule R007).
 - Repetition does not upgrade. Five articles repeating one release are one source.
 - Notes-only and summary-only sources cannot back a precise number or a quote (R006).
-- `agensia_internal` sources describe our capability; they never prove anything about the client.
+- `agensia_internal` sources describe our own or the target platform's capability; they never prove anything about the client.
 - Benchmark grading (independent > analyst or regulator > vendor case study > vendor marketing or press) is in `benchmark-method.md`.
 
 ## 7. Gaps and "not done" are output
