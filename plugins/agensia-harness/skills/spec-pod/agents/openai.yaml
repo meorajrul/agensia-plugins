@@ -1,0 +1,5 @@
+interface:
+  display_name: "Agree on the rules"
+  short_description: "Agree on the rules and see who needs to approve the next step"
+policy:
+  allow_implicit_invocation: true

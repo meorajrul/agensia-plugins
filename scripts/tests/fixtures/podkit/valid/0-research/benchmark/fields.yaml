@@ -1,0 +1,3 @@
+fields:
+  - {key: approach, required: true}
+  - {key: price, required: false}

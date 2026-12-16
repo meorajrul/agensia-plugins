@@ -1,0 +1,36 @@
+schema: agensia-pod-project/1
+project:
+  key: "invoice-demo"
+  title: "Invoice exceptions demo"
+  client: "Acme"
+  pod: "Invoice Pod"
+  vertical: "Finance"
+  tier: silver
+  owner_role: "Process owner"
+  builder_is_owner: false
+  created: 2026-01-05
+  layout: agensia-harness-lifecycle/1
+lifecycle:
+  phase: 1-requirements
+gates:
+  D0: approved 2026-01-06 Process owner
+  D1: approved 2026-01-10 Process owner
+  D2: open
+  D3: open
+  R0: open
+  R1: open
+  R2: open
+  R3: open
+  G0: open
+  G1: open
+  G2: open
+  G3: open
+  G4: open
+  G5: open
+  G6: open
+  G7: open
+  G8: open
+baselines:
+  B1: null
+  B2: null
+paths: {research: 0-research, requirements: 1-requirements, pod: 2-pod, verify: 3-verify, operate: 4-operate, evolve: 5-evolve, handover: handover}

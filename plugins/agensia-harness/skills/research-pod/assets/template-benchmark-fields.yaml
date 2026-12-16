@@ -1,0 +1,76 @@
+# Project path: 0-research/benchmark/fields.yaml
+# The field framework every benchmark item (BMK-###) is researched against.
+# A required field must be filled with a value that carries a source (SRC-WEB-### plus locator),
+# or be written `uncertain: <reason>`. `podkit check` (rule R011) reports a required field that is neither.
+# Edit the field list when the outline is locked at Gate D1; do not change it afterwards without logging a deviation.
+schema: agensia-benchmark-fields/1
+
+value_rules:
+  every_value_has_source: true        # each filled value cites SRC-WEB-### + locator
+  unknown_is_uncertain: true          # never leave blank; never guess
+  vendor_outcomes_are: vendor-claimed # outcome values from vendor material keep this label
+
+evidence_types:                       # allowed values for outcomes.evidence_type
+  - independent_case_study
+  - analyst_or_regulator_report
+  - vendor_case_study
+  - vendor_marketing
+  - news_or_press
+  - community_report
+  - none_found
+
+autonomy_levels:                      # allowed values for solution.autonomy (observed, not our HL labels)
+  - observe_only
+  - advise
+  - prepare_for_approval
+  - act_with_approval
+  - act_autonomously
+  - unknown
+
+groups:
+  basic:
+    label: Basics
+    fields:
+      - {key: name, label: Name of the project or product, required: true}
+      - {key: implementer, label: Vendor or implementer, required: true}
+      - {key: industry, label: Industry, required: true}
+      - {key: geography, label: Geography or jurisdiction, required: true}
+      - {key: date, label: Date or period of the case, required: true}
+  problem:
+    label: Problem addressed
+    fields:
+      - {key: process, label: Business process, required: true}
+      - {key: pain_addressed, label: Pain or goal addressed, required: true}
+      - {key: user_population, label: Who uses it, required: false}
+  solution:
+    label: Solution
+    fields:
+      - {key: capabilities, label: What the agent or system does, required: true}
+      - {key: autonomy, label: Level of autonomy (see autonomy_levels), required: true}
+      - {key: human_in_the_loop, label: Where humans review or approve, required: true}
+      - {key: controls, label: Controls, limits, audit and escalation, required: false}
+      - {key: integrations_data, label: Integrations and data sources, required: false}
+      - {key: deployment_model, label: Deployment model (cloud, on-premise, hosted), required: false}
+  outcomes:
+    label: Outcomes
+    fields:
+      - {key: claimed_metrics, label: Claimed results with numbers and basis, required: true}
+      - {key: evidence_type, label: Evidence type (see evidence_types), required: true}
+      - {key: independent_validation, label: Independent validation, if any, required: false}
+  commercial:
+    label: Commercial
+    fields:
+      - {key: pricing_model, label: Pricing model, required: false}
+      - {key: timeline, label: Time to deploy or to value, required: false}
+  risks:
+    label: Risks and failures
+    fields:
+      - {key: limitations, label: Stated limitations, required: false}
+      - {key: failures, label: Failures, rollbacks or incidents, required: true}
+      - {key: regulatory, label: Regulatory considerations, required: false}
+  relevance:
+    label: Relevance to this client
+    fields:
+      - {key: similarity, label: How similar to this client, and where it differs, required: true}
+      - {key: borrow, label: What to borrow, required: false}
+      - {key: avoid, label: What to avoid, required: false}

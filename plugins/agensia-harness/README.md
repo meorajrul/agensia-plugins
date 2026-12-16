@@ -1,0 +1,92 @@
+# Agensia Harness
+
+Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. Decide what a good result looks like, which rules it must follow and who has the final say.
+
+[Installation](../../docs/INSTALL.md) · [All skills](../../docs/skill-catalog.md) · [Checks and exports](../../docs/PORTABILITY.md)
+
+## Pick the help you need
+
+<!-- BEGIN SKILL CATALOG -->
+| My task | Skill | What I get |
+|---|---|---|
+| Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
+| Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
+| Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
+<!-- catalog 156feb7bc9e08fd2bd83273e7defc9bc76ebcb48bcb24ab665fce5f6f084ac7a -->
+<!-- END SKILL CATALOG -->
+
+### 1. Understand the problem
+
+> Use research-pod with these meeting notes. Where do we lose time when choosing a room? Which facts still need checking?
+
+You get a short summary to confirm or correct, backed by the original notes. The skill separates what people said from assumptions and compares possible approaches. It asks who can confirm each rule.
+
+### 2. Agree on the rules
+
+> Use spec-pod to describe a room finder. It must seat everyone at the requested time. A short walk is a preference. I want to choose the room.
+
+You get a plan that people can check. Each rule has a test. For a group of 12, a room with 12 seats passes the size check, 11 fails and an unknown capacity needs checking. After approval, proposed changes are compared with the signed version.
+
+### 3. Design and test the assistant
+
+> Use make-pod to design the room finder for Agensia. Show me which rooms qualify and why. Never make a booking.
+
+You get instructions, permitted actions, a step-by-step workflow and test cases. The skill asks for approval at each design checkpoint. It records the difference between a proposed control and a control verified in a test environment.
+
+## When a person needs to decide
+
+Ordinary sign-off goes straight to the reviewer. Use **Decision Desk** when an agreed rule or calculation determines which choices qualify or how they compare.
+
+| Question | How to use the answer |
+|---|---|
+| What must be true? | Exclude choices that fail a required condition. Hold choices with missing proof. |
+| What would be better? | Compare the remaining choices on the same measures, such as time or cost. |
+| What could go wrong? | Show uncertainty, who is affected and whether the action can be undone. |
+| Who decides? | Show the evidence and trade-offs. Wait for the assigned person to choose, decline or ask for more information. |
+
+[A worked comparison](skills/make-pod/references/decision-desk.md) · [Blank review form](skills/make-pod/assets/template-decision-review.md) · [Thinking frameworks](skills/make-pod/references/thinking-frameworks.md)
+
+### Optional Agensia compliance
+
+**Company Compliance** starts off. Turning it on adds rules for all Pods. **Pod Compliance** is optional and can add restrictions for one Pod even when company rules are off. A Pod cannot loosen an active company rule. For every “do not” rule, specify a safe next step. For example, show available rooms and leave the booking to a person.
+
+## What the assistant may do
+
+| Level | What it means |
+|---|---|
+| HL0 | Read information and report what it finds |
+| HL1 | Draft or recommend something for a person to handle |
+| HL2 | Prepare an action and wait for a person to approve that exact action |
+| HL3 | Perform agreed, reversible actions within tested limits |
+| HL4 | Run an established process within approved limits and escalate exceptions |
+
+New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and personnel actions always require a person and never exceed HL2. These skills draft locally and **never change production**. Work on a test system needs separate permission and verification that every connected system is safe for testing.
+
+## Where to find the work
+
+| Folder | What to look for |
+|---|---|
+| `0-research/` | Original material, evidence, open questions and the confirmed summary |
+| `1-requirements/` | Agreed rules in `requirements.yaml`, responsibilities, designs, sign-off and tests |
+| `2-pod/` | Instructions, knowledge, tools, permissions, workflow and approval routes |
+| `3-verify/` | Test cases, expected results and what actually happened |
+| `4-operate/` | Handover, operating instructions and accountability |
+| `5-evolve/` | Proposed changes and the checks to repeat |
+| `handover/` | A single HTML review pack |
+
+Start with the [generic design](skills/make-pod/references/profile-generic.md) when you have no platform in mind. The [platform guide](skills/make-pod/references/platform-profiles.md) explains how to adapt it. For Agensia, use the [configuration guide](skills/make-pod/references/profile-agensia.md).
+
+<details>
+<summary>Technical guides and checks</summary>
+
+- [Project folders and commands](skills/make-pod/references/project-layout.md)
+- [Checking evidence](skills/research-pod/references/evidence-and-verification.md)
+- [Writing and checking requirements](skills/spec-pod/references/requirements-as-code.md)
+- [Workflow approvals and recovery](skills/make-pod/references/workflow-execution-contract.md)
+- [Evaluating the assistant](skills/make-pod/references/pod-evaluation.md)
+
+Each skill includes `scripts/podkit.py` for Python 3.10 or later. Use `status` to see the next step, `generate` to refresh tables, `check` to find problems and `handover` to build the review pack. A successful check never grants approval. The HTML pack loads formatting libraries from a public content delivery network and displays the source text offline.
+
+</details>
+
+[Apache License 2.0](../../LICENSE) · [Bundled YAML reader licence](skills/make-pod/scripts/_vendor/PyYAML-LICENSE)

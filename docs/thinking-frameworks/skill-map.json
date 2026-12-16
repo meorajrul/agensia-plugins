@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "excluded_plugins": {},
+  "excluded_skills": {},
+  "skills": {
+    "agensia-harness/make-pod": {
+      "anchor": "## Reference files",
+      "frameworks": [
+        {
+          "id": "mece",
+          "use": "Check for missing steps and duplication. Give each part of the task a clear purpose."
+        },
+        {
+          "id": "decision-types",
+          "use": "At G3, check how often the choice arises, what could go wrong and which person owns it."
+        },
+        {
+          "id": "doors",
+          "use": "Before a payment, external message or deletion, require explicit approval for the exact action."
+        },
+        {
+          "id": "raci",
+          "use": "Identify who does the work, who is accountable and who handles exceptions."
+        },
+        {
+          "id": "decision-desk",
+          "use": "At G4, compare eligible options in Decision Desk and show the evidence and trade-offs for human approval."
+        }
+      ],
+      "reference_intro": "Use these questions to organise the work. Keep the evidence and approval rules for this skill in place."
+    },
+    "agensia-harness/research-pod": {
+      "anchor": "## Reference files",
+      "frameworks": [
+        {
+          "id": "mece",
+          "use": "Check for missing steps and duplication. Give each part of the task a clear purpose."
+        },
+        {
+          "id": "raci",
+          "use": "Identify who does the work, who is accountable and who handles exceptions."
+        },
+        {
+          "id": "decision-desk",
+          "use": "At discovery, ask what rules out a choice, what makes one better and who can confirm each answer."
+        }
+      ],
+      "reference_intro": "Use these questions to organise the work. Keep the evidence and approval rules for this skill in place."
+    },
+    "agensia-harness/spec-pod": {
+      "anchor": "## Reference files",
+      "frameworks": [
+        {
+          "id": "mece",
+          "use": "Check for missing steps and duplication. Give each part of the task a clear purpose."
+        },
+        {
+          "id": "raci",
+          "use": "Identify who does the work, who is accountable and who handles exceptions."
+        },
+        {
+          "id": "doors",
+          "use": "Before a payment, external message or deletion, require explicit approval for the exact action."
+        },
+        {
+          "id": "decision-desk",
+          "use": "At design review, define the options, parameter classes, evidence, comparison rules and the human checkpoint."
+        }
+      ],
+      "reference_intro": "Use these questions to organise the work. Keep the evidence and approval rules for this skill in place."
+    }
+  }
+}

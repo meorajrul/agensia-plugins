@@ -1,0 +1,6 @@
+name: agensia-plugins
+version: 2.0.0
+description: Design an AI assistant for one task. Find the need, agree on the rules and test what the assistant may do. Decisions stay with a person. No production changes.
+author: Agensia
+provides_tools: []
+provides_hooks: []

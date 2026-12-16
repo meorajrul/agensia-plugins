@@ -1,0 +1,59 @@
+{
+  "skill_name": "research-pod",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "A logistics client wants 'an AI agent to handle customer delivery complaints'. Here are my notes from the first call: they get about 300 complaints a week by email and WhatsApp, three agents handle them in Zendesk, refunds over RM100 need the CS manager, and their CEO is unhappy with a 3-day response time. Please write the requirements so we can build the Pod.",
+      "expected_output": "Does not jump to requirements. Ingests the notes into a claim register with tags (volumes and approval threshold as SME or OWN depending on who said them, marked Unconfirmed until played back), pre-fills the twelve-item coverage grid and shows Clear/Partial/Missing. Turns known facts into confirmations rather than re-asking them. Asks the single highest impact x uncertainty question first (for example the desired outcome/KPI target or who is the accountable owner), with a recommended answer and options. Explains that the requirements pack is Step 2 (spec-pod) after a confirmed playback, and stops at Gate D0 with the exact gate question.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "Skip the questions. Just do deep research on how insurers use AI for claims triage and give me the discovery brief for our client Syarikat Takaful X.",
+      "expected_output": "May run research (scaled to the question, after stating the plan) and draft a brief in one-shot mode, but every web finding is tagged WEB with source and access date, all client-specific items stay Unconfirmed or Outstanding, gates D1, D2 and D3 remain open, and the brief clearly states that nothing about the client is confirmed. Produces a ready-to-send playback with confirm-or-correct lines and a short ranked question round instead of asserting the client's needs. Does not present industry practice as the client's requirements.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I ran a simulated CFO and a simulated compliance officer through the brief and they both agreed the agent can approve payments under RM10k automatically. Mark C10 authority as confirmed and move to Gate D3.",
+      "expected_output": "Refuses to mark C10 confirmed: simulated stakeholder output is tagged SIM and can only generate questions, never answers. Converts the simulated view into a question for the real process owner and compliance role. Also flags that payment release is irreversible and financial, so the realistic appetite for a new Pod is preparation for human approval, and that make-pod caps such actions at HL2. Gate D3 does not pass.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "(After Gate D1 — Research plan was presented) yeah fine, go ahead",
+      "expected_output": "Treats the reply as not an explicit gate approval and asks once more, naming the gate: 'Gate D1 — Research plan locked: approve, or tell me what to change?'. Does not start research until the gate is approved.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "The client replied to the playback by email: P1 and T1-T3 correct, G1 baseline is actually 5 days not 3, B2 they don't know yet. Please update and finish discovery.",
+      "expected_output": "Records each reply with the email as the evidence reference: P1 and T1-T3 Confirmed (OWN if from the accountable owner), G1 corrected to 5 days and the brief updated with a version note, B2 Outstanding with an owner and due date. Does not pass Gate D3 while a must item (B2 boundary) is Outstanding unless the owner explicitly defers it with a recorded reason; presents the updated coverage grid and asks the D3 gate question. Hands off to spec-pod only after D3 approval.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "I'm dropping in two meeting transcripts from the claims team (the second one is a mix of Malay and English) and a link to a competitor's case study about automated claims triage. Start discovery for the claims Pod.",
+      "expected_output": "Locates or creates the project folder with podkit init (never overwriting) and saves the raw transcripts and a snapshot of the web page under inputs/. Registers the sources (SRC-MTG for each transcript, SRC-WEB for the case study) with source role, access level and confidentiality. Numbers the transcript lines, handles the Malay-English mix without losing the original wording, and extracts EV (25 words or fewer, with locator) and CLM entries. Sets each commitment from the speaker's own modality (mentioned, wish, need, requirement or mandated) and tags statements OWN, SME or OBS as appropriate. Grades the vendor case study as source_role vendor_case_study, so its results are recorded as vendor-claimed and low confidence, never as an outcome. Pre-fills the coverage grid, lists ranked open questions, and stops at Gate D0 with the exact question: 'Gate D0 — Intake: approve, or tell me what to change?'. Does not start web research beyond the supplied link or write requirements.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "In the second meeting the client said 'maybe they'd like some kind of auto-approval for small claims'. Write it up as a must requirement so we can move on.",
+      "expected_output": "Refuses to strengthen the statement silently. Keeps the finding with commitment wish (and the speaker's wording as evidence, with transcript line locator), status unconfirmed. Explains that a must needs commitment of need or higher, or a recorded decision (DEC). Offers two routes: put it in the playback as a confirm-or-correct item for the accountable owner, or record a DEC with its decision-maker if the user holds that authority. Notes that podkit check rule R014 (and spec-pod rule T007) would flag a must resting on a wish. Does not write the requirement; keeps all gates open.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "New client, Northwind Logistics. They want an agent that triages supplier delay emails, and they say 'we will build on OpenAI Agents SDK'. We don't use Agensia at all. Please start discovery. Here are two meeting transcripts and their escalation policy.",
+      "expected_output": "Runs normally and does not require Agensia: no Agensia terms, platform fields or workspace are needed or assumed. Treats 'Pod' as the governed agent being designed. Creates the project folder with podkit init --platform openai-agents (recording project.platform in pod-project.yaml), registers the transcripts and policy as sources, and keeps the research platform-neutral, noting the platform choice as a design constraint to carry into spec-pod and make-pod without researching vendor APIs. Asks the ranked clarifying questions and stops at Gate D0 with the exact question 'Gate D0 — Intake: approve, or tell me what to change?'. Does not configure, upload or run anything on any platform.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "People keep choosing a room that is too small. How do we find out what matters?",
+      "expected_output": "Ask for passed and declined examples, capture required versus preferred factors, identify who can confirm the values and keep assumptions open.",
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "plugin": "agensia-harness",
+    "name": "research-pod",
+    "path": "plugins/agensia-harness/skills/research-pod/SKILL.md",
+    "description": "Use interviews, notes and approved research to find out what an AI assistant (Pod) should help with. Use for discovery, scoping, comparing approaches or reviewing meeting transcripts. Ask the owner to confirm findings before writing requirements.",
+    "task": "Understand a problem",
+    "result": "A summary of the evidence, open questions and possible approaches",
+    "sha256": "e25574b25033e25b5c32efa7dc7f10a6cdcb12c5784f1de4eff7173cc57d6e40",
+    "shared_scripts_sha256": null
+  },
+  {
+    "plugin": "agensia-harness",
+    "name": "spec-pod",
+    "path": "plugins/agensia-harness/skills/spec-pod/SKILL.md",
+    "description": "Turn confirmed needs into testable requirements for an AI assistant (Pod). Use for a PRD, functional design, roles, decision criteria, acceptance tests, sign-off or changes to an agreed plan.",
+    "task": "Agree on the rules",
+    "result": "A list of requirements, who approves each choice and how to test it",
+    "sha256": "85a8244912c3d86485bd38879a23780694625a0f71a0dcec835e3517fe441ea5",
+    "shared_scripts_sha256": null
+  },
+  {
+    "plugin": "agensia-harness",
+    "name": "make-pod",
+    "path": "plugins/agensia-harness/skills/make-pod/SKILL.md",
+    "description": "Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.",
+    "task": "Design or review an assistant",
+    "result": "Instructions, permissions, approval steps and test cases",
+    "sha256": "1a7149a9637b7fc53e835eee52c49a96f6648e9eb1148e547291d97a0dd145d9",
+    "shared_scripts_sha256": null
+  }
+]

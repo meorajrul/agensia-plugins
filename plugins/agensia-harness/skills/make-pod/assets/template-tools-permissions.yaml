@@ -1,0 +1,70 @@
+# tools-and-permissions.yaml — tool registry for a governed agent (schema agensia-tools/1)
+# Home: 2-pod/tools-and-permissions.yaml. Neutral file; platform adapters compile it. Do not hand-edit generated adapter files.
+#
+# Rules
+# - One entry per tool the agent can call. A tool that is not listed is not available to the agent.
+# - effect: read | write | irreversible.
+#     read          no change to any system.
+#     write         a change that can be undone with a known rollback.
+#     irreversible  a change that cannot be undone, or is legally, clinically or financially consequential.
+#   Irreversible tools never go above HL2: a human takes the final action.
+# - environment: an id from environments.yaml. A tool may target only a non-production environment with
+#   verified: true. Production entries are never a target. An unknown environment blocks the tool.
+# - hl: the harness level at which the tool may be used (HL0-HL2 at design time).
+# - approval: an approval gate id (HC-###) for write and irreversible tools; null for read tools.
+# - enforced_by: where the control lives. One or more of:
+#     tool-availability   the agent never receives the tool
+#     permission-rule     allow, ask or deny rule by tool and argument pattern
+#     per-call-gate       code that inspects each call and fails closed on error
+#     approval-gate       a pause only a named human role can release
+#     server-side         the called system refuses out-of-policy requests
+#   A prompt instruction is a guide, not a control: never list it here as enforcement.
+# - read_back: for write and irreversible tools, the read tool and comparison that confirm the result; null for read tools.
+# - Status words elsewhere: specified, saved, verified, blocked, not run. This file records design; "verified"
+#   belongs to the control verification table in harness.md.
+# - Never use a permission mode that bypasses approvals. Record the ban in policy.forbidden_modes.
+# Check before G6 and G8: every write or irreversible tool has an approval id, an enforcement location and a test.
+
+schema: agensia-tools/1
+agent: <agent working name>
+platform: <generic | agensia | claude-agent-sdk | openai-agents | chatgpt>
+updated: <YYYY-MM-DD>
+
+policy:
+  default_effect_without_entry: deny            # an unlisted tool is unavailable
+  forbidden_modes:                              # state, per platform, what must not be switched on
+    - bypass or skip-permission modes
+    - automatic approval of writes by a classifier
+    - '"never ask" confirmation settings'
+    - sticky always-approve decisions
+  per_call_gate_failure: block                  # a gate that errors must fail closed
+
+tools: []
+
+# ---------------------------------------------------------------------------
+# Example (commented out): one read tool and one approval-gated write tool.
+# Replace every value; delete the comment markers when you register real tools.
+# ---------------------------------------------------------------------------
+# tools:
+#   - name: read_purchase_order
+#     effect: read
+#     system: <procurement system>
+#     environment: ENV-NONPROD-01
+#     hl: HL0
+#     approval: null
+#     enforced_by: [tool-availability, server-side]
+#     read_back: null
+#     notes: Read-only credential at the source. Returns the order record only.
+#
+#   - name: post_supplier_invoice
+#     effect: irreversible
+#     system: <finance system>
+#     environment: ENV-NONPROD-01
+#     hl: HL2
+#     approval: HC-001
+#     enforced_by: [approval-gate, per-call-gate, server-side]
+#     read_back: read_posted_invoice then compare every approved field
+#     notes: >
+#       Never in any allow list. A per-call gate checks the target against environments.yaml
+#       and denies unknown or production targets. Approver identity, expiry and receipt
+#       are held outside the platform setting.

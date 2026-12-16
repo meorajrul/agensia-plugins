@@ -1,0 +1,47 @@
+.DS_Store
+.~lock.*
+*.bak
+node_modules/
+.env
+.env.local
+**desktop.ini**
+
+# Local configuration and runtime state
+**/config.local.json
+**/config.local.yaml
+**/*.local.json
+**/state/checksums-*.json
+**/state/drift-summary.json
+**/state/version-history.log
+**/reports/*-drift.md
+**/patches/*/
+
+# Portable exports and Python caches
+dist/
+**__pycache__/**
+*.pyc
+.secret/
+
+# OS folder metadata is not portable plugin content
+[Dd][Ee][Ss][Kk][Tt][Oo][Pp].[Ii][Nn][Ii]
+[Tt][Hh][Uu][Mm][Bb][Ss].[Dd][Bb]
+
+# Installable ZIPs belong in GitHub Releases, never in the source tree
+*.zip
+
+# Keep maintenance history out of source and installable packages.
+[Aa][Uu][Dd][Ii][Tt].md
+[Aa][Uu][Dd][Ii][Tt]-*.md
+[Aa][Uu][Dd][Ii][Tt][Ss]/
+[Aa][Uu][Dd][Ii][Tt]-[Ll][Oo][Gg]*
+*.audit.log
+*.audit.md
+agent-logs/
+platform-logs/
+session-logs/
+agent-history/
+platform-history/
+*.session.jsonl
+CHANGELOG.md
+/docs/*-migration.json
+/CLAUDE.md

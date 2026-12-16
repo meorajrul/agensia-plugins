@@ -1,0 +1,5 @@
+interface:
+  display_name: "Understand the problem"
+  short_description: "Understand a problem and see who needs to approve the next step"
+policy:
+  allow_implicit_invocation: true

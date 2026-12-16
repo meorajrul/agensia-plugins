@@ -1,0 +1,41 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agensia-harness",
+  "version": "2.0.0",
+  "description": "Design an AI assistant for one task. Find the need, agree on the rules and test what the assistant may do. Decisions stay with a person. No production changes.",
+  "author": {
+    "name": "Agensia"
+  },
+  "homepage": "https://agensia.com",
+  "license": "Apache-2.0",
+  "keywords": [
+    "agensia-harness",
+    "decision-desk",
+    "compliance",
+    "pod-design",
+    "agent-harness",
+    "authority",
+    "governance",
+    "ontology",
+    "workflow",
+    "human-in-the-loop",
+    "acceptance-testing",
+    "discovery",
+    "requirements",
+    "change-control",
+    "lifecycle",
+    "requirements-as-code",
+    "podkit",
+    "handover"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Agensia Harness",
+        "shortDescription": "Plan and test an AI assistant with clear approval rules",
+        "developerName": "Agensia",
+        "category": "Productivity"
+      }
+    }
+  }
+}

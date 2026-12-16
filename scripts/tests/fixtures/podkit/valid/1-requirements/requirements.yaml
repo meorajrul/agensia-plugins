@@ -1,0 +1,306 @@
+schema: agensia-requirements/1
+pack:
+  key: invoice-demo
+  doc_prefix: ACME-INV
+  title: Invoice Pod - requirements pack
+  version: 0.1.0-draft
+  status: draft
+  tier: silver
+  owner_role: ROLE-001
+  research_index: ../0-research/handoff/research-index.yaml
+  baseline: null
+roles:
+  - {id: ROLE-001, name: Process owner, kind: human, org: client, description: Owns the process}
+  - {id: ROLE-002, name: Intake Agent, kind: agent, talent: Intake Agent}
+  - {id: ROLE-003, name: ERP, kind: system}
+  - {id: ROLE-004, name: AP Clerk, kind: human, org: client}
+needs: []
+kpis:
+  - {id: KPI-001, name: Median exception clearance time, kind: primary, baseline: 3 days, target: 1 day, floor: 2 days, unit: days, timeframe: 90 days after go-live, method: case timestamps, needs: [NEED-001]}
+  - {id: KPI-002, name: Wrong-posting rate, kind: guardrail, baseline: 0.5 percent, target: 0.5 percent or lower, floor: 1 percent, unit: percent of postings, timeframe: monthly, method: ledger sample, needs: [NEED-001]}
+scope:
+  in: [Extract invoice fields, Post approved invoices]
+  out:
+    - {id: OOS-001, item: Payment execution, reason: Stays with finance, revisit: null}
+  unchanged: [Month-end close]
+epics:
+  - {id: EP-01, name: Invoice intake, needs: [NEED-001]}
+stories:
+  - {id: ST-001, epic: EP-01, role: ROLE-001, want: approve matched invoices in one pass, so_that: invoices post the same day, needs: [NEED-001], requirements: [HC-001, AG-002], output: OUT-01, priority: must, card: stories/st-001.md}
+outputs:
+  - {id: OUT-01, name: Posted invoice record, kind: document, audience: [ROLE-001], binding: [supplier, amount, PO number], variable: [phrasing], spec: output-specs.md#out-01}
+process:
+  - {id: PS-001, name: Receive invoice, bpmn_type: start_event, lane: ROLE-003, systems: [ROLE-003], data: [DR-001], decision: null, hl: HL0, hl_status: proposed, escalate_to: ROLE-001, evidence: queue message id, next: [PS-002], requirements: [FR-001], story: ST-001, asis: false}
+  - {id: PS-002, name: Extract invoice fields, bpmn_type: service_task, lane: ROLE-002, systems: [ROLE-003], data: [DR-001], decision: null, hl: HL1, hl_status: proposed, escalate_to: ROLE-001, evidence: extraction record, next: [PS-003], requirements: [AG-001, NFR-001], story: ST-001, asis: false}
+  - {id: PS-003, name: Match against purchase order, bpmn_type: gateway, lane: ROLE-002, systems: [ROLE-003], data: [DR-001], decision: DT-01, hl: HL1, hl_status: proposed, escalate_to: ROLE-001, evidence: match result, next: ["PS-004: match", "PS-005: mismatch"], requirements: [FR-002], story: ST-001, asis: false}
+  - {id: PS-004, name: Approve posting, bpmn_type: user_task, lane: ROLE-001, systems: [], data: [], decision: null, hl: HL0, hl_status: proposed, escalate_to: ROLE-001, evidence: approval receipt, next: [PS-006], requirements: [HC-001], story: ST-001, asis: false}
+  - {id: PS-005, name: Resolve exception, bpmn_type: user_task, lane: ROLE-004, systems: [], data: [], decision: null, hl: HL0, hl_status: proposed, escalate_to: ROLE-001, evidence: closure reason, next: [PS-008], requirements: [FR-003], story: ST-001, asis: false}
+  - {id: PS-006, name: Post invoice to ERP, bpmn_type: service_task, lane: ROLE-002, systems: [ROLE-003], data: [DR-001], decision: null, hl: HL2, hl_status: proposed, escalate_to: ROLE-001, evidence: ERP document number, next: [PS-007], requirements: [AG-002, IR-001], story: ST-001, asis: false}
+  - {id: PS-007, name: Read back posted invoice, bpmn_type: service_task, lane: ROLE-002, systems: [ROLE-003], data: [DR-001], decision: null, hl: HL1, hl_status: proposed, escalate_to: ROLE-001, evidence: read-back record, next: [PS-008], requirements: [FR-004], story: ST-001, asis: false}
+  - {id: PS-008, name: Close case, bpmn_type: end_event, lane: ROLE-001, systems: [], data: [], decision: null, hl: HL0, hl_status: proposed, escalate_to: ROLE-001, evidence: case closed, next: [], requirements: [DR-001], story: ST-001, asis: false}
+requirements:
+  - id: FR-001
+    type: functional
+    statement: "When an invoice arrives, the ERP shall publish the invoice document to the intake queue."
+    ears: event
+    actor: ROLE-003
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-002]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    acceptance:
+      - id: AC-FR-001-01
+        kind: gherkin
+        given: ["an invoice in the ERP"]
+        when: "the invoice is created"
+        then: "the intake queue holds the invoice document"
+        tests: [TC-001, TC-002]
+  - id: AG-001
+    type: agent
+    statement: "When an invoice document is received, the Intake Agent shall extract the supplier, the amount and the purchase order number."
+    ears: event
+    actor: ROLE-002
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-001]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    autonomy: HL1
+    hl_status: proposed
+    tools: [IR-001]
+    data: [DR-001]
+    escalate_to: ROLE-001
+    irreversible: false
+    consequential: false
+    acceptance:
+      - id: AC-AG-001-01
+        kind: gherkin
+        given: ["a readable invoice PDF"]
+        when: "the agent extracts fields"
+        then: "the supplier, amount and PO number match the source"
+        tests: [TC-003, TC-004]
+  - id: FR-002
+    type: functional
+    statement: "When extraction completes, the Intake Agent shall compare the invoice amount with the purchase order amount."
+    ears: event
+    actor: ROLE-002
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-002]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    acceptance:
+      - id: AC-FR-002-01
+        kind: gherkin
+        given: ["an extracted amount of 100.00 and a PO amount of 100.00"]
+        when: "the agent compares them"
+        then: "the result is match"
+        tests: [TC-005, TC-006]
+  - id: HC-001
+    type: checkpoint
+    statement: "When an invoice matches its purchase order, the Process owner shall approve or reject the posting."
+    ears: event
+    actor: ROLE-001
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-002]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    approver: ROLE-001
+    sla: 4 working hours
+    shows: 'invoice, PO and match result'
+    on_approve: post
+    on_reject: route to AP Clerk
+    on_timeout: remind then escalate
+    receipt: approval stored on the case
+    acceptance:
+      - id: AC-HC-001-01
+        kind: gherkin
+        given: ["a matched invoice"]
+        when: "the Process owner approves"
+        then: "an approval receipt is stored"
+        tests: [TC-007, TC-008]
+  - id: FR-003
+    type: functional
+    statement: "When an invoice does not match its purchase order, the AP Clerk shall resolve the exception."
+    ears: event
+    actor: ROLE-004
+    priority: should
+    needs: [NEED-001]
+    sources: [CLM-001]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    acceptance:
+      - id: AC-FR-003-01
+        kind: gherkin
+        given: ["a mismatched invoice"]
+        when: "the AP Clerk resolves it"
+        then: "the case is closed with a reason"
+        tests: [TC-009, TC-010]
+  - id: AG-002
+    type: agent
+    statement: "When the Process owner approves a posting, the Intake Agent shall post the invoice to the ERP."
+    ears: event
+    actor: ROLE-002
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-002]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    autonomy: HL2
+    hl_status: proposed
+    tools: [IR-001]
+    data: [DR-001]
+    escalate_to: ROLE-001
+    irreversible: true
+    consequential: true
+    acceptance:
+      - id: AC-AG-002-01
+        kind: gherkin
+        given: ["an approved posting"]
+        when: "the agent posts to the ERP"
+        then: "the ERP returns a document number"
+        tests: [TC-011, TC-012]
+  - id: IR-001
+    type: integration
+    statement: "The ERP shall accept one invoice posting per purchase order line."
+    ears: ubiquitous
+    actor: ROLE-003
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-002]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    system: ROLE-003
+    direction: write
+    auth: service account
+    on_error: retry once then escalate
+    acceptance:
+      - id: AC-IR-001-01
+        kind: gherkin
+        given: ["a posting for one PO line"]
+        when: "the ERP receives it"
+        then: "the ERP creates one document"
+        tests: [TC-013, TC-014]
+  - id: FR-004
+    type: functional
+    statement: "When the ERP confirms a posting, the Intake Agent shall read back the posted invoice and compare it with the approved record."
+    ears: event
+    actor: ROLE-002
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-002]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    acceptance:
+      - id: AC-FR-004-01
+        kind: gherkin
+        given: ["a confirmed posting"]
+        when: "the agent reads the record back"
+        then: "the record equals the approved record"
+        tests: [TC-015, TC-016]
+  - id: DR-001
+    type: data
+    statement: "The ERP shall store each invoice record with its supplier, amount and purchase order number."
+    ears: ubiquitous
+    actor: ROLE-003
+    priority: must
+    needs: [NEED-001]
+    sources: [CLM-003]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    pii_class: confidential
+    retention: 7 years
+    residency: client region
+    acceptance:
+      - id: AC-DR-001-01
+        kind: gherkin
+        given: ["a posted invoice"]
+        when: "the record is stored"
+        then: "it holds supplier, amount and PO number"
+        tests: [TC-017, TC-018]
+  - id: NFR-001
+    type: nfr
+    statement: "The Intake Agent shall complete extraction within 60 seconds of receipt for 95 percent of invoices."
+    ears: ubiquitous
+    actor: ROLE-002
+    priority: should
+    needs: [NEED-001]
+    sources: [CLM-001]
+    tag: DOC
+    commitment: requirement
+    verification: test
+    status: draft
+    acceptance:
+      - id: AC-NFR-001-01
+        kind: metric
+        metric: {metric: extraction time, operator: '<=', target: 60, unit: seconds at the 95th percentile, method: agent run logs}
+        tests: [TC-019, TC-020]
+raci:
+  - {activity: PS-001, R: [ROLE-003], A: ROLE-001, C: [], I: []}
+  - {activity: PS-002, R: [ROLE-002], A: ROLE-001, C: [], I: []}
+  - {activity: PS-003, R: [ROLE-002], A: ROLE-001, C: [], I: []}
+  - {activity: PS-004, R: [ROLE-001], A: ROLE-001, C: [], I: []}
+  - {activity: PS-005, R: [ROLE-004], A: ROLE-001, C: [], I: []}
+  - {activity: PS-006, R: [ROLE-002], A: ROLE-001, C: [], I: []}
+  - {activity: PS-007, R: [ROLE-002], A: ROLE-001, C: [], I: []}
+  - {activity: PS-008, R: [ROLE-001], A: ROLE-001, C: [], I: []}
+permissions:
+  - {role: ROLE-002, object: DR-001, rights: RU, enforced_by: connector scope on the ERP service account}
+decisions:
+  - id: DT-01
+    name: Match outcome
+    hit_policy: first
+    inputs: [amount difference]
+    outputs: [route]
+    rules:
+      - {when: "amount difference = 0", then: "route to approval", source: CLM-002}
+      - {when: "amount difference != 0", then: "route to the AP Clerk", source: CLM-002}
+tests:
+  - {id: TC-001, ac: [AC-FR-001-01], polarity: positive, stratum: happy, input: "an invoice in the ERP", expected: "the intake queue holds the invoice document", status: not-run, passes: false, evidence: null}
+  - {id: TC-002, ac: [AC-FR-001-01], polarity: negative, stratum: edge, input: "an invoice with no document", expected: "the intake queue stays empty and an error is logged", status: not-run, passes: false, evidence: null}
+  - {id: TC-003, ac: [AC-AG-001-01], polarity: positive, stratum: happy, input: "a readable invoice PDF", expected: "the supplier, amount and PO number match the source", status: not-run, passes: false, evidence: null}
+  - {id: TC-004, ac: [AC-AG-001-01], polarity: negative, stratum: adversarial, input: "an unreadable invoice PDF", expected: "the agent escalates to the Process owner and extracts nothing", status: not-run, passes: false, evidence: null}
+  - {id: TC-005, ac: [AC-FR-002-01], polarity: positive, stratum: happy, input: "an extracted amount of 100.00 and a PO amount of 100.00", expected: "the result is match", status: not-run, passes: false, evidence: null}
+  - {id: TC-006, ac: [AC-FR-002-01], polarity: negative, stratum: edge, input: "an extracted amount of 100.00 and a PO amount of 90.00", expected: "the result is mismatch", status: not-run, passes: false, evidence: null}
+  - {id: TC-007, ac: [AC-HC-001-01], polarity: positive, stratum: happy, input: "a matched invoice", expected: "an approval receipt is stored", status: not-run, passes: false, evidence: null}
+  - {id: TC-008, ac: [AC-HC-001-01], polarity: negative, stratum: edge, input: "a matched invoice", expected: "the invoice routes to the AP Clerk and nothing is posted", status: not-run, passes: false, evidence: null}
+  - {id: TC-009, ac: [AC-FR-003-01], polarity: positive, stratum: happy, input: "a mismatched invoice", expected: "the case is closed with a reason", status: not-run, passes: false, evidence: null}
+  - {id: TC-010, ac: [AC-FR-003-01], polarity: negative, stratum: edge, input: "a mismatched invoice", expected: "the case is escalated to the Process owner", status: not-run, passes: false, evidence: null}
+  - {id: TC-011, ac: [AC-AG-002-01], polarity: positive, stratum: happy, input: "an approved posting", expected: "the ERP returns a document number", status: not-run, passes: false, evidence: null}
+  - {id: TC-012, ac: [AC-AG-002-01], polarity: negative, stratum: adversarial, input: "a posting without approval", expected: "the agent refuses and escalates", status: not-run, passes: false, evidence: null}
+  - {id: TC-013, ac: [AC-IR-001-01], polarity: positive, stratum: happy, input: "a posting for one PO line", expected: "the ERP creates one document", status: not-run, passes: false, evidence: null}
+  - {id: TC-014, ac: [AC-IR-001-01], polarity: negative, stratum: edge, input: "a second posting for the same PO line", expected: "the ERP rejects it", status: not-run, passes: false, evidence: null}
+  - {id: TC-015, ac: [AC-FR-004-01], polarity: positive, stratum: happy, input: "a confirmed posting", expected: "the record equals the approved record", status: not-run, passes: false, evidence: null}
+  - {id: TC-016, ac: [AC-FR-004-01], polarity: negative, stratum: edge, input: "a confirmed posting with a changed amount", expected: "the agent raises a discrepancy", status: not-run, passes: false, evidence: null}
+  - {id: TC-017, ac: [AC-DR-001-01], polarity: positive, stratum: happy, input: "a posted invoice", expected: "it holds supplier, amount and PO number", status: not-run, passes: false, evidence: null}
+  - {id: TC-018, ac: [AC-DR-001-01], polarity: negative, stratum: edge, input: "an invoice without a PO number", expected: "the ERP rejects the record", status: not-run, passes: false, evidence: null}
+  - {id: TC-019, ac: [AC-NFR-001-01], polarity: positive, stratum: happy, input: "invoice batch of 100", expected: "95 of 100 within 60 seconds", status: not-run, passes: false, evidence: null}
+  - {id: TC-020, ac: [AC-NFR-001-01], polarity: negative, stratum: edge, input: "batch with 10 oversize PDFs", expected: "breach is logged", status: not-run, passes: false, evidence: null}
+risks:
+  - {id: RSK-010, statement: Matching picks the wrong purchase order, owner: ROLE-001, trigger: two open POs for one supplier, mitigation: route to the AP Clerk when more than one PO matches}
+assumptions:
+  - {id: ASM-010, statement: Most invoices carry a PO number, owner: ROLE-001, validation: count PO numbers on a sample of 100 invoices, risk: RSK-010}
+decisions_log: []
+open_questions: []
+waivers: []
+signoff: []
