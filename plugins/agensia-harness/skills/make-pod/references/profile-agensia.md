@@ -77,7 +77,7 @@ Use these to check the design before non-production configuration; they do not p
 5. **Hierarchy form (Step 4).** Values cover the eight generated sections: Identity, Audience, Voice and Tone, Response Format and Depth, Authority and Boundaries, Escalation, Guardrails, Skills (talent names).
 6. **Decision routing.** Name the human request and durable receipt for ordinary review. For a required calculated choice, define options, constraints, approved policy and approver; verify native Desk solve/result and return to the originating Workflow. A flag, green tick or chat arithmetic does not pass that gate. Do not promise results or enforcement until observed.
 
-Use the [Decision Desk comparison](decision-desk.md) at G4. Carry the parameter list, conditions, evidence, preference rules and human checkpoint into the [review form](../assets/template-decision-review.md). Test a failed condition, unknown evidence and changed inputs before relying on the result.
+For each outcome detected as a [Decision Pod](decision-pod.md), write the standing rules in the [decision SOP](../assets/template-decision-sop.md) and add it to that outcome’s ontology group. Use the [Decision Desk comparison](decision-desk.md) at G4. Carry the parameter list, conditions, evidence, preference rules and human checkpoint into the [review form](../assets/template-decision-review.md). Test a failed condition, unknown evidence and changed inputs before relying on the result.
 
 ## Optional compliance
 

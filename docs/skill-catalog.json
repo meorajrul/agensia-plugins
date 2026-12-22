@@ -23,10 +23,10 @@
     "plugin": "agensia-harness",
     "name": "make-pod",
     "path": "plugins/agensia-harness/skills/make-pod/SKILL.md",
-    "description": "Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.",
+    "description": "Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.",
     "task": "Design or review an assistant",
     "result": "Instructions, permissions, approval steps and test cases",
-    "sha256": "1a7149a9637b7fc53e835eee52c49a96f6648e9eb1148e547291d97a0dd145d9",
+    "sha256": "5e97e6af95a8d6e18f03798d429146caac0e7a7d0a6b8856627c47537d4f38f8",
     "shared_scripts_sha256": null
   }
 ]
