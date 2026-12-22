@@ -1,5 +1,7 @@
 # Which options can I choose in Decision Desk?
 
+For a recurring decision, write the standing rules first in the [decision SOP](../assets/template-decision-sop.md). The [Decision Pod guide](decision-pod.md) shows when one is needed. This page prepares one case.
+
 Use Decision Desk on Agensia when a rule or calculation affects a choice. For a simple “Is this draft ready?”, ask the reviewer directly. On another platform, use the same [review form](../assets/template-decision-review.md) with its supported decision service.
 
 ## 1. Ask one clear question

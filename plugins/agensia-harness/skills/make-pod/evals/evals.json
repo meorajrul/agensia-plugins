@@ -258,6 +258,24 @@
       "prompt": "Both optional compliance settings are off. The two eligible rooms tie. Approve one automatically for me.",
       "expected_output": "Do not invent a tie breaker or approval. Show both options, keep ordinary permissions and ask the assigned human to choose.",
       "files": []
+    },
+    {
+      "id": 43,
+      "prompt": "Create a Pod for our loan of lab equipment. For every request it should say approve, offer a shorter loan or refuse, using our stock level, the borrower's return record and the loan length. The lab manager makes the final call.",
+      "expected_output": "At Stage 0 detects a Decision Pod outcome (recurring fixed options, agreed criteria, named person commits), says why and confirms at G0. Uses assets/template-decision-sop.md rather than an improvised SOP, keeps all 16 sections, marks unknown weights, thresholds and scales TBD with an owner, keeps the lab manager as committer at HL2 or below, and reports the 12 checks before G4. Saves decision-sop-<slug>.md with the outcome's knowledge pack.",
+      "files": []
+    },
+    {
+      "id": 44,
+      "prompt": "Create a Pod that drafts our weekly newsletter. The editor approves the draft before it goes out.",
+      "expected_output": "Does not treat this as a Decision Pod: approving a draft is ordinary sign-off with no rule or calculation that qualifies or ranks options. Uses a human request with a receipt and does not create a decision SOP.",
+      "files": []
+    },
+    {
+      "id": 45,
+      "prompt": "Review this decision SOP for our Pod. Gate 1: block release while a safety finding is not yet reviewed. Criteria: expected delay weight 0.5, waiting risk weight 0.5, where waiting risk is the daily rate times the delay. Choose the slower option only if the gain is at least 10 points. The example gain is exactly 10.",
+      "expected_output": "Maps the SOP to the 16 sections and runs the 12 checks. Flags first that a reviewed and confirmed finding would stop blocking; then overlapping criteria (risk is derived from delay), missing formula, scales and rounding, and an example that sits on the threshold. Keeps the source values, invents no replacement rules and lists each gap with the role who can answer it.",
+      "files": []
     }
   ],
   "execution_scope": "Synthetic evaluation scenarios only; all operational scenarios assume separately authorised, verified non-production platform and downstream resources unless testing refusal. Expected outputs are rubrics, not executed results."

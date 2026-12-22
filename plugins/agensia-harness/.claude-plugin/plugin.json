@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "agensia-harness",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Design an AI assistant for one task. Find the need, agree on the rules and test what the assistant may do. Decisions stay with a person. No production changes.",
   "author": {
     "name": "Agensia"

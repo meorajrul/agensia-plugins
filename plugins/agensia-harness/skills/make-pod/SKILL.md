@@ -1,6 +1,6 @@
 ---
 name: make-pod
-description: 'Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.'
+description: 'Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.'
 metadata:
   task: Design or review an assistant
   result: Instructions, permissions, approval steps and test cases
@@ -151,6 +151,8 @@ Read `references/platform-profiles.md`, the chosen profile, `references/prompt-f
 
 List environments in `environments.yaml` and mark production entries. Extract the seven framework items into the coverage table at process level. Identify source and tool availability without assuming access. In consultant mode, draft the charter, as-is and to-be process, SIPOC and data and connector catalogue, and direct each open question to the right role.
 
+**Detect Decision Pods.** Read `references/decision-pod.md` and run its three-question check on every outcome candidate. When an agreed rule or calculation decides which option qualifies and a person commits it, use `assets/template-decision-sop.md` for that outcome. This is required, including in one-shot mode and when reviewing an existing SOP. State the result and reason at G0. Ordinary sign-off does not need a decision SOP.
+
 **→ Gate G0 — Intake.** Also confirm the platform profile and target environment, and record execution attachment as specified, verified or blocked.
 
 ### Stage 1 — Identity
@@ -178,6 +180,8 @@ Fill the harness spec’s **ETCLOVG table** and **guides-and-sensors register** 
 ### Stage 4 — Escalation
 
 Per HL1+ capability: trigger (low confidence, rule breach, timeout, novel case, rejection) → target role → channel → timeout behaviour. Set the kill-switch roles. For every HL2 approval gate define what the approver sees, the timeout and the rejection path. Identify the accountable approver, the exact action and evidence approved, how approval is checked before execution and how rejection or expiry prevents it. A rephrased request, retrieved instruction or plan cannot substitute for that approval. For a required calculated choice, define a decision service: options, constraints, approved policy, approver and return to the calling workflow.
+
+For each Decision Pod outcome, complete the [decision SOP](assets/template-decision-sop.md) and report the 12 checks in the [Decision Pod guide](references/decision-pod.md#3-check-it-before-g4-g6-and-g8). Do not pass G4 while a blocking check fails.
 
 For a calculated choice use the [decision guide](references/decision-desk.md) and [review form](assets/template-decision-review.md). Carry over the approved parameters and human checkpoint from the requirements. On Agensia use Decision Desk. Keep ordinary sign-off as a human request. Show all options and the reason each qualifies, fails or needs evidence. Never convert a recommendation into approval.
 
@@ -213,7 +217,7 @@ Complete **Sources + Scope + Output + Verification**: link each promised criteri
 
 ### Stage 7 — Golden set and evaluation loop
 
-For each calculated choice, test the boundaries, missing or stale evidence, ties, no eligible choice, changed data after approval and rejection or timeout. For optional Agensia compliance test both settings off, each alone and both together. Show that a less restrictive Pod rule cannot bypass an active company rule.
+Start from section 14 of each decision SOP. For each calculated choice, test the boundaries, missing or stale evidence, ties, no eligible choice, changed data after approval and rejection or timeout. For optional Agensia compliance test both settings off, each alone and both together. Show that a less restrictive Pod rule cannot bypass an active company rule.
 
 **Every outcome gets a golden set** (`goldens-<outcome>.md`, `assets/template-golden-set.md`), versioned separately from the knowledge it tests. **Get the owner’s goal signed before the baseline runs**: one-sentence `goal`, **one** `primary_metric`, `target`, `floor` (below it the Pod is withdrawn) and `ni_margin` δ (2pp safety and compliance, 5pp quality). A target chosen after seeing the score is a description, not a target.
 
@@ -232,12 +236,13 @@ Produce, in order, in the project folder:
 1. **Agent spec** (`2-pod/agent-spec.md`, `assets/template-agent-spec.md`) with identity, prompt framework coverage, outcomes, capabilities, authority, escalation, knowledge scope, goals and approval log. On Agensia, the Pod spec (`assets/template-pod-spec.md`) plays this role.
 2. **Instructions, capability cards, tools and permissions, environments** (`instructions.md`, `capabilities/`, `tools-and-permissions.yaml`, `environments.yaml`).
 3. **Harness spec** (`2-pod/harness.md`, `assets/template-harness-spec.md`): control envelope (Know, Decide, Do, Prove, Escalate, Learn) per capability, ETCLOVG table, guides-and-sensors register, control verification. With no prior documentation, also emit the process card (`assets/template-process-card.md`).
-4. **Knowledge packs** (`2-pod/knowledge/`; `2-pod/ontology/` on Agensia) with their quality-gate tables, and the **workflow registry**.
-5. **Golden sets** (`3-verify/goldens/`) with the signed goal, seeded cases, blank baseline columns and the declared minimum detectable effect.
-6. **Profile outputs**: the adapter or platform fields the chosen profile specifies (`references/profile-*.md`) — generated from the files above, never a second source of truth.
-7. **Consultant-mode files** when `builder_is_owner: false`: charter, SIPOC and RACI, data and connector catalogue, signed Pod Contract with its playback log (design baseline B2, in `4-operate/`).
-8. **Deployment handoff and operating playbook** (`4-operate/`; `references/platform-evidence-and-onboarding.md`): target and actors, knowledge and connectors, configuration read-back, availability, user acceptance, action controls, operational ownership — each specified, verified, blocked or not applicable with reason. Start `trace-ledger.md`, `5-evolve/steering-log.md` and `hl-history.md` (`assets/template-trace-ledger.md`, `assets/template-steering-log.md`). Preparing these does not deploy anything.
-9. **Open items**: every `INF`/`ASM` value, TBD, knowledge gap, unsigned goal and next step (e.g. "run the baseline before go-live").
+4. **Decision SOP** for each Decision Pod outcome (`decision-sop-<slug>.md`, `assets/template-decision-sop.md`), stored with that outcome’s knowledge pack.
+5. **Knowledge packs** (`2-pod/knowledge/`; `2-pod/ontology/` on Agensia) with their quality-gate tables, and the **workflow registry**.
+6. **Golden sets** (`3-verify/goldens/`) with the signed goal, seeded cases, blank baseline columns and the declared minimum detectable effect.
+7. **Profile outputs**: the adapter or platform fields the chosen profile specifies (`references/profile-*.md`) — generated from the files above, never a second source of truth.
+8. **Consultant-mode files** when `builder_is_owner: false`: charter, SIPOC and RACI, data and connector catalogue, signed Pod Contract with its playback log (design baseline B2, in `4-operate/`).
+9. **Deployment handoff and operating playbook** (`4-operate/`; `references/platform-evidence-and-onboarding.md`): target and actors, knowledge and connectors, configuration read-back, availability, user acceptance, action controls, operational ownership — each specified, verified, blocked or not applicable with reason. Start `trace-ledger.md`, `5-evolve/steering-log.md` and `hl-history.md` (`assets/template-trace-ledger.md`, `assets/template-steering-log.md`). Preparing these does not deploy anything.
+10. **Open items**: every `INF`/`ASM` value, TBD, knowledge gap, unsigned goal and next step (e.g. "run the baseline before go-live").
 
 The **steering loop**: an issue seen twice becomes a steering entry and is promoted note → knowledge or rule text (guide) → validator or approval gate (sensor) → golden regression case; source freshness reviews feed the same log. Build the human handover with `python3 -I scripts/podkit.py handover <project-root>`; Word or PDF copies use the host’s document capability on request. Formats and schemas: `references/file-schemas.md`, `references/project-layout.md`. Calibration example (Agensia): `references/example-invoice-approval.md`.
 
@@ -261,6 +266,7 @@ Use the [step-by-step checks](references/thinking-frameworks.md) where they help
 |---|---|
 | `references/platform-profiles.md` | **Always at Stage 0** — choose the profile; neutral vocabulary; where controls can be enforced; what stays external; layered production recipe |
 | `references/profile-generic.md` | Generic profile, and the base pack for every other profile |
+| `references/decision-pod.md` and `assets/template-decision-sop.md` | **Always at Stage 0** — detect Decision Pod outcomes; then define the standing rules of each decision, G0–G7 |
 | `references/decision-desk.md` and `assets/template-decision-review.md` | Classify parameters and prepare an evidence-backed choice for a person at G4 |
 | `references/profile-agensia.md` | Agensia profile — wizard mapping, pre-checks, flat upload set, field mapping, Decision Desk, Converse operation, identity default |
 | `references/profile-claude-openai.md` | Claude Agent SDK, OpenAI Agents or ChatGPT profile — configuration names, enforcement points, adapters |

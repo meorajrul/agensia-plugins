@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 156feb7bc9e08fd2bd83273e7defc9bc76ebcb48bcb24ab665fce5f6f084ac7a -->
+<!-- catalog 29fe5b9eb0a383a7341de1dba322df4399eb00a39d8cbb4ac460e6a9fe956d00 -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -44,7 +44,9 @@ Ordinary sign-off goes straight to the reviewer. Use **Decision Desk** when an a
 | What could go wrong? | Show uncertainty, who is affected and whether the action can be undone. |
 | Who decides? | Show the evidence and trade-offs. Wait for the assigned person to choose, decline or ask for more information. |
 
-[A worked comparison](skills/make-pod/references/decision-desk.md) · [Blank review form](skills/make-pod/assets/template-decision-review.md) · [Thinking frameworks](skills/make-pod/references/thinking-frameworks.md)
+For a choice that comes up repeatedly, `make-pod` recognises a **Decision Pod** and writes a decision SOP. It covers the options, gates, calculation, authority, exceptions, tests and monitoring. The review form then records each case.
+
+[How a Decision Pod is recognised](skills/make-pod/references/decision-pod.md) · [Decision SOP template](skills/make-pod/assets/template-decision-sop.md) · [A worked comparison](skills/make-pod/references/decision-desk.md) · [Blank review form](skills/make-pod/assets/template-decision-review.md) · [Thinking frameworks](skills/make-pod/references/thinking-frameworks.md)
 
 ### Optional Agensia compliance
 
