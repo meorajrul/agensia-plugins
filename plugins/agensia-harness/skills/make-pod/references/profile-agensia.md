@@ -43,6 +43,7 @@ P2A design convention on Agensia: **Outcome #n ↔ Talent #n ↔ Sub-role #n**, 
 | `talent-operation-framework.md` | Stage 2 and G5/G6 — specialist and coordinator Talent sections |
 | `ontology-design.md` | Always at Stage 6 |
 | `workflow-execution-contract.md` | G0, G6, G8 for repeatable or decision-bearing work |
+| `write-relay-pattern.md` | G0, G3, G6, G8 — write-path preflight, payload contracts and the write relay fallback (ERP task-queue example in `example-erp-write-relay.md`) |
 | `converse-operating-process.md`, `converse-prompt-playbook.md` | G0, G8 and when revising a deployed process |
 | `configuration-verification.md` | Revising or scoring configurations |
 | `case-operations-contract.md` | Database-backed case work |
@@ -76,6 +77,7 @@ Use these to check the design before non-production configuration; they do not p
 4. **Talent form (Step 3).** Name = a capability. Description starts **"Use when …"** and lists the trigger situations and phrases, so routing picks it when a user just asks. Operation = purpose, required inputs (ask if missing), rule tables, steps, exact output template, escalation, exclusions. A visual output names the Composer chart or layout to render.
 5. **Hierarchy form (Step 4).** Values cover the eight generated sections: Identity, Audience, Voice and Tone, Response Format and Depth, Authority and Boundaries, Escalation, Guardrails, Skills (talent names).
 6. **Decision routing.** Name the human request and durable receipt for ordinary review. For a required calculated choice, define options, constraints, approved policy and approver; verify native Desk solve/result and return to the originating Workflow. A flag, green tick or chat arithmetic does not pass that gate. Do not promise results or enforcement until observed.
+7. **Write-path preflight.** For every write task, name the target record type, operation and connector action, and confirm the action can write that record type: a read action does not imply a write action. If the action is absent, mark the write blocked with the missing prerequisite or declare an owner-approved write relay (`write-relay-pattern.md`); never substitute another record type or chat. Also confirm the saved task kind matches its output form — text in chat uses a text/analysis kind, a generated file needs a bound template version.
 
 For each outcome detected as a [Decision Pod](decision-pod.md), write the standing rules in the [decision SOP](../assets/template-decision-sop.md) and add it to that outcome’s ontology group. Use the [Decision Desk comparison](decision-desk.md) at G4. Carry the parameter list, conditions, evidence, preference rules and human checkpoint into the [review form](../assets/template-decision-review.md). Test a failed condition, unknown evidence and changed inputs before relying on the result.
 

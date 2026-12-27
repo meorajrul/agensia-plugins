@@ -9,12 +9,13 @@ The lifecycle is platform-neutral. Platform specifics live in make-pod's platfor
 - 1. Agent = model + harness
 - 2. Six phases, one loop
 - 3. Phase by phase
-- 4. ETCLOVG: the seven harness layers
-- 5. Guides and sensors
-- 6. The steering loop
-- 7. Metrics that show harness health
-- 8. Anti-patterns
-- 9. Production boundary
+- 4. Pod types and typed outcomes
+- 5. ETCLOVG: the seven harness layers
+- 6. Guides and sensors
+- 7. The steering loop
+- 8. Metrics that show harness health
+- 9. Anti-patterns
+- 10. Production boundary
 
 ## 1. Agent = model + harness
 
@@ -69,13 +70,14 @@ Each phase has explicit artefacts and exit criteria. The chain is recommended, n
 
 - Treat requirements as source code: one canonical `requirements.yaml`, generated human views, stable IDs, one testable "shall" per requirement, tests for every acceptance criterion, a lint gate and a frozen, fingerprinted baseline.
 - Decide each layer of the harness on paper before building: roles and lanes, process steps, checkpoints, data and integrations, proposed authority, outputs and tests. Requirements describe the need, not a platform: do not name platform features in them.
+- Give every outcome a **Pod type** at R0 (knowledge, decision, workflow, setup, uat, drafting, monitoring or intake), name each Pod after its main outcome and record the Pack main type, its Setup and UAT companions and the typed Pod list in `requirements.yaml`. Create each Pod's type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/` in that type's lint format; `podkit check --scope spec` rules PT001-PT006 flag violations (section 4).
 - Budget the trade-off: richer context, stronger verification and safer environments improve reliability but cost time, tokens and effort. More tools and autonomy raise coverage and also the blast radius.
 
 ### Phase 2 — Build (make-pod G0–G6)
 
 - Build in three reinforcing layers: **constraints** that narrow the solution before the agent acts (knowledge-pack rules, decision tables, permissions), **feedback** whose messages tell the agent how to correct itself (validators, read-back, review notes), and **quality gates** that stop non-compliant work (approval gates, decision-service acceptance, blocking checks; on Agensia `human_request` approvals and Decision Desk acceptance).
 - Guardrails apply to calls **and** responses: block reads and writes outside scope, and keep secrets and restricted data out of what the agent sees.
-- One reusable workflow per repeatable named output.
+- One reusable workflow per repeatable named output. A typed Pack keeps one Setup Pod and one UAT Pod; the UAT Pod carries a separate test set per outcome.
 
 ### Phase 3 — Verify and evaluate (make-pod G7)
 
@@ -89,7 +91,29 @@ Observability is a control surface, not a log. A trace should answer: what did t
 
 Humans steer by improving the harness. Every change is classified against the baseline; every repeated issue becomes a better guide or sensor (section 6). Re-run the golden sets after every model, knowledge, workflow or harness change.
 
-## 4. ETCLOVG: the seven harness layers
+## 4. Pod types and typed outcomes
+
+Every outcome carries one **Pod type**; the Pod is named after its main outcome's type. A Pack ships one **Setup** Pod and one **UAT** Pod alongside the work Pods. Types are set with the owner at spec-pod gate R0.
+
+| Type | Ends with | Highest authority | Notes |
+|---|---|---|---|
+| **Knowledge** | A cited answer, or "not in the sources" | HL0 read only | Answers from approved sources; changes nothing |
+| **Decision** | Options checked against set criteria, with one suggested | HL2 prepares for approval | A named person commits the choice |
+| **Workflow** | One named output, plus a receipt for any change made | HL2 prepares for approval | Same approved steps each time; pauses at checkpoints |
+| **Setup** | A working workspace and a setup record | HL2 prepares for approval | One per Pack; runs at subscription and after settings change |
+| **UAT** | A scored test report with a proposed verdict | HL1 scores and advises | One per Pack; a separate test set per outcome; a named person accepts |
+| **Drafting** | A draft for a person to edit and approve | HL1 advises | Content changes with each request |
+| **Monitoring** | An alert or digest, or "nothing to report" | HL0 read only | Watches agreed limits; never changes records |
+| **Intake** | A sorted, labelled and routed request | HL1 advises | Unsure items go to a person |
+
+`Coordinator` and `Assurance` are reserved for later; they are not accepted by the linter yet.
+
+- **Classify at R0.** Record `pack.pod_type` (one of the five core types), `companions: [setup, uat]`, `main_outcome` and `pack.pods` (each Pod's type, main outcome, outcomes, `hl_cap`, agent role) and every output's `outcome_type`. The full format is in `spec-pod`'s `references/pod-types.md`.
+- **Lint format per type.** A Pod's artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/` and must contain the files and format sections its type requires (for example a Knowledge Pod's source register and answer format, a Decision Pod's SOP and parameters, a Workflow Pod's workflow, template and rules, a UAT Pod's scenario cards and test-set plan). `podkit check --scope spec` rules PT001-PT006 flag missing fields, role or ceiling mismatches, and missing files or sections; A009 flags a missing user matrix and any restricted-data permission outside read-only levels 6-8.
+- **Type ceiling.** A type caps the proposed harness level of its outcomes (knowledge and monitoring HL0; intake, drafting and UAT HL1; workflow, decision and setup HL2). Type never raises authority; make-pod G3 confirms every HL within the ceiling.
+- **Consistency.** For typed outcomes, a case counts as consistent only when all three runs pass; UAT scenario cards and per-outcome test sets seed make-pod G7. When no user matrix is supplied, spec-pod builds a synthetic eight-level access-right-to-role ladder (levels 1-8; restricted information read-only at levels 6-8 only: Head, Director, Superadmin) and labels it proposed.
+
+## 5. ETCLOVG: the seven harness layers
 
 The first four layers are the structural core (where the agent runs, what it can call, what it sees, how work flows). The last three are the control plane (whether it can be inspected, measured and governed). The Components column is platform-neutral; the last column shows the same layer on Agensia.
 
@@ -105,7 +129,7 @@ The first four layers are the structural core (where the agent runs, what it can
 
 A change to one layer is rarely local: a new tool changes what context is needed; a new governance rule changes what counts as done. Record cross-layer impact in the change request.
 
-## 5. Guides and sensors
+## 6. Guides and sensors
 
 Every control is either a **guide** (feedforward: steers before the Pod acts) or a **sensor** (feedback: observes after and lets the Pod or a human correct). Each is either **computational** (deterministic: permission, schema, validator, script) or **inferential** (semantic: review by a person or an evaluator model).
 
@@ -121,7 +145,7 @@ Rules:
 - A prompt rule is a guide, never a control. Anything irreversible, financial, legal, clinical or personal needs a computational sensor or a human gate as well.
 - Watch for **sensor suppression**: a Pod or a person learning to silence a check instead of fixing the cause. Treat a suppressed check as a failure.
 
-## 6. The steering loop
+## 7. The steering loop
 
 ```mermaid
 flowchart LR
@@ -138,7 +162,7 @@ flowchart LR
 
 Also run a recurring freshness review: sources past their review date or effective-to date, and documents that no longer match the saved configuration, become steering entries.
 
-## 7. Metrics that show harness health
+## 8. Metrics that show harness health
 
 | Metric | What it tells you |
 |---|---|
@@ -151,7 +175,7 @@ Also run a recurring freshness review: sources past their review date or effecti
 | Failure attribution | Whether each failure is located in a layer (E, T, C, L, O, V or G) |
 | Cost and latency per case | Where the cost–quality–speed trade-off has landed |
 
-## 8. Anti-patterns
+## 9. Anti-patterns
 
 - **The 1,000-page manual.** One giant instruction or knowledge file. Use a short map and small, single-purpose, versioned sources.
 - **Rules without enforcement.** "Follow the policy" in a prompt is probabilistic. Add the validator, permission or gate.
@@ -161,6 +185,6 @@ Also run a recurring freshness review: sources past their review date or effecti
 - **Trusting generated tests alone.** Add human-like end-to-end checks of the resulting state.
 - **Over-constraining.** Rules so tight that valid work fails. Start narrow, measure, then widen.
 
-## 9. Production boundary
+## 10. Production boundary
 
 These skills never create or push changes to production: on the target platform (Agensia or any other) or any downstream system. Lifecycle phases 2–5 describe design, verification and operation in a verified **non-production** target only; production release is a separate human-controlled process outside the skills. No gate, phase or lifecycle step waives this boundary.

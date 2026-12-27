@@ -448,6 +448,118 @@ class RealTemplateTests(Base):
         self.assertEqual([f['severity'] for f in found['S001']], ['info'])
 
 
+class PodTypeTests(Base):
+    def typed_project(self):
+        import yaml
+        root = self.project()
+        path = self.req(root)
+        d = yaml.safe_load(path.read_text(encoding='utf-8'))
+        d['roles'] += [
+            {'id': 'ROLE-005', 'name': 'Setup Agent', 'kind': 'agent', 'talent': 'Setup Agent'},
+            {'id': 'ROLE-006', 'name': 'UAT Agent', 'kind': 'agent', 'talent': 'UAT Agent'},
+        ]
+        d['pack'].update({
+            'pod_type': 'workflow', 'companions': ['setup', 'uat'], 'main_outcome': 'OUT-01',
+            'pods': [
+                {'slug': 'invoice-workflow', 'name': 'Invoice Workflow Pod', 'pod_type': 'workflow', 'main_outcome': 'OUT-01', 'outcomes': ['OUT-01'], 'hl_cap': 'HL2', 'agent_role': 'ROLE-002', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
+                {'slug': 'setup-pod', 'name': 'Setup Pod', 'pod_type': 'setup', 'main_outcome': 'OUT-02', 'outcomes': ['OUT-02'], 'hl_cap': 'HL2', 'agent_role': 'ROLE-005', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
+                {'slug': 'uat-pod', 'name': 'UAT Pod', 'pod_type': 'uat', 'main_outcome': 'OUT-03', 'outcomes': ['OUT-03'], 'hl_cap': 'HL1', 'agent_role': 'ROLE-006', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
+            ],
+        })
+        d['outputs'][0]['outcome_type'] = 'workflow'
+        d['outputs'][0]['pod'] = 'Invoice Workflow Pod'
+        base_out = {'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing']}
+        d['outputs'].append(dict(base_out, id='OUT-02', name='Setup record', outcome_type='setup', pod='Setup Pod', spec='output-specs.md#out-02'))
+        d['outputs'].append(dict(base_out, id='OUT-03', name='UAT report', outcome_type='uat', pod='UAT Pod', spec='output-specs.md#out-03'))
+        path.write_text(yaml.safe_dump(d, sort_keys=False, allow_unicode=True), encoding='utf-8', newline='\n')
+        art = root / '1-requirements/pod-type-artefacts'
+        wf = art / 'invoice-workflow'
+        wf.mkdir(parents=True, exist_ok=True)
+        (wf / 'workflow-01-invoice.md').write_text('Output: Posted invoice\nStart when: approved invoice\nRequired inputs: supplier, amount\nStep 1 (read): read input\nStep 2 (ask a person): approver approves\nStep 3 (one change): write the record, then read back\nIf an input is missing: stop\nFinished when: read-back matches\n', encoding='utf-8')
+        (wf / 'template-invoice.md').write_text('# Invoice template\n', encoding='utf-8')
+        (wf / 'rules-invoice.md').write_text('# Rules\n', encoding='utf-8')
+        st = art / 'setup-pod'
+        st.mkdir(parents=True, exist_ok=True)
+        (st / 'setup-00-checklist.md').write_text('Ready checklist\n', encoding='utf-8')
+        (st / 'setup-01-settings.md').write_text('Settings\nWorkflow list\nSchedule list\nFirst success\nSetup record\n', encoding='utf-8')
+        (st / 'starter-prompts.md').write_text('Suggested prompts\n', encoding='utf-8')
+        (st / 'sample-data-invoice.md').write_text('Sample data\n', encoding='utf-8')
+        ut = art / 'uat-pod'
+        ut.mkdir(parents=True, exist_ok=True)
+        (ut / 'scenario-01.md').write_text('Scenario card\nExpected: pass\nMust not: invent\n', encoding='utf-8')
+        (ut / 'test-set-plan.md').write_text('Test set\nScoring rules\nPass mark\nVersion record\nAcceptance\nThree runs\n', encoding='utf-8')
+        run('generate', root)
+        return root
+
+    def test_typed_pack_is_clean_for_pt_rules(self):
+        root = self.typed_project()
+        code, found = self.codes(root, 'spec')
+        for c in ('PT001', 'PT002', 'PT003', 'PT004', 'PT005', 'PT006'):
+            self.assertNotIn(c, found, found.get(c))
+
+    def test_pt002_invalid_outcome_type(self):
+        import yaml
+        root = self.typed_project()
+        d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
+        d['outputs'][0]['outcome_type'] = 'mystery'
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        code, found = self.codes(root, 'spec')
+        self.assertIn('PT002', found)
+
+    def test_pt003_missing_uat_companion_pod(self):
+        import yaml
+        root = self.typed_project()
+        d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
+        d['pack']['pods'] = [p for p in d['pack']['pods'] if p['pod_type'] != 'uat']
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        code, found = self.codes(root, 'spec')
+        self.assertIn('PT003', found)
+
+    def test_pt004_hl_cap_above_type_ceiling(self):
+        import yaml
+        root = self.typed_project()
+        d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
+        d['pack']['pods'][2]['hl_cap'] = 'HL2'  # uat ceiling is HL1
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        code, found = self.codes(root, 'spec')
+        self.assertIn('PT004', found)
+
+    def test_pt005_and_pt006_artefact_format(self):
+        root = self.typed_project()
+        (root / '1-requirements/pod-type-artefacts/invoice-workflow/rules-invoice.md').unlink()
+        (root / '1-requirements/pod-type-artefacts/uat-pod/test-set-plan.md').write_text('placeholder\n', encoding='utf-8')
+        code, found = self.codes(root, 'spec')
+        self.assertIn('PT005', found)
+        self.assertIn('PT006', found)
+
+    def test_a009_synthetic_access_ladder_and_restricted_read(self):
+        import yaml
+        root = self.project()
+        d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
+        d['permissions'] = []
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        run('generate', root)
+        self.assertIn('Synthetic access-right ladder', (root / '1-requirements/user-matrix.md').read_text(encoding='utf-8'))
+        code, found = self.codes(root, 'spec')
+        self.assertIn('A009', found)
+        d['permissions'] = [{'role': 'ROLE-004', 'object': 'DR-001', 'rights': 'R', 'enforced_by': 'restricted read'}]
+        for r in d['roles']:
+            if r['id'] == 'ROLE-004':
+                r['access_level'] = 3
+        for q in d['requirements']:
+            if q['id'] == 'DR-001':
+                q['pii_class'] = 'restricted'
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        code, found = self.codes(root, 'spec')
+        self.assertIn('A009', found)
+        for r in d['roles']:
+            if r['id'] == 'ROLE-004':
+                r['access_level'] = 6
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        code, found = self.codes(root, 'spec')
+        self.assertNotIn('A009', found)
+
+
 class BaselineDiffTests(Base):
     def test_baseline_pending_then_finalise_and_refuse_overwrite(self):
         root = self.project()

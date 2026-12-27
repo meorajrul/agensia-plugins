@@ -26,8 +26,25 @@ pack:
   owner_role: ROLE-001                  # accountable human role
   research_index: ../0-research/handoff/research-index.yaml   # or null when there is no Step 1
   baseline: null                        # last baseline version, e.g. 1.0.0
+  # Pod type framework (set at R0; see references/pod-types.md). When any of these fields or outputs[].outcome_type
+  # is set, podkit checks PT001-PT006 and requires each Pod's type artefacts under 1-requirements/pod-type-artefacts/<slug>/.
+  # pod_type: decision                  # core Pack main type: knowledge | decision | workflow | setup | uat
+  # companions: [setup, uat]            # a Pack ships one Setup Pod and one UAT Pod
+  # main_outcome: OUT-01                # lead output; its outcome_type must equal pod_type
+  # pods:
+  #   - slug: supplier-selection        # lower-kebab; folder name under 1-requirements/pod-type-artefacts/
+  #     name: Supplier Selection Pod
+  #     pod_type: decision
+  #     main_outcome: OUT-01
+  #     outcomes: [OUT-01]
+  #     hl_cap: HL2                     # within the type ceiling: knowledge/monitoring HL0; intake/drafting/uat HL1; workflow/decision/setup HL2
+  #     agent_role: ROLE-002
+  #     owner_role: ROLE-001
+  #     audience_roles: [ROLE-003]
 
 # --- Roles: who acts. kind = human | agent | system. Lanes, RACI and permissions use these IDs.
+#     Human roles may add access_level: 1-8 (synthetic access ladder; restricted data is read-only at levels 6-8 only:
+#     Head, Director, Superadmin). When no user matrix or permissions are supplied, podkit generate shows the fallback ladder.
 roles: []
   # - {id: ROLE-001, name: Process owner, kind: human, org: client, description: Owns the process and signs off scope}
   # - {id: ROLE-002, name: Intake Agent, kind: agent, talent: Intake Agent}    # becomes a capability in make-pod (a Talent on Agensia)
@@ -60,8 +77,10 @@ stories: []
 
 # --- Outputs: every named thing the Pod hands to a person or system. binding = contractual
 #     elements; variable = elements that may vary without being a defect.
+#     With the Pod type framework, every output also declares outcome_type (knowledge | decision | workflow | setup |
+#     uat | drafting | monitoring | intake) and the owning pod name when pack.pods is used.
 outputs: []
-  # - {id: OUT-01, name: Exception summary, kind: document, audience: [ROLE-001], binding: [sections, supplier, amount, reasons, citations], variable: [phrasing], spec: output-specs.md#out-01}
+  # - {id: OUT-01, name: Exception summary, kind: document, outcome_type: workflow, pod: Intake and Posting Pod, audience: [ROLE-001], binding: [sections, supplier, amount, reasons, citations], variable: [phrasing], spec: output-specs.md#out-01}
 
 # --- Process: the to-be steps (asis: true marks as-is reference steps). Every non-as-is step
 #     maps to at least one requirement; gateways list >= 2 next entries with labels.
@@ -123,6 +142,8 @@ raci: []
   # - {activity: PS-003, R: [ROLE-002], A: ROLE-001, C: [], I: []}
 
 # --- Permissions: role x object (DR id). rights is a subset of C R U D A X; name the enforcing control.
+#     When no rows are supplied, the user matrix falls back to a synthetic 8-level access-right ladder (proposed - confirm
+#     with the owner; restricted data is read-only at levels 6-8 only: Head, Director, Superadmin) and A009 warns.
 permissions: []
   # - {role: ROLE-002, object: DR-001, rights: R, enforced_by: connector scope is read-only}
 

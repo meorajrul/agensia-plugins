@@ -26,6 +26,7 @@ Use at Stage 2 for the story cards (RP-05). There is **one card per story**, a f
 7. A high-risk or irreversible tool forces an approval step immediately before it.
 8. After a generative step whose quality can be stated as a rubric, add a check (evaluator) step.
 9. Pauses must be durable: a human approval may take hours or days and the case must resume.
+10. Declare each step's output form — chat text, document, record or action — and, for a write step, its write contract: target record type, operation, connector action, payload field map and read-back. A chat-text step uses a text/analysis kind; a document step needs a bound template version; a write whose connector action is missing is marked blocked or routed through a declared write relay.
 
 ## 2. The five task kinds
 
@@ -34,14 +35,14 @@ Use at Stage 2 for the story cards (RP-05). There is **one card per story**, a f
 | Read or extract | `analysis` / `document_intake` | Current content, sources, revision; unavailable inputs stated |
 | Ask a human | `human_request` | Prior read shown; exact allowed replies (approve, edit, reject, respond); durable receipt |
 | Apply labels | `classification` | Allowed values, cardinality, result per unit |
-| Produce a document | `document_template_output` | Bound template version, populated fields, inspected output |
-| Make one write | `erp_action` / `integration_action` | Exact authorised mutation, built-in consent where required, separate read-back |
+| Produce a document | `document_template_output` | Bound template version, populated fields, inspected output; chat-only text uses `analysis` or the platform's text kind, never a document kind without a template |
+| Make one write | `erp_action` / `integration_action` | Exact authorised mutation, built-in consent where required, write-path preflight passed (the connector action can write the target record type or a declared write relay route is used), deterministic payload contract and separate same-run read-back |
 
 Verify in make-pod that the target platform's workflow editor supports each kind; the card records intent, not platform proof.
 
 ## 3. Step fields
 
-Each step is a process step with a `PS-###` ID in the YAML (`process`), so lanes, RACI and the activity table stay consistent with the card. A step that needs a human decision references its checkpoint `HC-###`. Fields: `PS id · name · kind · actor (deterministic | agent:<lane> | human:<role> | external:<system>) · lane · inputs (source, schema, classification) · outputs (schema or output-spec ID) · tools (name, risk low/med/high, reversible y/n) · instructions source (SOP or rule ID) · proposed HL · gate (none | review | approve | approve-edit-reject | respond) · escalation (trigger → role → channel → timeout) · stop rule · on failure (retry n | return to step | hold | escalate) · evidence · maps to requirement and AC · tests (TC-###)`.
+Each step is a process step with a `PS-###` ID in the YAML (`process`), so lanes, RACI and the activity table stay consistent with the card. A step that needs a human decision references its checkpoint `HC-###`. Fields: `PS id · name · kind · output form (chat text | document | record | action) · actor (deterministic | agent:<lane> | human:<role> | external:<system>) · lane · inputs (source, schema, classification) · outputs (schema or output-spec ID) · tools (name, risk low/med/high, reversible y/n) · instructions source (SOP or rule ID) · proposed HL · gate (none | review | approve | approve-edit-reject | respond) · escalation (trigger → role → channel → timeout) · stop rule · on failure (retry n | return to step | hold | escalate) · evidence · maps to requirement and AC · tests (TC-###)`. Write steps also state their write contract: target record type, operation, connector action, payload fields with type/source/null rule/defaults, receipt and read-back task. Connector-reading analysis steps state their tool budget: maximum calls and the keyed query to use first.
 
 ## 4. Proposed authority per step
 
@@ -109,3 +110,13 @@ Keep the shortest pattern that meets the acceptance rules. Complexity is a cost,
 | Future workflow | `WF-###` | Assigned by make-pod in its Workflow registry |
 
 The card ends with a line "Future Workflow: WF-### (assigned in make-pod)". make-pod's registry lists the story as `ST-###` and keeps its own task IDs (`WF-###-T#`); the baseline card is not edited there. Each card includes a small Mermaid flow of its steps (green for agent steps, amber hexagon for the checkpoint, both outcomes drawn).
+
+## 11. State, date and role conventions
+
+Keep these identical across the PRD, FDS, role matrix, story cards, requirements and knowledge packs; make-pod repeats them in task text.
+
+- **State model.** One stage-transition matrix per record type: exact stage names, allowed transitions and who causes each. Workflow task text and stored decision values use those names, not synonyms or near-matches. A workflow does not advance a state it was not given; state moves that belong to a human role are recorded as that role's action or blocked.
+- **Decision values.** List the exact allowed reply strings and the exact stored value for each (case, spacing and spelling included); the stored value is part of the output contract and the tests.
+- **Dates and times.** Choose one convention: UTC or a named business timezone. State it wherever dates are captured or displayed; store consistently; a reported business date and a stored UTC timestamp may differ by a day. Tests check the boundary.
+- **Roles and segregation.** Operator and approver at a checkpoint are distinct human roles. A single person playing both in a rehearsal is labelled non-production rehearsal and is never counted as segregation-of-duties evidence.
+- **Tenant and mode.** Record the tenant/company and rehearsal-versus-actual mode fields that every write must carry; the design states that they are forced or validated, not chosen by the agent.

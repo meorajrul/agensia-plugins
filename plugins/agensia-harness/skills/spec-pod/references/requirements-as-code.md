@@ -59,17 +59,17 @@ Requirement ID prefix follows `type`: functional FR · agent AG · checkpoint HC
 | Section | What it holds | Notes |
 |---|---|---|
 | `schema` | `agensia-requirements/1` | |
-| `pack` | key, doc_prefix, title, semver version, status, tier, owner_role, research_index, baseline | `-draft` suffix until baselined; owner is a role |
-| `roles` | id, name, kind, org, description; agents add `talent` (the key is a stable code: the capability name, a Talent on Agensia) | The only place role names are defined; lanes, RACI and permissions repeat them exactly |
+| `pack` | key, doc_prefix, title, semver version, status, tier, owner_role, research_index, baseline; with the Pod type framework: `pod_type` (core type), `companions: [setup, uat]`, `main_outcome`, `pods` | `-draft` suffix until baselined; owner is a role; Pod type fields turn on PT001–PT006 (see `references/pod-types.md`) |
+| `roles` | id, name, kind, org, description; agents add `talent` (the key is a stable code: the capability name, a Talent on Agensia); human roles may add `access_level` 1–8 for the synthetic access ladder | The only place role names are defined; lanes, RACI and permissions repeat them exactly |
 | `needs` | Needs not already in the research index | Tag every one; an `ASM` need is listed in open items |
 | `kpis` | id, name, kind (primary / secondary / guardrail), baseline, target, floor, unit, timeframe, method, needs | Exactly one primary, at least one guardrail |
 | `scope` | `in`, `out` (OOS items with reason and optional revisit), `unchanged` | Exclusions protect scope more than inclusions |
 | `epics`, `stories` | Grouping and the story record | The story card is `stories/st-###.md` |
-| `outputs` | Named outputs with audience, `binding` and `variable` elements, spec anchor | Binding = contractual structure; variable = normal variation |
+| `outputs` | Named outputs with audience, `binding` and `variable` elements, spec anchor; with the Pod type framework: `outcome_type` (knowledge, decision, workflow, setup, uat, drafting, monitoring, intake) and `pod` (owning Pod name) | Binding = contractual structure; variable = normal variation |
 | `process` | To-be steps (and as-is steps with `asis: true`) | Lane is a ROLE ID; `hl_status` is always `proposed`; gateways have two or more `next` entries |
 | `requirements` | Statement, type, EARS pattern, actor, priority, provenance, verification, status, acceptance criteria | Extra fields by type below |
 | `raci` | activity (PS id), R, A, C, I | One human A per row |
-| `permissions` | role, object, rights (subset of C R U D A X), `enforced_by` | Control named, not just asserted |
+| `permissions` | role, object, rights (subset of C R U D A X), `enforced_by` | Control named, not just asserted; when empty, the user matrix falls back to the synthetic 8-level access-right ladder and A009 warns |
 | `decisions` | Decision tables with hit policy and rules | Rules cite a source |
 | `tests` | id, ac, polarity, stratum, input, expected, status, passes, evidence | Seeds the make-pod golden set |
 | `risks`, `assumptions`, `decisions_log`, `open_questions` | RSK, ASM, DEC, OQ | Owners and triggers are mandatory |
@@ -221,6 +221,20 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess. The tool never prints "pa
 | A006 | A RACI row has no A, more than one A, an A that is not human, or an agent as A | Name exactly one human A |
 | A007 | A step or AG is not `hl_status: proposed` | Set it back; authority is decided at make-pod G3 |
 | A008 | Incomplete comparison, unknown parameter class, unsafe missing-data rule or invalid human checkpoint | Correct the review and rerun generate and check |
+| A009 | No permission rows when human roles exist (synthetic access ladder applies), an `access_level` is outside 1-8, or a restricted-data object grants anything other than read-only R to a level below 6 | Assign human roles levels 1-8; keep restricted data read-only for levels 6-8 only (Head, Director, Superadmin); confirm the synthetic ladder |
+
+### Pod types (PT)
+
+Active when the pack declares `pack.pod_type`, `pack.companions`, `pack.main_outcome`, `pack.pods` or any `outputs[].outcome_type`. Format details and the required files per type: `references/pod-types.md`.
+
+| Code | Meaning | How to fix |
+|---|---|---|
+| PT001 | `pack.pod_type` is not a core type, `companions` is not `[setup, uat]`, or `main_outcome` is missing or its type differs from `pod_type` | Set the Pack main type, companions and lead outcome consistently |
+| PT002 | An output has no valid `outcome_type` | Use knowledge, decision, workflow, setup, uat, drafting, monitoring or intake |
+| PT003 | `pack.pods` is malformed, names/slugs repeat, an output is unassigned or duplicated, roles do not resolve, or the Pack does not have exactly one setup and one uat Pod | Fix the Pod fields and assignments in `pack.pods` |
+| PT004 | A Pod `hl_cap` exceeds its type ceiling or falls below an owned outcome's ceiling, or an agent's `autonomy` exceeds its Pod cap | Keep `hl_cap` within the main type ceiling and at least the highest owned-outcome ceiling; lower autonomy |
+| PT005 | Required files for a Pod's type are missing from `1-requirements/pod-type-artefacts/<pod-slug>/` | Add the files listed for that type in `references/pod-types.md` |
+| PT006 | The type artefact set does not cover the required format sections | Add the named sections to the Pod's type files |
 
 ### Visual (V)
 

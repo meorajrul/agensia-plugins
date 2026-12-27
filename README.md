@@ -12,7 +12,7 @@ Agensia Harness helps you answer both questions before you connect an assistant 
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 29fe5b9eb0a383a7341de1dba322df4399eb00a39d8cbb4ac460e6a9fe956d00 -->
+<!-- catalog 9dddda9d677ab4c8524b046d8cb18cef1cf77fa7d25f9d13e1c59163f4e48395 -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information. [Install the plugin or one skill](docs/INSTALL.md), then describe one example in your own words.
@@ -34,6 +34,12 @@ Suppose you need a room for **12 people at 10 am**. It must be available and big
 For a decision you make again and again, `make-pod` writes the rules once in a [decision SOP](plugins/agensia-harness/skills/make-pod/assets/template-decision-sop.md).
 
 [See the decision guide and worked example](plugins/agensia-harness/skills/make-pod/references/decision-desk.md) · [Use a blank decision form](plugins/agensia-harness/skills/make-pod/assets/template-decision-review.md)
+
+## Pod types
+
+In `spec-pod` every outcome gets one type: Knowledge, Decision, Workflow, Setup, UAT, Drafting, Monitoring or Intake. The Pod is named after its main type, and a Pack includes one Setup Pod and one UAT Pod. The type sets the highest authority an outcome may ask for (knowledge and monitoring read only; intake, drafting and UAT advise; workflow, decision and setup prepare actions for a person to approve) and the files each Pod must carry. `podkit check` flags missing type details, ceiling mismatches and missing type files or format sections.
+
+[Pod types and typed outcomes](plugins/agensia-harness/skills/spec-pod/references/pod-types.md)
 
 ## Optional Agensia compliance rules
 

@@ -72,6 +72,23 @@ Rules:
 - Separation of duties: the role that prepares may not approve the same instance.
 - Read permission is not data-handling permission: record separately whether content is copied, cached, logged or retained (FDS §9).
 
+### Synthetic access-right ladder when no user matrix is supplied
+
+If intake has no user matrix, role-permission rows or access listing, build this **synthetic**, proposed ladder, map each human role to a level with `access_level: 1-8` in `roles`, and confirm it with the owner before R3. Mark it "proposed - confirm". Do not block intake waiting for a matrix the client does not have; do not present the ladder as the client's policy.
+
+| Level | Typical role band | None / public | Internal | Confidential | Restricted (read-only, limited) |
+|---|---|---|---|---|---|
+| 1 | Associate / viewer | R | - | - | - |
+| 2 | Operator | CRU | R | - | - |
+| 3 | Senior operator | CRU | CRU | R | - |
+| 4 | Team lead / supervisor | CRUD | CRU | R | - |
+| 5 | Manager | CRUD | CRUD | CRU (approval-gated) | - |
+| 6 | Head of function | CRUD | CRUD | CRUA | R (limited, need-to-know, logged) |
+| 7 | Director | CRUD | CRUD | CRUDA | R (limited, need-to-know, logged) |
+| 8 | Superadmin / owner | CRUDAX | CRUDAX | CRUDAX | R (limited, break-glass, logged) |
+
+Restricted information (data requirements with `pii_class: restricted`) is readable only at levels 6–8 — Head of function, Director, Superadmin — and only read-only (R), limited to the fields needed, need-to-know, with access logged; no create, update, delete, approve or execute on restricted data by default. A009 checks an explicit `access_level` and restricted-object permission row; when no permission rows exist it warns and `podkit generate` prints the fallback ladder and unassigned human roles in the user matrix.
+
 ## 6. The user-matrix volume
 
 `user-matrix.md` (RP-02) holds, in order: persona cards, role catalogue (generated `role-catalogue`), the role and authority diagram D6 (generated `authority`: roles against capabilities with RACI letters and the proposed HL, human and agent visibly distinct), RACI, permissions, segregation-of-duties checks, and the role-binding note. Roles are functions, not people: the source that maps roles to current holders is created in make-pod (role-binding); the spec only fixes the roles.

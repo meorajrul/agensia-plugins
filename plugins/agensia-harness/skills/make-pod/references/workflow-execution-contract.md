@@ -16,6 +16,7 @@ Use at G0/G6/G8 for repeatable or decision-bearing work. Pair with the [operatin
 - 8. Acceptance and documentation evidence
 - 8. Lifecycle and recovery acceptance
 - 9. Workflow registry as code
+- 10. Write-path preflight, output forms and payload contracts
 
 ## 1. Allocate work before configuring it
 
@@ -46,8 +47,8 @@ Use a short linear chain of single-purpose tasks. These kinds are the recorded c
 | Read/extract | analysis / document_intake | Current content, sources, revision and explicit unavailable inputs |
 | Ask a human | human_request | Prior read presented; exact allowed reply and durable human receipt |
 | Apply labels | classification | Concrete allowed values, cardinality and result per intended unit |
-| Produce a document | document_template_output | Retrieved template, populated fields and inspected output |
-| Make one write | erp_action / integration_action | Exact authorised mutation, built-in consent where required and separate read-back |
+| Produce a document | document_template_output | Bound template version, populated fields and inspected output; chat-only text uses an analysis/text task, never a document task without a template |
+| Make one write | erp_action / integration_action | Exact authorised mutation, built-in consent where required, passed write-path preflight, deterministic payload contract and separate same-run read-back (section 10) |
 
 Task template, ideally fewer than ten lines:
 
@@ -58,9 +59,13 @@ Source: [selected Pod and independently bound procedure/template version].
 Output: [schema/document; units/cardinality/allowed labels].
 Human reply: [exact requested decision, or not applicable].
 Completion: [observed result/receipt and next actor; failure owner].
+Write contract: [target record type, operation, action and field map — write tasks only].
+Budget: [maximum tool calls and the keyed query to use first — connector-reading steps only].
 ```
 
 Read before every human question. Use one write per action task followed by a read-back task. Connector action consent and substantive human decisions are distinct; do not insert duplicate case approvals around the same write. Put shared constraints in the Workflow description/procedure. Never embed if/then branching scripts or repeated HOLD walls inside tasks. Define preconditions and supported native gates; text cannot enforce stopping.
+
+Declare each task's output form and verify it survives save (section 4). A task that should answer in chat uses a text/analysis kind and states its format; `document_template_output` is used only with a bound template version, because a document task with no template can fail at runtime instead of returning text. For connector-reading analysis tasks, cap tool calls, query by stable key first and fail with an explicit error when the budget is exhausted or access is denied; never turn a failed or truncated read into an empty result or a no-match answer.
 
 ## 3. Prove the read path before expanding configuration
 
@@ -130,7 +135,7 @@ For generated documents, verify creation, download/open, native saved-file rerea
 
 In a lifecycle project the Workflow definitions live in one machine-readable file, `2-pod/workflows/workflows.yaml` (schema `agensia-workflows/1`; skeleton and a commented example in `assets/template-workflow-registry.yaml`). It is the canonical definition; the Pod spec's execution manifest and acceptance ledger summarise it. It holds design intent only: it does not save, publish or run anything on the platform, and it authorises no connector action.
 
-**Fields per Workflow:** `id` (WF-###), `name` (verb first, names the output), `output` (OUT-##), `stories`, `talent`, `trigger`, `owner_role`, `environment`, `status`, `pod_binding`, `sources` (bare upload filenames), `tasks`, `receipts`, `read_back`, `recovery`, `tests`. Each task has `id` (WF-###-T#), `kind`, `purpose`, `inputs`, `source`, `output`, `human_reply`, `completion`, `hl`, `requirements` and, for a human gate, `checkpoint`.
+**Fields per Workflow:** `id` (WF-###), `name` (verb first, names the output), `output` (OUT-##), `stories`, `talent`, `trigger`, `owner_role`, `environment`, `status`, `pod_binding`, `sources` (bare upload filenames), `tasks`, `receipts`, `read_back`, `recovery`, `tests`. Each task has `id` (WF-###-T#), `kind`, `purpose`, `inputs`, `source`, `output`, `human_reply`, `completion`, `hl`, `requirements` and, for a human gate, `checkpoint`. Write tasks add `write_contract` (target record type, operation, action, field map, receipt) or are marked `blocked` with the missing action; connector-reading tasks add `budget` (call cap and keyed query); tasks whose output could be mistaken for a document record `output_form` (chat text, document, record or action).
 
 **Derivation from spec-pod story cards:**
 
@@ -142,4 +147,16 @@ In a lifecycle project the Workflow definitions live in one machine-readable fil
 
 **Status ladder:** `specified` (designed, not saved) → `saved` (definition saved in the verified non-production target, then reopened and inspected as in section 4) → `verified` (observed run, gate and read-back evidence per sections 3–8) or `blocked` (target unknown, capability unavailable or check failed). Do not skip a step or move a status on narrative alone. `pod_binding` follows the same specified, verified or blocked logic and is checked separately from the definition.
 
-**Check:** run `python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod`. It resolves every Workflow reference to outputs, stories, requirements, checkpoints and tests (P001), checks the human-request and read-back rule for writes (P002) and warns for a repeatable output with no Workflow (P004). A clean check is not approval and does not prove the platform behaves as specified.
+**Check:** run `python3 -I <skill-dir>/scripts/podkit.py check <project> --scope pod`. It resolves every Workflow reference to outputs, stories, requirements, checkpoints and tests (P001), checks the human-request and read-back rule for writes (P002) and warns for a repeatable output with no Workflow (P004). A clean check is not approval and does not prove the platform behaves as specified. The registry records the write contract for every write task (`write_contract`, or `blocked` with the missing action) and the output form for tasks that can be mistaken for a document.
+
+## 10. Write-path preflight, output forms and payload contracts
+
+Before a workflow is published, settle three questions per write task and record the answers in the registry and acceptance ledger. Full pattern and tests: [write path and write relay](write-relay-pattern.md); a worked ERP task-queue implementation is [the ERP write relay example](example-erp-write-relay.md).
+
+1. **Does the write action exist?** Name the target record type, operation, connector action and acting identity, then check the connector's exposed action catalogue. Reading a record type does not prove a write action for it. If the action is missing, mark the write `blocked` with the missing prerequisite, or adopt a declared fallback — the write relay — approved by the owner. Never substitute another record type, a chat note or an unrelated action, and never let the agent improvise a different write at run time.
+2. **What exactly is written?** One record, one operation, an allowlisted field map with exact keys, types, sources from the confirmed step, blank/null rules and forced defaults (tenant or company, mode, currency). Blank is never zero; separate amounts are never summed; missing fields are omitted or null per the contract. The task text carries the payload skeleton verbatim; the agent fills values, it does not choose them. A write uses the connector's action name and payload contract; a platform confirmation click before the call is execution consent, separate from the substantive human decision at the preceding gate.
+3. **How is the result proven?** Each write returns a receipt (outcome, record identifier, correlation key) and is followed by a read-back task in the same run that compares every confirmed field and reports differences. A failed write leaves no partial record and a Failed receipt; the dependent steps stop.
+
+**Output form:** a task intended to reply in chat is a text/analysis task with a stated format. A task intended to produce a file is a document task with a bound template version. Check the saved task kind after publication setup; do not rely on the title or the authoring intent.
+
+**Write relay:** when the connector only writes standard record types, create a dedicated queue of that standard record in the target tenant, write the payload into it through the connector's supported action, and let a single automation rule validate and apply the payload to the target record, stamp a Processed or Failed result and append a receipt. The rule enforces the target and field allowlist, tenant and mode, required fields and no re-processing; the workflow read-back still verifies the target record. The write relay is a controlled write path owned in the data and connector catalogue, not a prompt workaround.
