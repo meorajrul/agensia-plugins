@@ -13,8 +13,11 @@ What changes for people who use the skills. Newest first.
 **Changed: your checks may report more**
 - P008 now runs on every platform. A write or irreversible tool must name a real `HC-###` checkpoint, an irreversible tool stays at HL2 or lower, and a Workflow may not target production.
 - An empty pack, a key written twice or a file that is not UTF-8 now stops the check with exit code 2.
-- A misspelt or unknown safety value is an error. It used to switch the rule off without a word.
+- A misspelt or unknown safety value in the requirements, tools, environments or Workflow files is an error. It used to switch the rule off without a word.
 - S009 is new: a question marked `blocking: true` now stops a baseline while it is open.
+- A004 can no longer be waived. A checkpoint counts only when it is active, has a human approver, and holds the action when nobody replies.
+- A write in a loop, in an `asis` step or in an unknown task kind is no longer missed.
+- P007 warns about placeholders left in the `2-pod/` files.
 - P002 skips a write only when `irreversible` and `consequential` are both `false`.
 - PT007 warns when a type file differs from its template or still has placeholders. The warning blocks `--strict`.
 - A case passes only if all three runs pass. Earlier text also allowed a majority.
@@ -26,6 +29,7 @@ What changes for people who use the skills. Newest first.
 - `diff` and `baseline --finalise` stop when a saved baseline no longer matches its receipt.
 
 **Fixed: `podkit`**
+- Line ends changed by Git on Windows, and files added by macOS, no longer make a saved baseline look changed.
 - `diff` reports changes to scope, exclusions, Pod types and the access matrix.
 - `baseline` keeps the comments and the approval status in your files.
 - Values that the tool recommends, such as `pii_class: none` and `R (logged)`, are accepted.

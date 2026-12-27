@@ -21,13 +21,13 @@ Then it gives you a summary to confirm or correct:
 | Staff compare three calendars by hand | Notes from two office coordinators | Confirmed |
 | A room must seat everyone | Office Manager | Confirmed |
 | Walking distance matters | One coordinator | Assumption: ask the Office Manager |
-| Room C's seat count is correct | None | Open question |
+| Room C is free at 10 am | None | Open question |
 
 ## 3. `spec-pod` writes rules you can test
 
 | ID | Rule | Test |
 |---|---|---|
-| FR-001 | The Pod shall show only rooms that are free for the whole meeting | A room booked for the last 10 minutes is blocked |
+| FR-001 | The Pod shall block a room that is not free for the whole meeting | A room booked for the last 10 minutes is blocked |
 | FR-002 | The Pod shall block a room with fewer seats than people | 12 people: 12 seats pass, 11 fail |
 | FR-003 | The Pod shall put a room on hold when its seats or availability are unknown | Seats missing: hold, never a guess |
 | FR-004 | The Pod shall list the remaining rooms by walking time | 2 minutes comes before 4 |

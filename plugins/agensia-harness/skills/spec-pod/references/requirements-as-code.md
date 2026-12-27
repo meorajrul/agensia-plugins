@@ -178,7 +178,7 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess (for example an empty pack
 | S005 | A required section heading is missing from the PRD, FDS or user matrix | Restore the heading from the template |
 | S006 | A GENERATED block differs from a fresh rebuild | Run `generate`; edit the YAML rather than the block |
 | S007 | A placeholder (`TBD`, `TODO`, `<…>`, `[NEEDS CLARIFICATION`) is outside the open questions | Resolve it or move it to `open_questions` |
-| S008 | A waiver names a non-waivable rule (A001, A002, A006, A008, T010); the waiver is ignored — error at `--strict` | Remove the waiver and fix the finding |
+| S008 | A waiver names a non-waivable rule (A001, A002, A004, A006, A008, T010); the waiver is ignored — error at `--strict` | Remove the waiver and fix the finding |
 | S009 | A question marked `blocking: true` is still open. Warning in a draft, error with `--strict`, so it stops the baseline | Record the owner's answer and set `status: answered` |
 
 ### Requirement quality (Q)
@@ -217,7 +217,7 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess (for example an empty pack
 | A001 | An AG lacks autonomy, tools or data, or escalation; autonomy above HL2 when irreversible or consequential; any item above HL2 | Complete the fields; cap at HL2 (a new Pod launches at HL0–HL2) |
 | A002 | A write-capable IR or irreversible AG has no earlier HC in the process and no read-back | Add the checkpoint before the write and a read-back step or criterion |
 | A003 | An AG has no eval or gherkin criterion with a negative test | Add the criterion and a negative case |
-| A004 | An HC lacks approver (a human role), sla, shows, on_reject, on_timeout or receipt | Complete the checkpoint fields |
+| A004 | An HC lacks approver (a human role), sla, shows, on_reject, on_timeout or receipt, or `on_reject`/`on_timeout` lets the action go on without a yes | Complete the checkpoint fields |
 | A005 | A DR lacks pii_class, retention or residency | Ask the client's data owner; do not guess |
 | A006 | A RACI row has no A, more than one A, an A that is not human, or an agent as A | Name exactly one human A |
 | A007 | A step or AG is not `hl_status: proposed` | Set it back; authority is decided at make-pod G3 |
@@ -248,7 +248,7 @@ Active when the pack declares `pack.pod_type`, `pack.companions`, `pack.main_out
 
 ## 11. Waivers
 
-A waiver is explicit, per item and time-limited: `{rule, id, reason, approved_by, expires}`. The approver is a human role. A waiver never covers the production prohibition or the non-waivable rules A001 (authority caps), A002 (checkpoint before write), A006 (one human Accountable), A008 (decision review) and T010 (*must* on INF/ASM/WEB/SIM): those are fixed by evidence, not waived. A waiver that names one of them is ignored and raises S008 (error at `--strict`). List every waiver in the baseline record.
+A waiver is explicit, per item and time-limited: `{rule, id, reason, approved_by, expires}`. The approver is a human role. A waiver never covers the production prohibition or the non-waivable rules A001 (authority caps), A002 (checkpoint before write), A004 (complete checkpoint with a human approver), A006 (one human Accountable), A008 (decision review) and T010 (*must* on INF/ASM/WEB/SIM): those are fixed by evidence, not waived. A waiver that names one of them is ignored and raises S008 (error at `--strict`). List every waiver in the baseline record.
 
 ## 12. Drift
 

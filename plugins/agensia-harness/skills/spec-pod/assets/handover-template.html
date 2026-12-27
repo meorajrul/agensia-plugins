@@ -445,7 +445,13 @@ p.figcap { text-align:center; }
     });
     $$('a[href]', body).forEach(function (a) {
       var h = a.getAttribute('href').trim();
-      if (/^#/.test(h)) return;
+      if (/^#/.test(h)) {  // a contents list in the document links to its own headings
+        var own = h.slice(1);
+        try { own = decodeURIComponent(own); } catch (e) {}
+        own = doc.id + '--' + slug(own);
+        if (used[own]) a.setAttribute('href', '#' + own);
+        return;
+      }
       // a.protocol is what the browser will really open, whatever tabs or entities the source text hides
       if (/^(https?|mailto):$/.test(a.protocol) && /^(https?:|mailto:)/i.test(h)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
       else a.removeAttribute('href');

@@ -97,7 +97,7 @@ workflows: []
 #         human_reply: n/a
 #         completion: read-back result recorded
 #         hl: HL1
-#         requirements: [AC-IR-001-01]
+#         requirements: [IR-001]
 #     receipts: trace ledger entry per run; human receipt from T3 stored with the case record
 #     read_back: T5 reads the posted record and compares every approved field
 #     recovery: on failed write, stop; the process owner reconciles before any retry

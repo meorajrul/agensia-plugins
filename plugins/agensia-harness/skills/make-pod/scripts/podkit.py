@@ -57,6 +57,7 @@ import shutil
 import sys
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import unquote
 
 try:
     import yaml
@@ -1774,7 +1775,20 @@ def blank(v):
     return v is None or str(v).strip() == ''
 
 
-NON_WAIVABLE = {'A001', 'A002', 'A006', 'A008', 'T010'}
+NON_WAIVABLE = {'A001', 'A002', 'A004', 'A006', 'A008', 'T010'}
+GOES_ON_RE = re.compile(r'\b(?:auto\w*|approv\w*|post\w*|pay\w*|proceed\w*|continu\w*|releas\w*|book\w*|send\w*|issue\w*|execut\w*|submit\w*|go ahead|carry on)\b', re.I)
+AUTO_YES_RE = re.compile(r'\bauto\w*[\s-]+(?:approv|accept|post|pay|releas)|\b(?:approv|accept|post|pay|releas)\w*\s+(?:automatically|anyway|by default)|(?:counts?|treat\w*|taken) as (?:a yes|approv|accept)', re.I)
+HOLDS_RE = re.compile(r'\b(?:hold\w*|held|stop\w*|pending|wait\w*|remind\w*|escalat\w*|reject\w*|declin\w*|return\w*|cancel\w*|open|route\w*|never|not|no|nothing|none|nobody|without)\b', re.I)
+
+
+def human_checkpoints(data):
+    """Active checkpoints whose approver is a human role: the only thing that counts as an approval."""
+    human = {str(r.get('id')) for r in dl(data, 'roles') if r.get('kind') == 'human'}
+    return {str(r.get('id')) for r in dl(data, 'requirements') if r.get('type') == 'checkpoint'
+            and str(r.get('status') or '').strip().lower() not in ('withdrawn', 'superseded') and str(r.get('approver')) in human}
+
+
+
 
 
 def apply_waivers(findings, waivers, roles, strict, reqf):
@@ -1948,7 +1962,7 @@ def check_spec(root, strict):
                 E('S001', i, 'Agent requirement does not say whether the action is %s.' % ' or '.join(miss), 'Write `irreversible: true|false` and `consequential: true|false`.', 'warning')
         for k in r:
             near = difflib.get_close_matches(str(k), SAFETY_KEYS, 1, 0.8)
-            if near and str(k) not in SAFETY_KEYS:
+            if near and str(k) not in SAFETY_KEYS + ('approved', 'approved_by', 'approval', 'approved_on'):
                 E('S001', i, 'Unknown field "%s"; did you mean "%s"? A misspelt field switches its check off.' % (k, near[0]), 'Rename it to %s.' % near[0])
     for pm in dl(data, 'permissions'):
         rights = re.sub(r'\(.*?\)', '', str(pm.get('rights') if pm.get('rights') is not None else '')).strip()
@@ -2136,7 +2150,8 @@ def check_spec(root, strict):
 
     # ---- S009 blocking questions
     for q in dl(data, 'open_questions'):
-        if truthy(q.get('blocking')) and str(q.get('status') or 'open').strip().lower() not in ('closed', 'answered', 'resolved', 'withdrawn'):
+        first = lambda v, d='': (re.findall(r'[a-z0-9]+', str(v if v is not None else d).lower()) or [d])[0]
+        if truthy(first(q.get('blocking'))) and first(q.get('status'), 'open') not in ('closed', 'answered', 'resolved', 'withdrawn'):
             E('S009', q.get('id'), 'Blocking question is still open: %s' % short(q.get('question') or '', 120), 'Get the answer from the owner, record it, and set status: answered. If it no longer blocks, set blocking: false with the reason.', sev_strict)
 
     # ---- S007 placeholders
@@ -2366,9 +2381,17 @@ def check_spec(root, strict):
                 stack.extend(graph.get(n, ()))
         return seen
     live = {i for i, p in procs.items() if not p.get('asis')}
-    hc_steps = {i for i in live if any(str(h).startswith('HC-') for h in as_list(procs[i].get('requirements')))}
+    hcs = human_checkpoints(data)
+    hc_steps = {i for i in live if any(str(h) in hcs for h in as_list(procs[i].get('requirements')))}
     has_pred = {b for a, outs in nxt.items() if a in live for b in outs if b in live}
     starts = [i for i in sorted(live) if i not in hc_steps and (procs[i].get('bpmn_type') == 'start_event' or i not in has_pred)]
+    seen_live = set(starts)
+    for i in starts:
+        seen_live |= reach(i, nxt) & live
+    for i in sorted(live - seen_live, key=natkey):  # a loop or an island has no start step; assume it can be entered anywhere
+        if i not in seen_live and i not in hc_steps:
+            starts.append(i)
+            seen_live |= {i} | (reach(i, nxt) & live)
     bypass, stack = set(starts), list(starts)
     while stack:  # everything reachable from a start without crossing a checkpoint
         n = stack.pop()
@@ -2383,6 +2406,9 @@ def check_spec(root, strict):
             E('A002', wid, 'Write-capable item is not placed in the process, so its checkpoint and read-back cannot be checked.', 'Add it to the `requirements` of the step that performs the write.')
             continue
         for sid in steps:
+            if sid not in live:
+                E('A002', wid, 'The write step %s is marked asis: true, so the new process has no checked write step.' % sid, 'Put the write in a to-be step behind a human checkpoint, or remove it from the design.')
+                continue
             if sid in hc_steps or sid in bypass:
                 E('A002', wid, 'The write step %s can be reached without passing a human checkpoint (HC).' % sid,
                   'Every path from a start step to the write must pass a step that carries an HC requirement. Re-route the branch through the checkpoint.')
@@ -2393,12 +2419,21 @@ def check_spec(root, strict):
             texts += [' '.join(str(x) for x in as_list(a.get('given')) + [a.get('when'), a.get('then')]) for rr in (req_map.get(wid, {}),) for a in rr.get('acceptance') or [] if isinstance(a, dict)]
             if not any(rb.search(t) for t in texts):
                 E('A002', wid, 'No read-back step or acceptance criterion follows the write step %s.' % sid, 'Add a read-back step after the write, or an AC that reads the record back.')
+    for r in active:  # a consequential result needs a person before it or after it
+        if r.get('type') == 'agent' and truthy(r.get('consequential')) and r.get('id') not in writers:
+            for sid in [p['id'] for p in procs.values() if r['id'] in as_list(p.get('requirements')) and p['id'] in live]:
+                if sid in bypass and not (reach(sid, nxt) & hc_steps):
+                    E('A002', r['id'], 'Step %s produces a consequential result, but no human checkpoint comes before or after it.' % sid, 'Add a checkpoint with a human approver on this path.')
     for r in active:
         if r.get('type') == 'checkpoint':
             i = r.get('id')
             ap = roles.get(str(r.get('approver')))
             if not ap or ap.get('kind') != 'human':
                 E('A004', i, 'Checkpoint approver "%s" is not a human ROLE.' % r.get('approver'), 'Set approver to a human role.')
+            for k in ('on_reject', 'on_timeout'):
+                said = str(r.get(k) or '')
+                if (AUTO_YES_RE.search(said) and not re.search(r'\b(?:never|not|no reply is)\b', said, re.I)) or (GOES_ON_RE.search(said) and not HOLDS_RE.search(said)):
+                    E('A004', i, '%s says "%s": the action goes on without a yes.' % (k, short(said, 80)), 'No reply and a rejection are never approval. Say what holds, who is told and who decides next.')
             miss = [k for k in ('sla', 'shows', 'on_reject', 'on_timeout', 'receipt') if empty(r.get(k))]
             if miss:
                 E('A004', i, 'Checkpoint is missing %s.' % ', '.join(miss), 'Fill %s.' % ', '.join(miss))
@@ -2711,6 +2746,7 @@ BANNED_UPLOAD = {'.drawio', '.png', '.svg', '.jpg', '.jpeg', '.html', '.mmd', '.
 WARN_UPLOAD = {'.pdf'}
 ETCLOVG = ['Execution', 'Tool', 'Context', 'Lifecycle', 'Observability', 'Verification', 'Governance']
 WRITE_KINDS = {'erp_action', 'integration_action'}
+TASK_KINDS = WRITE_KINDS | {'analysis', 'document_intake', 'classification', 'document_template_output', 'human_request'}
 
 
 def _load_pod_yaml(root, name, add, code):
@@ -2727,8 +2763,16 @@ def _load_pod_yaml(root, name, add, code):
 
 
 def load_environments(root, add):
-    data, _ = _load_pod_yaml(root, 'environments.yaml', add, 'P008')
-    return {str(e['id']): e for e in as_list(data.get('environments') if isinstance(data, dict) else None) if isinstance(e, dict) and not empty(e.get('id'))}
+    data, ok = _load_pod_yaml(root, 'environments.yaml', add, 'P008')
+    EF = '%s/environments.yaml' % POD
+    if ok and not (isinstance(data, dict) and isinstance(data.get('environments'), list)):
+        add('P008', 'error', '', EF, 'environments.yaml has no `environments:` list, so no target can be verified.', 'Add `environments:` as a list.')
+        return {}
+    listed = [str(e.get('id')) for e in as_list(data.get('environments') if ok else None) if isinstance(e, dict)]
+    twice = {i for i in listed if listed.count(i) > 1}
+    for i in sorted(twice):
+        add('P008', 'error', i, EF, 'Environment %s is listed more than once, so it is unclear what it is.' % i, 'Keep one entry for each id.')
+    return {k: v for k, v in {str(e['id']): e for e in as_list(data.get('environments') if isinstance(data, dict) else None) if isinstance(e, dict) and not empty(e.get('id'))}.items() if k not in twice}
 
 
 def environment_problem(env_id, envs):
@@ -2766,7 +2810,10 @@ def check_tools(root, add, envs, checkpoints):
     tdata, ok = _load_pod_yaml(root, 'tools-and-permissions.yaml', add, 'P008')
     if not ok:
         return
-    for t in as_list(tdata.get('tools') if isinstance(tdata, dict) else None):
+    if not (isinstance(tdata, dict) and isinstance(tdata.get('tools'), list)):
+        add('P008', 'error', '', TP, 'The register has no `tools:` list, so no tool was checked.', 'Add `tools:` as a list. Use `tools: []` when the agent has no tools.')
+        return
+    for t in tdata['tools']:
         if not isinstance(t, dict):
             add('P008', 'error', '', TP, 'A tools entry is not a mapping.', 'Write each tool as {name, effect, hl, approval, environment}.')
             continue
@@ -2832,15 +2879,20 @@ def check_pod(root, strict):
                 for v in vals:
                     if not empty(v) and str(v) not in pool:
                         add('P001', 'error', i, WF, '%s: %s "%s" does not resolve in requirements.yaml.' % (i, what, v), 'Correct the reference or add the item to requirements.yaml.')
+    checkpoints = human_checkpoints(data) if data is not None and dl(data, 'requirements') else None  # None: cannot be looked up
     # P002
     for w in flows:
         tasks = [t for t in (w.get('tasks') or []) if isinstance(t, dict)]
         for n, t in enumerate(tasks):
-            if t.get('kind') not in WRITE_KINDS and empty(t.get('write_contract')):
+            known = t.get('kind') in TASK_KINDS
+            if not known:
+                add('P002', 'error', t.get('id'), WF, 'Task %s has kind "%s", which is not known, so it counts as a write.' % (t.get('id'), t.get('kind') or ''), 'Use one of: %s.' % ', '.join(sorted(TASK_KINDS)))
+            if known and t.get('kind') not in WRITE_KINDS and empty(t.get('write_contract')):
                 continue
             irrev, cons = t.get('irreversible'), t.get('consequential')
-            if truthy(irrev) or truthy(cons):
-                risky = True
+            linked = [reqm[str(r)] for r in as_list(t.get('requirements')) if data is not None and str(r) in reqm and reqm[str(r)].get('type') == 'agent']
+            if truthy(irrev) or truthy(cons) or any(truthy(a.get('irreversible')) or truthy(a.get('consequential')) for a in linked):
+                risky = True  # the task cannot say less than the requirement it serves
             elif irrev is not None and cons is not None:
                 risky = False  # both must be stated: one `false` alone does not switch the check off
             else:
@@ -2852,6 +2904,10 @@ def check_pod(root, strict):
             if not before or before.get('kind') != 'human_request':
                 add('P002', 'error', t.get('id'), WF, 'Write task %s is not immediately preceded by a human_request task.' % t.get('id'),
                     'Insert a human_request task right before it (approver, allowed replies, receipt).')
+            elif checkpoints is not None:
+                named = {str(x) for x in as_list(before.get('checkpoint')) + as_list(before.get('requirements'))}
+                if not named & checkpoints:
+                    add('P002', 'error', before.get('id'), WF, 'Approval task %s names no active checkpoint with a human approver.' % before.get('id'), 'Set checkpoint: HC-### to the checkpoint in requirements.yaml whose approver answers here.')
             after = tasks[n + 1] if n + 1 < len(tasks) else None
             rb = str(w.get('read_back') or '')
             if (empty(rb) or rb.strip().lower() == 'n/a') and not (after and re.search(r'read[- ]?back', str(after.get('purpose', '')), re.I)):
@@ -2919,16 +2975,22 @@ def check_pod(root, strict):
                 add('P007', 'warning', name, '%s/%s' % (POD, name), 'The %s (%s) is not present yet.' % (what, name),
                     'Write it from the make-pod template (make-pod assets) and keep it in %s/.' % POD)
     envs = load_environments(root, add)
-    checkpoints = None  # without requirements the HC-### cannot be looked up; its format is still checked
-    if data is not None and dl(data, 'requirements'):
-        human = {str(r.get('id')) for r in dl(data, 'roles') if r.get('kind') == 'human'}
-        checkpoints = {str(r.get('id')) for r in dl(data, 'requirements') if r.get('type') == 'checkpoint' and str(r.get('approver')) in human}
     if (root / POD / 'tools-and-permissions.yaml').is_file():
         check_tools(root, add, envs, checkpoints)
     else:
         add('P008', 'info', '', '%s/tools-and-permissions.yaml' % POD, 'Not assessed: there is no tools and permissions register, so tool approvals and targets were not checked.',
             'Add %s/tools-and-permissions.yaml and environments.yaml (make-pod templates) before relying on a clean check.' % POD)
     check_workflow_environments(flows, envs, add, WF)
+    for path in sorted((root / POD).glob('*.md')) + sorted((root / POD).glob('*.yaml')):
+        if path.name == 'README.md':
+            continue
+        text = read(path)
+        if path.suffix == '.md':
+            left = placeholder_hits(text) + [(1, m.group(0)) for m in re.finditer(r':\s*<[^<>\n]{2,80}>', strip_frontmatter(text)[1] or '')]
+        else:
+            left = [(n, m.group(0).strip(': -')) for n, ln in enumerate(text.splitlines(), 1) for m in [re.search(r'[:\-]\s*["\']?<[^<>\n]{2,80}>', re.sub(r'(^|\s)#.*', '', ln))] if m]
+        if left:
+            add('P007', 'warning', path.name, '%s/%s' % (POD, path.name), '%s still has %d placeholder(s), first at line %d: %s.' % (path.name, len(left), left[0][0], left[0][1]), 'Replace each one with the real content.')
     # P006
     gates = man.get('gates') or {}
     for chain in (['D0', 'D1', 'D2', 'D3'], ['R0', 'R1', 'R2', 'R3'], ['G%d' % i for i in range(9)]):
@@ -2994,11 +3056,17 @@ def run_check(root, scope, strict):
 def cmd_check(args):
     root = project_root(args.dir)
     load_manifest(root)
+    wanted = [w.strip().upper() for w in args.only.split(',') if w.strip()] if args.only else []
+    if args.only:
+        known = set(re.findall(r"'([A-Z]{1,2}\d{3})'", Path(__file__).read_text(encoding='utf-8')))
+        wrong = [w for w in wanted if not any(k.startswith(w) for k in known)]
+        if wrong or not wanted:
+            raise PodkitError('--only: no rule starts with "%s"; use for example PT or S001,A002' % ', '.join(wrong or ['']), 2)
     results, code = run_check(root, args.scope, args.strict)
     hidden = 0
     if args.only:  # a partial draft: the saved report stays complete, and the rest is counted below
         for r in results.values():
-            keep = [f for f in r['findings'] if f['code'].startswith(args.only.upper())]
+            keep = [f for f in r['findings'] if f['code'].startswith(tuple(wanted))]
             hidden += len(r['findings']) - len(keep)
             r['findings'] = keep
             r['summary'] = {k + s: sum(f['severity'] == k for f in keep) for k, s in (('error', 's'), ('warning', 's'), ('info', ''))}
@@ -3020,7 +3088,7 @@ def cmd_check(args):
             print('NOT ASSESSED (%s): %s' % (sc, n))
     print('\nscope %s%s: %d errors, %d warnings, %d info' % (args.scope, ' (strict)' if args.strict else '', total['error'], total['warning'], total['info']))
     if args.only:
-        print('only %s rules are shown; %d other finding(s) are in the saved report' % (args.only.upper(), hidden))
+        print('only %s rules are shown; %d other finding(s) are in the saved report' % (', '.join(wanted), hidden))
     if code == 0 and not args.only:
         print('no blocking findings — a clean check is not approval')
     return code
@@ -3576,14 +3644,25 @@ def signoff_complete(data):
 
 
 def snapshot_files(src):
-    return sorted(guard(p) for p in src.rglob('*') if p.is_file() and not (set(p.relative_to(src).parts) & SNAPSHOT_SKIP))
+    return sorted(guard(p) for p in src.rglob('*') if p.is_file() and not system_file(p) and not (set(p.relative_to(src).parts) & SNAPSHOT_SKIP))
+
+
+def system_file(path):
+    """Files that macOS and Windows add to a folder by themselves."""
+    return path.name.lower() in ('.ds_store', 'thumbs.db', 'desktop.ini') or path.name.startswith('._')
+
+
+def content_hash(path):
+    """SHA-256 of the content. Text is hashed with LF line ends, because Git may change them on Windows."""
+    data = path.read_bytes()
+    return sha256_bytes(data if b'\0' in data else data.replace(b'\r\n', b'\n'))
 
 
 def write_receipt(dest, version, status, text_yaml):
     lines = ['# agensia-podkit receipt/1', '# version: %s' % version, '# status: %s' % status, '# created: %s' % now_iso(),
              '# normalised-requirements.yaml: %s' % normalised_hash(text_yaml)]
-    for p in sorted(q for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256'):
-        lines.append('%s  %s' % (sha256_bytes(p.read_bytes()), p.relative_to(dest).as_posix()))
+    for p in sorted(q for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256' and not system_file(q)):
+        lines.append('%s  %s' % (content_hash(p), p.relative_to(dest).as_posix()))
     write(dest / 'receipt.sha256', '\n'.join(lines) + '\n')
 
 
@@ -3593,7 +3672,7 @@ def check_receipt(dest, version):
     if not path.is_file():
         raise PodkitError('baseline v%s has no receipt.sha256, so it cannot be verified' % version, 1)
     listed = dict(reversed(ln.split('  ', 1)) for ln in read(path).splitlines() if ln and not ln.startswith('#') and '  ' in ln)
-    now = {q.relative_to(dest).as_posix(): sha256_bytes(guard(q).read_bytes()) for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256'}
+    now = {q.relative_to(dest).as_posix(): content_hash(guard(q)) for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256' and not system_file(q)}
     bad = sorted(k for k in set(listed) | set(now) if listed.get(k) != now.get(k))
     if bad:
         raise PodkitError('baseline v%s changed after it was written: %s. Restore it from your signed copy' % (version, ', '.join(bad)), 1)
@@ -3809,7 +3888,7 @@ def embed_images(md, doc_dir, root, notes):
         alt, target = m.group(1), m.group(2).strip()
         if re.match(r'[a-z]+:', target):
             return m.group(0)
-        path = (doc_dir / target.split('#')[0]).resolve()
+        path = (doc_dir / unquote(target.split('#')[0])).resolve()
         try:
             path.relative_to(root.resolve())
         except ValueError:
@@ -3826,7 +3905,7 @@ def embed_images(md, doc_dir, root, notes):
             doc = html.escape(read(path), quote=True)
             return '<figure class="diagram"><iframe srcdoc="%s" sandbox="" loading="lazy" title="%s"></iframe><figcaption>%s</figcaption></figure>' % (doc, html.escape(alt, quote=True), html.escape(alt))
         return m.group(0)
-    return re.sub(r'!\[([^\]]*)\]\(([^)\s]+)\)', repl, md)
+    return re.sub(r'!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"\n]*"|\'[^\'\n]*\'))?\s*\)', repl, md)
 
 
 def doc_title(text, fallback):

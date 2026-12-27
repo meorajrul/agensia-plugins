@@ -29,7 +29,7 @@ Then say what you need in your own words:
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 3ddf9cc2e678208f065a4a1d40e2d924ad7866b1c7ee50d61f0216498bb9c0ab -->
+<!-- catalog c1663e682c3a7d4fcc1ede16ecf0f78b4d979c2df339a4d5864e0aa2396acfdf -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information. A small, low-risk task can stay small: ask for the Bronze tier and a draft first.

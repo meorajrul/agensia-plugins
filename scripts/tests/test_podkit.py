@@ -1132,6 +1132,35 @@ class PlatformTests(Base):
                 hits = [f for f in self.codes(root, 'pod')[1].get('P008', []) if f['id'] == 'WF-001']
                 self.assertEqual(bool(hits), bad)
 
+    def test_pod_file_slips_are_errors(self):
+        self.assertTrue(self.p008('tool:\n  - {name: pay, effect: irreversible, hl: HL4, environment: live}\n'))
+        self.assertTrue(self.p008(TOOLS_OK, 'environment: []\n'))
+        twice = ENV_OK + '  - {id: live, kind: non-production, verified: true, evidence: "x"}\n'
+        self.assertTrue(any('more than once' in f['message'] for f in self.p008(TOOLS_OK, twice)))
+        for old, new in (('kind: erp_action', 'kind: erp-action'), ('requirements: [HC-001], checkpoint: HC-001', 'requirements: []'),
+                         ('requirements: [HC-001], checkpoint: HC-001', 'requirements: [HC-999], checkpoint: HC-999')):
+            with self.subTest(new):
+                root = self.project()
+                edit(root / '2-pod/workflows/workflows.yaml', old, new)
+                self.assertIn('P002', self.codes(root, 'pod')[1])
+        root = self.project()
+        wf = root / '2-pod/workflows/workflows.yaml'
+        edit(wf, 'kind: human_request', 'kind: analysis')
+        edit(wf, 'requirements: [AG-002, IR-001]', 'requirements: [AG-002, IR-001], irreversible: false, consequential: false')
+        self.assertIn('P002', self.codes(root, 'pod')[1])  # the linked agent requirement says it is irreversible
+
+    def test_unfilled_pod_templates_do_not_pass_strict(self):
+        root = self.project()
+        for name in ('agent-spec.md', 'instructions.md', 'tools-permissions.yaml'):
+            shutil.copy(SKILLS / 'make-pod/assets' / ('template-' + name), root / '2-pod' / name.replace('tools-permissions', 'tools-and-permissions'))
+        code, found = self.codes(root, 'pod', strict=True)
+        self.assertEqual(code, 1)
+        self.assertGreaterEqual(sum('placeholder' in f['message'] for f in found['P007']), 3)
+
+    def test_registry_template_example_passes_its_own_check(self):
+        text = (SKILLS / 'make-pod/assets/template-workflow-registry.yaml').read_text(encoding='utf-8')
+        self.assertNotRegex(text, r'requirements: \[AC-')
+
     def test_p002_needs_both_statements_and_reads_write_contracts(self):
         root = self.init('generic')
         wf = root / '2-pod/workflows/workflows.yaml'
@@ -1210,6 +1239,38 @@ class StrictGateTests(Base):
                 self.assertEqual(code, 1)
                 self.assertIn('A002', found)
 
+    def blocked(self, fn, rule='A002'):
+        root = self.change(fn)
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(code, 1)
+        self.assertIn(rule, found)
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 1)
+
+    def test_only_an_active_human_checkpoint_counts(self):
+        self.blocked(lambda d: self.item(d, 'HC-001').update(status='withdrawn'))
+        self.blocked(lambda d: self.item(d, 'HC-001').update(approver='ROLE-002'), 'A004')
+        root = self.change(lambda d: (self.item(d, 'HC-001').update(approver='ROLE-002'), d.update(waivers=[{'rule': 'A004', 'id': 'HC-001', 'reason': 'x', 'approved_by': 'ROLE-001', 'expires': '2099-01-01'}])))
+        self.assertEqual(self.codes(root, 'spec', strict=True)[0], 1)
+
+    def test_a_loop_or_an_asis_step_does_not_hide_a_write(self):
+        def loop(d):
+            live = [p for p in d['process'] if not p.get('asis')]
+            write = next(p for p in live if 'IR-001' in (p.get('requirements') or []))
+            for p in live:
+                if p.get('bpmn_type') == 'start_event':
+                    p['bpmn_type'] = 'task'
+                p['next'] = [str(n).replace('PS-004: match', '%s: match' % write['id']) for n in p.get('next') or []] or [live[0]['id']]
+        self.blocked(loop)
+        self.blocked(lambda d: [p.update(asis=True) for p in d['process'] if 'IR-001' in (p.get('requirements') or [])])
+
+    def test_no_reply_and_rejection_never_approve(self):
+        for text, bad in (('approve automatically and post', True), ('post anyway', True), ('auto-approve, no need to ask', True), ('no reply counts as approval', True),
+                          ('proceed', True), ('hold and remind the owner', False), ('no reply is never approval; escalate', False), ('return to the clerk', False)):
+            for field in ('on_timeout', 'on_reject'):
+                with self.subTest(text=text, field=field):
+                    root = self.change(lambda d: self.item(d, 'HC-001').update({field: text}))
+                    self.assertEqual('A004' in self.codes(root, 'spec')[1], bad)
+
     def test_misspelt_safety_field_is_an_error(self):
         def fn(d):
             ag = next(r for r in d['requirements'] if r['type'] == 'agent')
@@ -1263,6 +1324,16 @@ class StrictGateTests(Base):
         self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
         self.assertEqual(yaml.safe_load(man.read_text(encoding='utf-8'))['baselines']['B1'], 'v1.0.0 (pending-signature)')
         self.assertEqual(yaml.safe_load(self.req(root).read_text(encoding='utf-8'))['pack']['access_matrix']['status'], 'approved')
+
+    def test_line_ends_and_system_files_do_not_break_a_baseline(self):
+        root = self.project()
+        run('baseline', root, '--version', '1.0.0')
+        snap = root / '1-requirements/_versions/v1.0.0'
+        for path in snap.rglob('*.*'):
+            if path.suffix in ('.md', '.yaml'):
+                path.write_bytes(path.read_bytes().replace(b'\n', b'\r\n'))
+        (snap / '.DS_Store').write_bytes(b'\0\1')
+        self.assertEqual(run('diff', root, '--from', '1.0.0')[0], 0)
 
     def test_finalise_refuses_a_changed_document(self):
         root = self.project()
@@ -1336,6 +1407,10 @@ class DraftTests(Base):
         self.assertEqual(code, 0)
         self.assertRegex(out, r'only PT rules are shown; [1-9]\d* other finding')
         self.assertNotIn('a clean check is not approval', out)
+
+        for wrong in ('ZZ', 'PT9', ''):
+            self.assertEqual(run('check', root, '--scope', 'spec', '--only', wrong or ',')[0], 2)
+        self.assertEqual(run('check', root, '--scope', 'spec', '--only', 'S005,A002')[0], 1)
 
     def test_at_most_with_a_number_is_a_limit(self):
         root = self.project()
