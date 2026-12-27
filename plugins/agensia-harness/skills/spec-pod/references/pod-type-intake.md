@@ -21,7 +21,7 @@ An Intake Pod reads incoming requests, checks that they are complete, labels the
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `labels.md`
 
@@ -148,7 +148,7 @@ Version: 1.0 | Status: draft | Owner: Facilities Manager
 
 ## What happens
 
-Show the emergency number at once, then alert the Security Officer. Do not wait for missing fields. Never promise an arrival time.
+Show the emergency number at once, then alert the Security Officer. Do not wait for missing fields. Never promise an arrival time. The Facilities Manager approved this alert in advance; the Pod sends nothing else on its own.
 ```
 
 ## Bad example
@@ -181,6 +181,6 @@ What is wrong:
 
 ## When it gets too big
 
-Keep the label list short, at most about ten. Give a large group its own second-level file, such as `labels-repair.md`. Split the Pod when groups have different owners or confidential requests.
+Keep the label list short, at most about ten. Give a large group its own second-level file, such as `labels-repair.md`. Different destination teams are fine in one Pod. Split it when the sorting itself has different owners, or when some requests are confidential.
 
 The general rules are in [Pod types](pod-types.md), section 8.

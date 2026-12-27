@@ -1,6 +1,7 @@
 ---
 name: make-pod
-description: 'Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.'
+description: 'Design or review an AI assistant (Pod), whatever platform it will run on. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Drafts locally and refuses production changes.'
+license: Apache-2.0
 metadata:
   task: Design or review an assistant
   result: Instructions, permissions, approval steps and test cases

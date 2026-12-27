@@ -144,7 +144,7 @@ At most six acceptance criteria per requirement and about 40 words per statement
 8. Defer performance tuning behind a working path.
 9. Spike: a time-boxed investigation when the answer is unknown.
 
-The Level 1 decomposition has at most nine capabilities; ten or more moving pieces means the Pod is too large to specify as one.
+The Level 1 decomposition has at most seven capabilities, the same limit as make-pod G2; eight or more means the Pod is too large to specify as one.
 
 ## 8. Status ladder
 

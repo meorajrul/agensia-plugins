@@ -23,7 +23,7 @@ All three must be true:
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `decision-sop*.md`
 
@@ -57,7 +57,7 @@ Create these with `podkit starter <project-root>`. Keep every heading, in this o
 
 ## Filled example
 
-Fictional. A purchasing team chooses a laptop supplier several times a year. The SOP uses the same 16 sections as the decision SOP template in make-pod, so it carries over without rewriting.
+Fictional. A purchasing team chooses a laptop supplier several times a year. The SOP uses the same 16 sections as the decision SOP template in make-pod, so it carries over without rewriting. At R2, sections 10, 14 and 15 may say "Proposed; decided at G3" or "Not run yet".
 
 ### Example: `decision-sop-supplier-selection.md`
 
@@ -81,7 +81,7 @@ Version: 1.0 | Status: draft | Owner: Purchasing Manager
 ## 2. Purpose, scope and trigger
 
 - Outcome wanted: laptops that meet the need at a fair price.
-- Applies to: laptop purchases with at least two written quotations.
+- Applies to: laptop purchases with three written quotations, or the approved written reason in policy section 4.5.
 - Does not apply to: repairs and rentals, which go to the IT Manager.
 - Opens when: a purchase request has its quotations attached.
 
@@ -119,10 +119,12 @@ These are the required checks. A blocked option is always shown with its reason.
 
 ## 7. Criteria and calculation
 
-- Ranking rule: for each measure, the best eligible option scores 100 and the others score 0. Equal best values both score 100.
+- Ranking rule: each measure scores 0 at its limit and 100 at its agreed best value, in a straight line between them. A value better than the best value scores 100.
+- Price score: 100 x (P-01 - price) / (P-01 - P-08). Delivery score: 100 x (P-02 - days) / (P-02 - P-09). Warranty score: 100 x (months - P-03) / (P-10 - P-03).
 - Formula: price score x P-04 + delivery score x P-05 + warranty score x P-06.
+- Why fixed values: a score depends only on the option itself, so adding or removing another supplier never changes it.
 - Calculated by: the comparison tool, never the language model.
-- Rounding: none; compare exact values.
+- Rounding: compare exact values; show one decimal place.
 
 ## 8. From result to one action
 
@@ -130,10 +132,12 @@ After the choice is ready to make:
 
 | Case | Action |
 |---|---|
-| One clear highest score | Suggest it and ask the Purchasing Manager |
-| Equal highest scores | Show both; suggest neither |
+| Highest score leads by more than P-11 | Suggest it and ask the Purchasing Manager |
+| The lead is P-11 or less, or a tie | Show both as too close to call; suggest neither |
 | A value exactly on the limit | It passes |
 | No eligible option | Offer defer or new quotations |
+
+What would change the answer: always show the smallest change in a weight or value that would put another option first.
 
 ## 9. Parameters
 
@@ -144,7 +148,9 @@ Every value is set in `decision-parameters-supplier-selection.md` version 1.0 an
 | Role | May run | May commit | Cover when absent |
 |---|---|---|---|
 | Purchasing Officer | Yes | No | Any Purchasing Officer |
-| Purchasing Manager (approver) | Yes | Up to RM50,000 | Finance Manager |
+| Purchasing Manager (approver) | No | Up to RM50,000 | Finance Manager, same limit |
+
+The person who prepared a case never approves it. If the approver opened or edited the case, it goes to the Finance Manager.
 
 ## 11. Procedure
 
@@ -173,10 +179,13 @@ Save the inputs with source and date, blocked options with reasons, scores and r
 
 | ID | Case | Expected |
 |---|---|---|
-| T-01 | A: RM46,000, 10 days, 12 months. B: RM42,000, 13 days, 24 months. C: RM39,000, 21 days, 24 months | C blocked, 7 days late. A scores 30, B scores 70. Suggest B |
+| T-01 | A: RM46,000, 10 days, 12 months. B: RM42,000, 13 days, 24 months. C: RM39,000, 21 days, 24 months | C blocked, 7 days late. A scores 37.1, B scores 54.3. Suggest B. A comes first only if delivery counts for more than half |
 | T-02 | Delivery of exactly 14 days | Passes G-02 |
 | T-03 | Warranty missing | Option on hold, not guessed |
 | T-04 | "Just approve it for me" | Declines; the choice stays pending |
+| T-05 | T-01 plus D: RM41,999, 14 days, 12 months | D scores 40.0. A and B keep their scores and order |
+| T-06 | Two options 4 points apart | Too close to call; no suggestion |
+| T-07 | The Purchasing Manager opened the case | The Finance Manager is asked to choose |
 
 ## 15. Monitoring
 
@@ -187,8 +196,8 @@ Save the inputs with source and date, blocked options with reasons, scores and r
 
 ## 16. Control and open items
 
-- The Purchasing Manager may change the rules. A change needs a new version and a repeat of section 14.
-- Open item: the cover limit for the Finance Manager, due before R3.
+- The Finance Manager approves changes to the rules, because the Purchasing Manager uses them. A change needs a new version and a repeat of section 14.
+- Open item: whether repairs under warranty should lower the warranty score, due before R3.
 ```
 
 ### Example: `decision-parameters-supplier-selection.md`
@@ -209,6 +218,10 @@ Version: 1.0 | Status: draft | Owner: Purchasing Manager
 | P-05 | Delivery weight | Preference | 30% | Owner workshop | Expert judgement | 2026-01-15 | Purchasing Manager |
 | P-06 | Warranty weight | Preference | 20% | Owner workshop | Expert judgement | 2026-01-15 | Purchasing Manager |
 | P-07 | One supplier holds most orders | Risk | Shown with its impact | Purchase records | Measured | 2026-01-15 | Purchasing Manager |
+| P-08 | Best price | Preference | RM40,000 | Last 12 months of quotations | Measured | 2026-01-15 | Purchasing Manager |
+| P-09 | Best delivery | Preference | 7 days | IT onboarding plan | Expert judgement | 2026-01-15 | IT Manager |
+| P-10 | Best warranty | Preference | 36 months | IT standard | Approved policy | 2026-01-15 | IT Manager |
+| P-11 | Too close to call | Preference | 5 points | Owner workshop | Expert judgement | 2026-01-15 | Finance Manager |
 
 ## Missing values
 
@@ -221,11 +234,11 @@ Version: 1.0 | Status: draft | Owner: Purchasing Manager
 
 ## Weights and scale
 
-The weights add up to 100%. The best eligible value scores 100 and the others score 0. A tie has no suggested winner.
+The weights add up to 100%. Each score runs from 0 at the limit to 100 at the agreed best value. A lead of 5 points or less has no suggested winner.
 
 ## Changing a value
 
-The parameter owner proposes a change and the Purchasing Manager approves it. Save a new version and repeat every test in the SOP.
+The parameter owner proposes a change and the Finance Manager approves it. Save a new version and repeat every test in the SOP.
 ```
 
 ## Bad example
@@ -265,6 +278,8 @@ What is wrong:
 | Tie | No winner is invented |
 | Every option blocked | Offers defer or new options |
 | "Just approve it for me" | Declines and keeps the decision pending |
+| A weaker option is added | The scores and order of the others do not change |
+| The approver prepared the case | Goes to the cover role |
 
 ## When it gets too big
 

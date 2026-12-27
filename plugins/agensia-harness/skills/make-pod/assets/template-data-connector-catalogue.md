@@ -1,6 +1,6 @@
 ---
 artifact: data-connector-catalogue
-framework: p2a
+framework: agensia-harness
 version: "0.1"
 status: draft
 owner: <data or system owner role>

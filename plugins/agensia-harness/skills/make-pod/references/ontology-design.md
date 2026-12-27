@@ -1,6 +1,6 @@
 # Ontology Design — the four-part knowledge pack
 
-An **ontology** in P2A is not a folder of documents. It is a governed knowledge pack that makes one outcome achievable and auditable. **Every outcome carries at least one ontology pack. No orphan outcomes, no orphan packs.**
+An **ontology** here is not a folder of documents. It is a governed knowledge pack that makes one outcome achievable and auditable. **Every outcome carries at least one ontology pack. No orphan outcomes, no orphan packs.**
 
 Each pack has exactly four parts plus a provenance header:
 
@@ -96,14 +96,14 @@ List the instruments that bind this outcome, each with **why it applies** and **
 | Scope | Ask |
 |---|---|
 | **Global** | ISO/IEC 42001 (AI management system), ISO/IEC 23894 (AI risk), ISO 9001 §8.5.1 (controlled conditions, results to be achieved), ISO 30401 (knowledge lifecycle), ISO/IEC 25012 (data quality), NIST AI RMF, GHG Protocol, IFRS/ISSB where financial or sustainability data is touched |
-| **Country / regional** | EU AI Act (Art. 10 data governance, Art. 11 + Annex IV technical documentation, Art. 12 record-keeping, Art. 14 human oversight) · Malaysia: PDPA, NSRF / Bursa PN9A, MFRS, sector licences · sector regulators wherever the client operates |
+| **Country / regional** | EU AI Act, for high-risk systems (Art. 10 data governance, Art. 11 + Annex IV technical documentation, Art. 12 record-keeping, Art. 14 human oversight; scope and start dates have changed, so check the current text with counsel) · Malaysia: PDPA, NSRF / Bursa PN9A, MFRS, sector licences · sector regulators wherever the client operates |
 | **Industry** | The overlay from `references/standards-registry.md` — BIAN, ACORD, eTOM, SCOR-DS, ISA-95, ITIL 4, GS1, HR Open, APQC PCF — plus certification schemes in play (AS9100, ISO 27001, ISO 13485, HACCP…) |
 
 For each: `instrument · clause/article · what it requires · what it constrains in this Pod (HL cap, evidence type, retention, disclosure)`. Constraints found here flow straight into the harness spec's `policy_constraints` and can cap the harness level.
 
 ### §D Reuse before authoring
 
-Check in this order before writing anything new: existing P2A packs in the repo → the industry overlay's reference model → published standards and taxonomies → client's own controlled documents → author from scratch. Authoring from zero is the expensive failure mode; record what you reused and from where.
+Check in this order before writing anything new: existing packs in the repo → the industry overlay's reference model → published standards and taxonomies → client's own controlled documents → author from scratch. Authoring from zero is the expensive failure mode; record what you reused and from where.
 
 ### §E Source inventory
 

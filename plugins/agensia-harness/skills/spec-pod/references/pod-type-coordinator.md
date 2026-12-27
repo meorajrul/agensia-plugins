@@ -24,7 +24,7 @@ All three should be true. Otherwise a short list of starter prompts is enough:
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `routing-map.md`
 

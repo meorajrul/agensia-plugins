@@ -99,7 +99,7 @@ A standalone solve proves only that scoped Desk capability, not Workflow handoff
 
 ## 6. Record decisions and mutations once
 
-Default CONNECTOR_OWNER unless client policy is stricter: authenticated provider email, live assignment/access, current case/revision and evidence basis, explicit human decision, one scoped write and read-back receipt. Shared connections identify the connector owner, not independently the typist. Protected cells/dropdowns do not authenticate a person. Any/all policy and separation of duties come from the owner.
+Default CONNECTOR_OWNER unless client policy is stricter: authenticated provider email, live assignment/access, current case/revision and evidence basis, explicit human decision, one scoped write and read-back receipt. Shared connections identify the connector owner, not independently the typist. A shared connection never proves who approved: if more than one person can use it, hold the action until the approver confirms in the system of record under their own sign-in. Protected cells/dropdowns do not authenticate a person. Any/all policy and separation of duties come from the owner.
 
 Preserve valid unchanged decisions. Missing context/retrieval does not justify asking again or resending email. New evidence preserves older records, makes dependent calculations stale and reopens only affected decisions. Uploads, consent, publication and agent-authored status are not human approval.
 

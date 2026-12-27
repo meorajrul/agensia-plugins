@@ -2,7 +2,7 @@
 
 Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. Decide what a good result looks like, which rules it must follow and who has the final say.
 
-[Installation](../../docs/INSTALL.md) · [All skills](../../docs/skill-catalog.md) · [Checks and exports](../../docs/PORTABILITY.md)
+[See an example](../../docs/EXAMPLE.md) · [Installation](../../docs/INSTALL.md) · [All skills](../../docs/skill-catalog.md) · [Checks and exports](../../docs/PORTABILITY.md)
 
 ## Pick the help you need
 
@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog b47a1d83f944c3e10cd143d5866ff9668da93e6ac6a2d160b1bd6e6d0e440245 -->
+<!-- catalog a1650ed77f20990afa106ec8ade84cd2d9e63bbec261cff60c6329ffdb72289e -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -62,7 +62,7 @@ For a choice that comes up repeatedly, `make-pod` recognises a **Decision Pod** 
 | HL3 | Perform agreed, reversible actions within tested limits |
 | HL4 | Run an established process within approved limits and escalate exceptions |
 
-New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and personnel actions always require a person and never exceed HL2. These skills draft locally and **never change production**. Work on a test system needs separate permission and verification that every connected system is safe for testing.
+New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and personnel actions always require a person and never exceed HL2. The skills tell the assistant to **draft locally and refuse production changes**. That is an instruction, not a technical lock, so give the assistant no production access. Work on a test system needs separate permission and verification that every connected system is safe for testing.
 
 ## Pod types
 
@@ -110,6 +110,7 @@ Start with the [generic design](skills/make-pod/references/profile-generic.md) w
 - [Workflow approvals and recovery](skills/make-pod/references/workflow-execution-contract.md)
 - [Write path and write relay](skills/make-pod/references/write-relay-pattern.md)
 - [ERP write relay example](skills/make-pod/references/example-erp-write-relay.md)
+- [Credits](ATTRIBUTION.md)
 - [Evaluating the assistant](skills/make-pod/references/pod-evaluation.md)
 
 Each skill includes `scripts/podkit.py` for Python 3.10 or later. Use `status` to see the next step, `generate` to refresh tables, `check` to find problems and `handover` to build the review pack. A successful check never grants approval. The HTML pack loads formatting libraries from a public content delivery network and displays the source text offline.

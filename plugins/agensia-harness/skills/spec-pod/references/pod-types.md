@@ -35,18 +35,33 @@ Reserved for later: `assurance` samples live output and flags exceptions, with a
 
 ## 2. Choosing the type
 
-Ask these questions about each outcome, in order. The first "yes" sets the type; if none fits, return to research-pod or record an open question.
+Ask these questions about each outcome, in order. The first "yes" sets the type.
 
 1. Does it only prepare the workspace for first use? -> `setup`
 2. Does it only test another Pod? -> `uat`
-3. Does the same choice keep coming up, do agreed rules decide which options qualify, and does a named person commit the result? All three -> `decision`
-4. Must the same steps produce the same named output each time? -> `workflow`
-5. Does it answer questions from approved sources and change nothing? -> `knowledge`
-6. Does it write a first version whose content changes each request? -> `drafting`
-7. Does it watch records or a stream on a schedule and report only crossings? -> `monitoring`
-8. Does it read incoming requests, check completeness, label and route them to people or teams? -> `intake`
-9. Does it only send a user to the right Pod in this Pack? -> `coordinator` (section 8)
-10. None of these? Check the criteria for a reserved type or return to research-pod.
+3. Does it only send a user to the right Pod in this Pack? -> `coordinator` (section 8)
+4. Does it check records on a schedule or on change, and report only what crosses a limit? -> `monitoring`
+5. Does it label each incoming request and forward it to a person or team, without comparing options? -> `intake`
+6. Does it answer a question from approved sources or live records, and change nothing? -> `knowledge`
+7. Do agreed rules decide which options qualify, and does a named person choose one? -> `decision`
+8. Does it write a first version whose content changes with each request, for a person to edit? -> `drafting`
+9. Must the same steps produce the same named output each time? -> `workflow`
+10. None of these? Record an open question or return to research-pod. Coaching, role play and open conversation are not covered by these types.
+
+| Outcome | Type | Why |
+|---|---|---|
+| Answer staff questions about leave | `knowledge` | Approved source, nothing changes |
+| "What were sales last month?" from the sales system | `knowledge` | Live records: name the system as the source and show the time it was read |
+| Every Friday, list invoices over 30 days late | `monitoring` | A limit and a schedule, no finished report |
+| Set the priority of each support ticket | `intake` | One label for each request |
+| Shortlist suppliers on set criteria | `decision` | Rules qualify the options, a person chooses |
+| Draft a reply to a complaint | `drafting` | New content each time, a person edits |
+| Turn meeting notes into the standard minutes | `workflow` | Same steps, same sections |
+| Refund a customer without a person | None | A payment always needs a person: redesign it as a `workflow` with a checkpoint |
+
+**Stop for legal review first** if the result could affect someone's job, pay, credit, education, health, benefits, legal rights or safety. This includes shortlisting people. Record who reviewed it before R1. The skills do not give legal advice.
+
+A **Talent** is one skill inside a Pod: a trigger ("Use when…") with its own steps. A **Pack** is several Pods delivered together.
 
 One Pod or several: keep outcomes in one Pod when they share an owner, an audience and an authority band; split them when any of these differ. A Pod is a job role, so a step inside that role stays a Talent. Across a Pack, every output belongs to exactly one Pod.
 
@@ -105,7 +120,9 @@ Each type has its own guide with fixed headings, what to write under each one, a
 1. Fill the type fields in `requirements.yaml` (section 3).
 2. Run `podkit starter <project-root>`. It creates the missing files in `1-requirements/pod-type-artefacts/<pod-slug>/` with the fixed headings, and never overwrites a file. Add `--pod <slug>` for one Pod or `--dry-run` to list the files first.
 3. Replace every `TODO` using the guide. Ask the owner for missing facts; do not invent them.
-4. Run `podkit check --scope spec`.
+4. Run `podkit check <project-root> --scope spec`.
+
+`podkit` is short for `python3 -I <skill-dir>/scripts/podkit.py`, where `<skill-dir>` is the installed `spec-pod` folder. Without Python, copy the headings from the guide by hand.
 
 A Pod that owns outcomes of more than one type needs the files of each type.
 
@@ -142,7 +159,7 @@ Large content is not a reason for a new Pod. Work down this list and stop at the
 |---|---|---|
 | 1. Split the file | One file covers several topics, or passes 500 lines | Keep the required file with its fixed headings as the index. Move detail to extra files, one topic each, such as `glossary-imports.md` |
 | 2. Split the capability | One Pod, one owner, but several distinct jobs | Keep the Pod and give each job its own Talent or Workflow |
-| 3. Split the Pod | The owner, audience, access or authority differs, or there are more than nine capabilities | Make a Pod for each group. Each output stays with exactly one Pod |
+| 3. Split the Pod | The owner, audience, access or authority differs, or there are more than seven capabilities | Make a Pod for each group. Each output stays with exactly one Pod |
 | 4. Add a parent | Users cannot tell which everyday Pod to open | Add one Coordinator and set `parent` on its sub-Pods |
 
 The 500 lines are a review trigger in this method, not a platform limit. Check the real upload and context limits in the target platform.

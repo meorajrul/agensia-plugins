@@ -21,7 +21,7 @@ A Knowledge Pod answers questions from approved sources, shows where each answer
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `knowledge-scope.md`
 

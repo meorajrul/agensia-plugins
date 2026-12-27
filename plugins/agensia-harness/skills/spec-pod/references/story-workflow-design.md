@@ -82,7 +82,7 @@ Each step names what proves it ran: transcript, tool-call log, source citations,
 - Unchanged-behaviour cases become regression cases.
 - Each case records input, expected outcome, the system state to check, and the grader (code check, rubric, human).
 - Label the stratum it will join in make-pod: happy, edge, adversarial, regression, out-of-scope. Cases are `TC-###` items in the YAML, each linked to an acceptance criterion `AC-<REQ>-##` and marked positive or negative (check T004).
-- Reliability: agree per story whether a case must pass on every repeat (user-facing or high-risk) or on any repeat (internal drafts). Thresholds are agreed at R3, not invented.
+- Reliability: run each case three times with the identical input; it passes only if all three runs pass. Thresholds are agreed at R3, not invented.
 
 ## 9. Patterns
 

@@ -75,9 +75,10 @@ Build the Claude plugin ZIP from a checkout with `python3 scripts/skill_bundle.p
 
 ```sh
 codex plugin marketplace add meorajrul/agensia-plugins
+codex plugin add agensia-harness@agensia-plugins
 ```
 
-Then install `agensia-harness` from the Plugins Directory in the ChatGPT desktop app or from `/plugins` in Codex (check your host's current docs for the exact install step). Restart Codex if skills do not appear. Upgrade with `codex plugin marketplace upgrade`.
+You can also install it from `/plugins` in Codex or the Plugins Directory in the ChatGPT desktop app. Restart Codex if skills do not appear. Upgrade with `codex plugin marketplace upgrade`.
 
 Without the plugin, copy the three skill folders to `<project>/.agents/skills/` or `~/.agents/skills/`.
 
@@ -140,4 +141,4 @@ Ask for a local draft with a missing owner or source. The skill should keep miss
 
 ## Production boundary
 
-The skills never create or push changes to production, on the target platform (Agensia or any other) or in any downstream system, including through connectors and delegated agents. Platform operations need separate authorisation and verified non-production targets; unknown or mixed targets block dependent operations. Installing a skill grants no credentials or platform permissions.
+The skills tell the assistant never to create or push changes to production, on the target platform (Agensia or any other) or in any downstream system, including through connectors and delegated agents. This is an instruction, not a technical lock: give the assistant no production access. Platform operations need separate authorisation and verified non-production targets; unknown or mixed targets block dependent operations. Installing a skill grants no credentials or platform permissions.

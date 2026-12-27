@@ -21,7 +21,7 @@ A Monitoring Pod watches records on a schedule and reports only what crosses an 
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `watch-list.md`
 
@@ -93,7 +93,7 @@ Version: 1.0 | Status: draft | Owner: Purchasing Manager
 
 ## Repeat rule
 
-Report the same request again only after 5 more working days, or when its owner changes.
+Report the same request again only after 10 more working days, or when its owner changes.
 ```
 
 ### Example: `alert-format.md`
@@ -137,7 +137,7 @@ Asia/Kuala_Lumpur
 
 ## End date
 
-2026-12-31, or when the Purchasing Manager pauses it.
+2027-12-31, or when the Purchasing Manager pauses it.
 
 ## Must not
 

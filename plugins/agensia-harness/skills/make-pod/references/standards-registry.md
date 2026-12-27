@@ -1,10 +1,10 @@
 # Industry Overlay Registry & Execution Trace Model
 
-P2A is industry-neutral at core; industry depth comes from overlay standards. Each overlay supplies: (a) domain data objects for the `know` boundary, (b) evidence/record types for `prove`, (c) reference processes to seed capture, (d) compliance constraints on harness levels.
+This method is industry-neutral at core; industry depth comes from overlay standards. Each overlay supplies: (a) domain data objects for the `know` boundary, (b) evidence/record types for `prove`, (c) reference processes to seed capture, (d) compliance constraints on harness levels.
 
 ## Registry
 
-| Industry | Overlay | Steward | Contribution to P2A |
+| Industry | Overlay | Steward | Contribution to the method |
 |---|---|---|---|
 | Healthcare | Clinical data & workflow interoperability standards (regional) | national/sector bodies | Clinical data objects and terminologies; clinical actions capped HL2; licensed-professional decisions HL1 max |
 | Banking | **BIAN** Service Landscape | BIAN | Service domains ≈ capabilities; business objects; control/reporting patterns |
@@ -18,7 +18,7 @@ P2A is industry-neutral at core; industry depth comes from overlay standards. Ea
 | Public sector | National interoperability frameworks | various | Data exchange + records retention constraints |
 | Cross-industry base | **APQC PCF** | APQC | The default process taxonomy (13 categories, 5-digit IDs) under every overlay |
 
-## The P2A execution trace model (used in every industry)
+## The execution trace model (used in every industry)
 
 Every unit of agent work exists in three linked forms:
 

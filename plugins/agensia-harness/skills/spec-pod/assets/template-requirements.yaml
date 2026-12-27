@@ -80,7 +80,7 @@ stories: []
 
 # --- Outputs: every named thing the Pod hands to a person or system. binding = contractual
 #     elements; variable = elements that may vary without being a defect.
-#     With the Pod type framework, every output also declares outcome_type (knowledge | decision | workflow | setup |
+#     With the Pod type framework, every output also declares outcome_type (knowledge | decision | workflow | setup | coordinator |
 #     uat | drafting | monitoring | intake) and the owning pod name when pack.pods is used.
 outputs: []
   # - {id: OUT-01, name: Exception summary, kind: document, outcome_type: workflow, pod: Intake and Posting Pod, audience: [ROLE-001], binding: [sections, supplier, amount, reasons, citations], variable: [phrasing], spec: output-specs.md#out-01}

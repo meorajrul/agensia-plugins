@@ -1,6 +1,6 @@
 ---
 artifact: ontology-source
-framework: p2a
+framework: agensia-harness
 version: "0.1"
 status: draft
 owner: <accountable process owner role>

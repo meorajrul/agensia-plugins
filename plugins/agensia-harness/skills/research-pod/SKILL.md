@@ -1,6 +1,7 @@
 ---
 name: research-pod
 description: 'Use interviews, notes and approved research to find out what an AI assistant (Pod) should help with. Use for discovery, scoping, comparing approaches or reviewing meeting transcripts. Ask the owner to confirm findings before writing requirements.'
+license: Apache-2.0
 metadata:
   task: Understand a problem
   result: A summary of the evidence, open questions and possible approaches

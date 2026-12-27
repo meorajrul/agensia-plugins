@@ -24,6 +24,7 @@ Each skill also bundles `scripts/podkit.py` (Python 3.10+; PyYAML is bundled as 
 | `index` | Build the research index from the research registers |
 | `check` | Validate research, requirements or Pod files with stable rule codes |
 | `generate` | Rebuild generated tables and diagrams from `requirements.yaml` |
+| `starter` | Create the missing files of each Pod type with fixed headings (never overwrites) |
 | `baseline` | Freeze requirements with a SHA-256 receipt |
 | `diff` | ID-level diff against a baseline |
 | `handover` | Render a single-file HTML handover |

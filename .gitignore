@@ -2,8 +2,12 @@
 .~lock.*
 *.bak
 node_modules/
-.env
-.env.local
+.env*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+credentials*.json
 **desktop.ini**
 
 # Local configuration and runtime state
@@ -42,6 +46,5 @@ session-logs/
 agent-history/
 platform-history/
 *.session.jsonl
-CHANGELOG.md
 /docs/*-migration.json
 /CLAUDE.md

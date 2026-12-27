@@ -356,6 +356,8 @@ def export(plugin, name, output):
         entries=[]
         for f in safe_files(p.parent,portable=True,root_adapters=False):
             entries.append((p.parent.name+'/'+f.relative_to(p.parent).as_posix(),f,None))
+        if (ROOT/'LICENSE').is_file() and not (p.parent/'LICENSE').exists():
+            entries.append((p.parent.name+'/LICENSE',ROOT/'LICENSE',None))  # a skill installed alone carries its licence
         names=[entry[0] for entry in entries]
         if len(names)!=len(set(names)):raise ValueError('Duplicate resource in skill export')
         packages.append((target, entries))
@@ -379,7 +381,7 @@ def export_plugin(plugin, output, fmt='portable'):
     dest=output_directory(output)
     target=dest/(plugin+suffix)
     entries=[]
-    doc_names = ('PORTABILITY.md', 'INSTALL.md', 'skill-catalog.md')
+    doc_names = ('PORTABILITY.md', 'INSTALL.md', 'EXAMPLE.md', 'skill-catalog.md')
     guides = []
     for name in doc_names:
         guide = ROOT / 'docs' / name

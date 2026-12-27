@@ -21,7 +21,7 @@ A Workflow Pod follows the same approved steps each time to produce one named ou
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `workflow-*.md`
 
@@ -75,12 +75,12 @@ A Purchasing Officer asks for it, with quotations attached to a purchase request
 
 | Input | Format | If missing |
 |---|---|---|
-| Quotations, at least two | PDF or image | Ask once, then stop |
+| Three quotations, or the approved written reason for fewer | PDF or image | Ask once, then stop |
 | Request number | PR-0000 | Ask once, then stop |
 
 ## Steps
 
-1. Read: extract price, delivery and warranty from each quotation.
+1. Read: extract price, delivery, warranty and validity date from each quotation.
 2. Label: mark each quotation complete or incomplete.
 3. Produce a document: fill `template-quotation-comparison.md`.
 4. Ask a person: the Purchasing Manager approves, rejects or requests changes.
@@ -124,7 +124,7 @@ The Purchasing Manager, who approves the report before it is saved.
 | Section | What goes in it | From step |
 |---|---|---|
 | Request | Request number, item and quantity | 1 |
-| Comparison table | Supplier, price, delivery, warranty, complete or incomplete | 1 and 2 |
+| Comparison table | Supplier, price, delivery, warranty, valid until, complete or incomplete | 1 and 2 |
 | Missing information | Each gap and the quotation it belongs to | 2 |
 | Sources | File name and date of each quotation | 1 |
 

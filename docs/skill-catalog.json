@@ -6,7 +6,7 @@
     "description": "Use interviews, notes and approved research to find out what an AI assistant (Pod) should help with. Use for discovery, scoping, comparing approaches or reviewing meeting transcripts. Ask the owner to confirm findings before writing requirements.",
     "task": "Understand a problem",
     "result": "A summary of the evidence, open questions and possible approaches",
-    "sha256": "2509b0c28af2f0d7b4c99df93e0b6209939db4cf26862ab58f9bf00ccfca7dee",
+    "sha256": "338486fc79afc0654c22bf25a0932977eb9cb076f4ee08fea12bdbbe554baaa2",
     "shared_scripts_sha256": null
   },
   {
@@ -16,17 +16,17 @@
     "description": "Turn confirmed needs into testable requirements for an AI assistant (Pod). Use for a PRD, functional design, roles, decision criteria, acceptance tests, sign-off or changes to an agreed plan.",
     "task": "Agree on the rules",
     "result": "A list of requirements, who approves each choice and how to test it",
-    "sha256": "d24575a8229db80bd53b1b19037cc896bd02f8e31b706c389ab5bdb6f0079883",
+    "sha256": "cd6eee2f43a2ab93eeafa603dc9e2f2d19bbd2a275b4c11ff2a1f8415b1c8bb1",
     "shared_scripts_sha256": null
   },
   {
     "plugin": "agensia-harness",
     "name": "make-pod",
     "path": "plugins/agensia-harness/skills/make-pod/SKILL.md",
-    "description": "Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.",
+    "description": "Design or review an AI assistant (Pod), whatever platform it will run on. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Drafts locally and refuses production changes.",
     "task": "Design or review an assistant",
     "result": "Instructions, permissions, approval steps and test cases",
-    "sha256": "b2239e10fe7e6971f8dcf0df125a016175f39bc572c8baffd528a2ea1b9c40d0",
+    "sha256": "073d243b06cce0f3c24a70621fb15fbf8cf1e1ebe7ebe819bb259ecf017020c0",
     "shared_scripts_sha256": null
   }
 ]

@@ -1,6 +1,6 @@
 # BPMN 2.0 Capture (Agent-Ready Subset)
 
-How to capture a process so it can drive an AI agent. P2A uses a small BPMN 2.0 subset — enough for governance, small enough for non-modelers.
+How to capture a process so it can drive an AI agent. This method uses a small BPMN 2.0 subset — enough for governance, small enough for non-modelers.
 
 ## Element subset and agent meaning
 

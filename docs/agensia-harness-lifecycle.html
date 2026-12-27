@@ -118,6 +118,7 @@ pre.source { white-space:pre-wrap; overflow-wrap:anywhere; }
 .table-wrap { overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:var(--r-sm); margin:0 0 18px; background:var(--surface); }
 .table-wrap table { margin:0; }
 table { border-collapse:separate; border-spacing:0; width:100%; font-size:14px; }
+@media (max-width:600px) { .table-wrap { max-height:none; } .table-wrap th, .table-wrap td { padding:6px 7px; font-size:13px; min-width:0; overflow-wrap:anywhere; } }
 th, td { text-align:left; vertical-align:top; padding:8px 12px; border-bottom:1px solid var(--line-soft); }
 th { position:sticky; top:0; z-index:2; background:var(--ink); color:var(--paper); font-size:12px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
 tbody tr:nth-child(even) td { background:color-mix(in srgb, var(--paper) 55%, var(--surface)); }
@@ -509,6 +510,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
         <tr><td><strong>Drafting</strong></td><td>A draft for a person to edit and approve</td><td>HL1 advises</td><td>When each request needs different content</td></tr>
         <tr><td><strong>Monitoring</strong></td><td>An alert or digest, or &ldquo;nothing to report&rdquo;</td><td>HL0 read only</td><td>On a schedule or record change; never changes records</td></tr>
         <tr><td><strong>Intake</strong></td><td>A sorted, labelled and routed request</td><td>HL1 advises</td><td>When a request arrives; unclear items go to a person</td></tr>
+        <tr><td><strong>Coordinator</strong></td><td>A request passed to the right sub-Pod</td><td>HL1 advises</td><td>When a Pack has several everyday Pods</td></tr>
       </tbody>
     </table>
   </div>
@@ -832,7 +834,9 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <section class="block" id="basis">
   <h2>Public research</h2>
   <ol class="sources">
-    <li><a href="https://openreview.net/forum?id=eONq7FdiHa" rel="noopener noreferrer" target="_blank">Agent Harness Engineering: A Survey</a><p>Background on the layers of an agent system and how to evaluate them.</p></li>
+    <li><a href="https://openreview.net/forum?id=eONq7FdiHa" rel="noopener noreferrer" target="_blank">Agent Harness Engineering: A Survey</a><p>Junjie Li and others, 2026. Source of the seven ETCLOVG layers used on this page.</p></li>
+    <li><a href="https://www.martinfowler.com/articles/harness-engineering.html" rel="noopener noreferrer" target="_blank">Harness engineering</a><p>Birgitta Böckeler, 2026. Source of guides, sensors, computational and inferential controls, and the steering loop.</p></li>
+    <li><a href="../plugins/agensia-harness/ATTRIBUTION.md">All credits</a><p>Every source and project that shaped these skills.</p></li>
   </ol>
   <p style="font-size:13.5px;color:var(--muted)">Related pages in this repository: the <a href="../plugins/agensia-harness/README.md">agensia-harness README</a> and the three skill files, <a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod</a>, <a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod</a> and <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a>.</p>
 </section>

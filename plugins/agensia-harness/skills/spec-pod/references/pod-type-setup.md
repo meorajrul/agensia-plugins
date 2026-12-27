@@ -22,7 +22,7 @@ A Setup Pod takes a new subscriber from an empty workspace to one tested workflo
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `setup-00-checklist.md`
 
@@ -86,11 +86,11 @@ Version: 1.0 | Status: draft | Owner: Workspace Administrator
 
 | File | Runs | Time zone | Owner | Ends |
 |---|---|---|---|---|
-| schedule-01-overdue-quotations | Every Monday 08:30 | Asia/Kuala_Lumpur | Purchasing Manager | 2026-12-31 |
+| schedule-01-overdue-quotations | Every Monday 08:30 | Asia/Kuala_Lumpur | Purchasing Manager | 2027-12-31 |
 
 ## First success
 
-Compare the two sample quotations and see the finished report, in one sitting.
+Compare the three sample quotations and see the finished report, in one sitting.
 
 ## Running setup again
 
@@ -167,14 +167,15 @@ Version: 1.0 | Status: draft | Owner: Workspace Administrator
 
 Invented records for request PR-0001, 20 laptops.
 
-| Supplier | Price | Delivery | Warranty |
-|---|---|---|---|
-| Supplier A | RM46,000 | 10 days | 12 months |
-| Supplier B | RM42,000 | 13 days | 24 months |
+| Supplier | Price | Delivery | Warranty | Valid until |
+|---|---|---|---|---|
+| Supplier A | RM46,000 | 10 days | 12 months | 2027-12-31 |
+| Supplier B | RM42,000 | 13 days | 24 months | 2027-12-31 |
+| Supplier C | RM39,000 | 21 days | 24 months | 2027-12-31 |
 
 ## Expected result
 
-A report with two complete quotations, the same figures as above and an approval request to the Purchasing Manager.
+A report with three complete quotations, the same figures as above and an approval request to the Purchasing Manager.
 ```
 
 ## Bad example

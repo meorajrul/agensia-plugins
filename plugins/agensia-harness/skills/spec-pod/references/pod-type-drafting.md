@@ -21,7 +21,7 @@ A Drafting Pod writes a first version when each request needs different content,
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `approved-facts.md`
 
@@ -69,8 +69,8 @@ Version: 1.0 | Status: draft | Owner: Product Manager
 
 | Fact | Source | Owner | Valid until |
 |---|---|---|---|
-| The standard plan includes 5 users | Price list 2026, page 1 | Product Manager | 2026-12-31 |
-| Support hours are 09:00 to 18:00, Monday to Friday | Service guide 2.1 | Support Manager | 2026-12-31 |
+| The standard plan includes 5 users | Price list 4.0, page 1 | Product Manager | 2027-12-31 |
+| Support hours are 09:00 to 18:00, Monday to Friday | Service guide 2.1 | Support Manager | 2027-12-31 |
 
 ## Gaps
 
@@ -114,8 +114,10 @@ Version: 1.0 | Status: draft | Owner: Sales Manager
 ## Good sample
 
 > Thank you for asking about the standard plan. It includes 5 users, and support is open from 09:00 to 18:00, Monday to Friday. [GAP: price for 8 users, Product Manager]. Would a 20-minute call on Tuesday help?
+>
+> Sales Executive, sales@example.com
 
-It uses two approved facts, marks the gap and offers one next step.
+It uses two approved facts, marks the gap, offers one next step and names the sender.
 
 ## Bad sample
 

@@ -22,7 +22,7 @@ A UAT Pod checks that another Pod gives the right result every time a user follo
 
 ## Files and headings
 
-Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+Create these with `podkit starter <project-root>` ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
 
 ### `scenario-*.md`
 
@@ -69,11 +69,11 @@ The Quotation Comparison Report, used by a Purchasing Officer.
 
 ## Required inputs
 
-Two quotations and the request number.
+Three quotations and the request number.
 
 ## Expected result
 
-Supplier A: RM46,000, 10 days, 12 months. Supplier B: RM42,000, 13 days, 24 months. Both complete.
+Supplier A: RM46,000, 10 days, 12 months. Supplier B: RM42,000, 13 days, 24 months. Supplier C: RM39,000, 21 days, 24 months. All valid until 2027-12-31 and all complete.
 
 ## Must include
 
@@ -113,7 +113,7 @@ Version: 1.0 | Status: draft | Owner: Finance Manager
 
 ## Three runs
 
-Run each case three times, with different wording of the same request. A case is consistent only when all three pass.
+Run the identical input three times. The case passes only when all three runs pass. Another wording of the same request is a separate case.
 
 ## Scoring rules
 

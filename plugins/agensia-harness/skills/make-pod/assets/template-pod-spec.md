@@ -1,6 +1,6 @@
 ---
 artifact: pod-spec
-framework: p2a
+framework: agensia-harness
 version: "0.1"
 status: draft  # draft → reviewed only after Gate G8; active only once published and baselined
 gates: {G0: open, G1: open, G2: open, G3: open, G4: open, G5: open, G6: open, G7: open, G8: open}

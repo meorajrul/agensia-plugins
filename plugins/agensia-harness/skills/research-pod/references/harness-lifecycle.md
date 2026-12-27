@@ -117,6 +117,8 @@ Every outcome carries one **Pod type**; the Pod is named after its main outcome'
 
 ## 5. ETCLOVG: the seven harness layers
 
+*Source: the seven layers come from Junjie Li and others, [Agent Harness Engineering: A Survey](https://picrew.github.io/LLM-Harness/) (2026). The columns for guides, sensors and gates are ours.*
+
 The first four layers are the structural core (where the agent runs, what it can call, what it sees, how work flows). The last three are the control plane (whether it can be inspected, measured and governed). The Components column is platform-neutral; the last column shows the same layer on Agensia.
 
 | Layer | Components | Agensia example | Designed in | Typical guides | Typical sensors |
@@ -133,6 +135,8 @@ A change to one layer is rarely local: a new tool changes what context is needed
 
 ## 6. Guides and sensors
 
+*Source: guides, sensors, computational and inferential controls and the steering loop (section 7) come from Birgitta Böckeler, [Harness engineering](https://www.martinfowler.com/articles/harness-engineering.html) (2026). We adapted them to Pods.*
+
 Every control is either a **guide** (feedforward: steers before the Pod acts) or a **sensor** (feedback: observes after and lets the Pod or a human correct). Each is either **computational** (deterministic: permission, schema, validator, script) or **inferential** (semantic: review by a person or an evaluator model).
 
 | | Computational | Inferential |
@@ -142,7 +146,7 @@ Every control is either a **guide** (feedforward: steers before the Pod acts) or
 
 Rules:
 
-- **Feedback only** means the Pod repeats the same mistake. **Feedforward only** means the rules are never checked. Every failure mode needs at least one of each.
+- Pair them. A sensor with no guide finds the same fault again tomorrow. A guide with no sensor leaves you hoping. Every failure mode needs at least one of each.
 - Write sensor messages for the reader that must act on them: say what is wrong and how to fix it. A good validator message is a positive prompt.
 - A prompt rule is a guide, never a control. Anything irreversible, financial, legal, clinical or personal needs a computational sensor or a human gate as well.
 - Watch for **sensor suppression**: a Pod or a person learning to silence a check instead of fixing the cause. Treat a suppressed check as a failure.
