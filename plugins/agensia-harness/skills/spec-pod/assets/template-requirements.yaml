@@ -27,7 +27,7 @@ pack:
   research_index: ../0-research/handoff/research-index.yaml   # or null when there is no Step 1
   baseline: null                        # last baseline version, e.g. 1.0.0
   # Pod type framework (set at R0; see references/pod-types.md). When any of these fields or outputs[].outcome_type
-  # is set, podkit checks PT001-PT006 and requires each Pod's type artefacts under 1-requirements/pod-type-artefacts/<slug>/.
+  # is set, podkit checks PT001-PT008 and requires each Pod's type artefacts under 1-requirements/pod-type-artefacts/<slug>/.
   # pod_type: decision                  # core Pack main type: knowledge | decision | workflow | setup | uat
   # companions: [setup, uat]            # a Pack ships one Setup Pod and one UAT Pod
   # main_outcome: OUT-01                # lead output; its outcome_type must equal pod_type
@@ -37,10 +37,11 @@ pack:
   #     pod_type: decision
   #     main_outcome: OUT-01
   #     outcomes: [OUT-01]
-  #     hl_cap: HL2                     # at or below the type ceiling, lower is allowed: knowledge/monitoring HL0; intake/drafting/uat HL1; workflow/decision/setup HL2
+  #     hl_cap: HL2                     # at or below the type ceiling, lower is allowed: knowledge/monitoring HL0; intake/drafting/uat/coordinator HL1; workflow/decision/setup HL2
   #     agent_role: ROLE-002
   #     owner_role: ROLE-001
   #     audience_roles: [ROLE-003]
+  #     parent: purchasing-coordinator  # optional; slug of the one Coordinator Pod (pod-types.md section 8)
   # Approved client access matrix; replaces the proposed access ladder limits (A009).
   # access_matrix: {status: approved, source: SRC-DOC-004, approved_by: ROLE-001}
 

@@ -40,6 +40,8 @@ class Base(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
 
     def project(self, generate=True):
+        if (self.tmp / 'proj').exists():  # a second sample project in one test gets its own folder
+            self.tmp = Path(tempfile.mkdtemp(dir=self._tmp.name))
         root = self.tmp / 'proj'
         shutil.copytree(FIXTURE, root)
         if generate:
@@ -532,11 +534,6 @@ class PodTypeTests(Base):
         self.assertIn('PT005', found)
         self.assertIn('PT006', found)
 
-    def project(self, generate=True):
-        if (self.tmp / 'proj').exists():  # a second sample project in one test gets its own folder
-            self.tmp = Path(tempfile.mkdtemp(dir=self._tmp.name))
-        return super().project(generate)
-
     def edit(self, root, change):
         import yaml
         d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
@@ -663,6 +660,163 @@ class PodTypeTests(Base):
         self.assertEqual([f['severity'] for f in found['A009']], ['info'])
         self.assertIn('Synthetic access-right ladder', (root / '1-requirements/user-matrix.md').read_text(encoding='utf-8'))
         self.assertEqual(run('check', root, '--scope', 'spec', '--strict')[0], 0)
+
+
+class PodGuideTests(Base):
+    """The guides, the starter files and the rules share one template, so agents write the same structure."""
+    SPEC = REPO / 'plugins/agensia-harness/skills/spec-pod/references'
+    AGENTS = {t: 'ROLE-1%02d' % n for n, t in enumerate(sorted(pk.POD_TYPE_FORMAT))}
+    OUTS = {t: 'OUT-%02d' % (n + 10) for n, t in enumerate(sorted(pk.POD_TYPE_FORMAT))}
+
+    def guide(self, kind):
+        return (self.SPEC / ('pod-type-%s.md' % kind)).read_text(encoding='utf-8')
+
+    def examples(self, kind):
+        return dict(re.findall(r'### Example: `([^`]+)`\n\n```markdown\n(.*?)```', self.guide(kind), re.S))
+
+    def family(self, change=None, files=True):
+        """A Pack with one Pod of every type, whose type files are the guides' own examples."""
+        import yaml
+        root = self.project()
+        path = self.req(root)
+        d = yaml.safe_load(path.read_text(encoding='utf-8'))
+        d['pack'].update(pod_type='workflow', companions=['setup', 'uat'], main_outcome='OUT-01', pods=[])
+        d['roles'] += [{'id': r, 'name': '%s Agent' % t, 'kind': 'agent', 'talent': '%s Agent' % t} for t, r in self.AGENTS.items()]
+        for t in sorted(pk.POD_TYPE_FORMAT):
+            out = 'OUT-01' if t == 'workflow' else self.OUTS[t]
+            if t == 'workflow':
+                d['outputs'][0].update(outcome_type=t, pod='workflow Pod')
+            else:
+                d['outputs'].append({'id': out, 'name': t, 'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing'],
+                                     'outcome_type': t, 'pod': '%s Pod' % t, 'spec': 'output-specs.md#out-01'})
+            pod = {'slug': t + '-pod', 'name': t + ' Pod', 'pod_type': t, 'main_outcome': out, 'outcomes': [out], 'hl_cap': pk.POD_TYPE_MAX_HL[t],
+                   'agent_role': 'ROLE-002' if t == 'workflow' else self.AGENTS[t], 'owner_role': 'ROLE-001'}
+            if t not in ('setup', 'uat', 'coordinator'):
+                pod['parent'] = 'coordinator-pod'
+            d['pack']['pods'].append(pod)
+        if change:
+            change(d, {p['pod_type']: p for p in d['pack']['pods']})
+        path.write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        if files:
+            for t in pk.POD_TYPE_FORMAT:
+                folder = root / '1-requirements/pod-type-artefacts' / (t + '-pod')
+                folder.mkdir(parents=True)
+                for name, text in self.examples(t).items():
+                    (folder / name).write_text(text, encoding='utf-8')
+        run('generate', root)
+        return root
+
+    def pt(self, root, code=None):
+        found = {c: [f['message'] for f in fs] for c, fs in self.codes(root, 'spec')[1].items() if c.startswith('PT')}
+        return found if code is None else ' '.join(found.get(code, []))
+
+    def test_each_guide_lists_the_template_headings(self):
+        for kind, fmt in pk.POD_TYPE_FORMAT.items():
+            text = self.guide(kind)
+            for match, name, _, sections in fmt['files']:
+                with self.subTest(kind=kind, file=name):
+                    block = text.split('### `%s`\n' % (name if match == 'exact' else name + '*.md'), 1)[1].split('\n#', 1)[0]
+                    rows = [tuple(c.strip() for c in ln.strip('|').split('|')) for ln in block.splitlines() if ln.startswith('|')][2:]
+                    self.assertEqual([(h, w.lower()) for h, w in rows], [(h, w.lower()) for h, w in sections])
+
+    def test_guide_examples_pass_every_pod_type_rule(self):
+        self.assertEqual(self.pt(self.family()), {})
+
+    def test_guide_bad_examples_are_caught(self):
+        for kind, fmt in pk.POD_TYPE_FORMAT.items():
+            with self.subTest(kind):
+                name, text = re.search(r'`([^`]+)`, written badly:\n\n```markdown\n(.*?)```', self.guide(kind), re.S).groups()
+                self.assertTrue(any(pk.section_gaps(text, pk.template_for(name, fmt))))
+
+    def test_decision_headings_match_the_make_pod_sop(self):
+        sop = (self.SPEC.parents[1] / 'make-pod/assets/template-decision-sop.md').read_text(encoding='utf-8')
+        wanted = [pk.heading_key(h) for h, _ in pk.POD_TYPE_FORMAT['decision']['files'][0][3]]
+        self.assertEqual([pk.heading_key(h) for h in re.findall(r'^## (.*)$', sop, re.M)], wanted)
+
+    def test_starter_creates_files_that_still_need_content(self):
+        root = self.family(files=False)
+        base = root / '1-requirements/pod-type-artefacts'
+        code, out = run('starter', root, '--dry-run')
+        self.assertEqual((code, base.exists()), (0, False))
+        self.assertEqual(run('starter', root, '--pod', 'knowledge-pod')[0], 0)
+        self.assertEqual([p.name for p in base.iterdir()], ['knowledge-pod'])
+        kept = base / 'knowledge-pod/glossary.md'
+        kept.write_text('mine\n', encoding='utf-8')
+        self.assertEqual(run('starter', root)[0], 0)
+        self.assertEqual(kept.read_text(encoding='utf-8'), 'mine\n')
+        found = self.pt(root)
+        self.assertNotIn('PT005', found)
+        self.assertEqual(len(found['PT006']), len(pk.POD_TYPE_FORMAT))
+        self.assertEqual(len(found['PT007']), sum(len(f['files']) for f in pk.POD_TYPE_FORMAT.values()))
+        before = {p: p.read_bytes() for p in base.rglob('*.md')}
+        run('starter', root)
+        self.assertEqual({p: p.read_bytes() for p in base.rglob('*.md')}, before)
+
+    def test_starter_refuses_unsafe_or_untyped_projects(self):
+        self.assertEqual(run('starter', self.project())[0], 2)
+        for change in (lambda d, p: p['knowledge'].update(slug='../../outside'), lambda d, p: p['knowledge'].update(slug='Knowledge Pod')):
+            root = self.family(change, files=False)
+            self.assertEqual(run('starter', root)[0], 2)
+            self.assertFalse((root / '1-requirements/pod-type-artefacts').exists())
+        self.assertFalse((self.tmp / 'outside').exists())
+        self.assertEqual(run('starter', self.family(files=False), '--pod', 'nope')[0], 2)
+
+    def heading_check(self, change):
+        root = self.family()
+        path = root / '1-requirements/pod-type-artefacts/workflow-pod/workflow-01-quotation-comparison.md'
+        path.write_text(change(path.read_text(encoding='utf-8')), encoding='utf-8')
+        return self.pt(root, 'PT007')
+
+    def test_pt007_heading_missing_empty_moved_or_todo(self):
+        self.assertIn('missing: Trigger', self.heading_check(lambda t: t.replace('## Trigger', '## Start')))
+        self.assertIn('no content: Finish line', self.heading_check(lambda t: t.split('## Finish line')[0] + '## Finish line\n'))
+        self.assertIn('out of order: Trigger', self.heading_check(lambda t: re.sub(r'(## Named output\n.*?)(## Trigger\n.*?)(?=## Required)', r'\2\1', t, flags=re.S)))
+        self.assertIn('TODO left', self.heading_check(lambda t: t + '\nTODO: add the owner\n'))
+
+    def test_pt007_accepts_numbering_extra_headings_and_code(self):
+        self.assertEqual(self.heading_check(lambda t: t.replace('## Trigger', '## 2. TRIGGER:').replace('## Steps', '## Notes\n\nExtra.\n\n```text\n## Not a heading\n```\n\n## Steps')), '')
+
+    def test_pt007_is_a_warning_and_long_files_are_information(self):
+        root = self.family()
+        path = root / '1-requirements/pod-type-artefacts/knowledge-pod/glossary-imports.md'
+        path.write_text('# Imports\n' + 'A term\n' * 600, encoding='utf-8')
+        found = self.codes(root, 'spec')[1]['PT007']
+        self.assertEqual([f['severity'] for f in found], ['info'])
+        (path.parent / 'glossary.md').write_text('# Glossary\n\n## Terms\n\nPO: purchase order\n', encoding='utf-8')
+        self.assertIn('warning', [f['severity'] for f in self.codes(root, 'spec')[1]['PT007']])
+
+    def test_pt008_family_rules(self):
+        def second(d, p):
+            d['outputs'].append(dict(d['outputs'][-1], id='OUT-30', outcome_type='coordinator', pod='Second'))
+            d['pack']['pods'].append(dict(p['coordinator'], slug='second', name='Second', main_outcome='OUT-30', outcomes=['OUT-30']))
+
+        def lone(d, p):
+            for x in p.values():
+                x.pop('parent', None)
+            p['knowledge']['parent'] = 'coordinator-pod'
+
+        def writes(d, p):
+            for s in d['process']:
+                if 'IR-001' in s.get('requirements', []):
+                    s['lane'] = self.AGENTS['coordinator']
+        coord = self.AGENTS['coordinator']
+        cases = {
+            'cannot be a sub-Pod': lambda d, p: p['uat'].update(parent='coordinator-pod'),
+            'is not a Pod slug': lambda d, p: p['knowledge'].update(parent='nobody'),
+            'only a Coordinator can be a parent': lambda d, p: p['knowledge'].update(parent='workflow-pod'),
+            'it can have one': second,
+            'needs at least two': lone,
+            'it only routes': lambda d, p: (p['coordinator']['outcomes'].append(p['drafting']['main_outcome']), d['pack']['pods'].remove(p['drafting'])),
+            'would inherit that access': lambda d, p: p['coordinator'].update(agent_role=p['intake']['agent_role']),
+            'it may only read': lambda d, p: d['permissions'].append({'role': coord, 'object': 'DR-001', 'rights': 'RA', 'enforced_by': 'scope'}),
+            'change another system': writes,
+        }
+        for text, change in cases.items():
+            with self.subTest(text):
+                self.assertIn(text, self.pt(self.family(change), 'PT008'))
+        self.assertIn('hl_cap HL2 is above', self.pt(self.family(lambda d, p: p['coordinator'].update(hl_cap='HL2')), 'PT004'))
+        self.assertIn('no Coordinator Pod', self.pt(self.family(lambda d, p: p['coordinator'].update(pod_type='intake')), 'PT008'))
+        self.assertEqual(self.pt(self.family(lambda d, p: d['permissions'].append({'role': coord, 'object': 'DR-001', 'rights': 'R', 'enforced_by': 'scope'})), 'PT008'), '')
 
 
 class RelayGuideTests(unittest.TestCase):

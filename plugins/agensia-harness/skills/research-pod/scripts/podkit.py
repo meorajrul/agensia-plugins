@@ -23,6 +23,8 @@ Commands (paths are relative to the current working directory):
     generate <dir>
         Rewrite the GENERATED blocks (traceability, user matrix, PRD and FDS tables and
         Mermaid diagrams) from 1-requirements/requirements.yaml.
+    starter <dir> [--pod <slug>] [--dry-run]
+        Create the missing type files of each Pod with their fixed headings. Never overwrites.
     baseline <dir> --version X.Y.Z [--finalise]
         Snapshot 1-requirements into _versions/vX.Y.Z with a sha256 receipt.
     diff <dir> --from <version> [--to current]
@@ -35,7 +37,7 @@ Everything is written as UTF-8 with LF newlines. The file is grouped by command;
 shared helpers come first.
 
 Sections: helpers - register parsing - init - status - index - research checks -
-spec checks - pod checks - check command - generate - baseline - diff - handover - CLI.
+spec checks - pod checks - check command - generate - starter - baseline - diff - handover - CLI.
 """
 from __future__ import annotations
 
@@ -1232,57 +1234,218 @@ ENUM = {
 LIST_SECTIONS = ['roles', 'needs', 'kpis', 'epics', 'stories', 'outputs', 'process', 'requirements', 'raci', 'permissions', 'decisions',
                  'tests', 'risks', 'assumptions', 'decisions_log', 'open_questions', 'waivers', 'signoff']
 GENERIC_ACTORS = {'user', 'users', 'the user', 'system', 'the system', 'application', 'app', 'tool', 'software'}
-# Pod type framework: five core types, three add-on types now, and two reserved for later.
+# Pod type framework: five core types, three add-on types and the Coordinator; Assurance is reserved for later.
 POD_TYPE_CORE = ('knowledge', 'decision', 'workflow', 'setup', 'uat')
-POD_TYPE_MAX_HL = {'knowledge': 'HL0', 'monitoring': 'HL0', 'intake': 'HL1', 'drafting': 'HL1', 'uat': 'HL1',
+POD_TYPE_MAX_HL = {'knowledge': 'HL0', 'monitoring': 'HL0', 'intake': 'HL1', 'drafting': 'HL1', 'uat': 'HL1', 'coordinator': 'HL1',
                    'workflow': 'HL2', 'decision': 'HL2', 'setup': 'HL2'}
-# Required lint format per outcome type: files under 1-requirements/pod-type-artefacts/<pod-slug>/ and the sections they cover.
+LONG_FILE_LINES = 500  # review trigger for splitting a type file by topic; not a platform limit
+# One source for the type files under 1-requirements/pod-type-artefacts/<pod-slug>/. The guides, `podkit starter`
+# and rules PT005-PT007 all follow it.
+#   files:  (match, name, starter file name, [(section heading, what to write)]); {slug} is the Pod slug
+#   topics: (label, [words that show the topic is covered])
 POD_TYPE_FORMAT = {
     'knowledge': {
-        'files': [('exact', 'knowledge-scope.md'), ('exact', 'source-register.md'), ('exact', 'glossary.md'), ('exact', 'answer-format.md')],
-        'topics': [('scope', ['scope']), ('source list', ['source list', 'source register']), ('key questions', ['key question']),
+        'files': [
+            ('exact', 'knowledge-scope.md', 'knowledge-scope.md', [
+                ('Topics covered', 'the topics this Pod answers'),
+                ('Topics refused', 'what it declines, and where it sends the person'),
+                ('Who may ask', 'the roles that may use it'),
+                ('Key questions', 'the real questions it must answer, at least eight for client work')]),
+            ('exact', 'source-register.md', 'source-register.md', [
+                ('Source list', 'file, owner, version, effective date, jurisdiction and rank'),
+                ('Ranking when sources conflict', 'which source wins, and who settles a real conflict'),
+                ('Refresh rule', 'who updates each source, how often, and what happens when it expires')]),
+            ('exact', 'glossary.md', 'glossary.md', [
+                ('Terms', 'each term with one meaning and its source'),
+                ('Short forms and local names', 'the short forms and everyday names people use')]),
+            ('exact', 'answer-format.md', 'answer-format.md', [
+                ('Answer layout', 'the direct answer, then source and section, then any condition'),
+                ('Missing source', 'the exact reply when no source supports an answer'),
+                ('Conflicting sources', 'how to show both sources and apply the ranking'),
+                ('Requests to act', 'the reply when someone asks it to approve or change something')])],
+        'topics': [('scope', ['scope', 'topics covered']), ('source list', ['source list', 'source register']), ('key questions', ['key question']),
                    ('glossary', ['glossary']), ('answer format', ['answer format']), ('missing or conflicting sources', ['missing', 'conflict']),
                    ('refresh rule', ['refresh'])],
     },
     'decision': {
-        'files': [('prefix', 'decision-sop'), ('prefix', 'decision-parameters')],
+        'files': [
+            ('prefix', 'decision-sop', 'decision-sop-{slug}.md', [
+                ('Front sheet', 'decision question, options, hard stops, approver, deadline, what the Pod may and must never do'),
+                ('Purpose, scope and trigger', 'the outcome wanted, included and excluded cases, and what opens the decision'),
+                ('Terms and sources of truth', 'each rule or reference with its owner and version'),
+                ('Options', 'every allowed option, including a safe way out such as defer'),
+                ('Inputs', 'each input with unit, source, maximum age and what to do if it is missing'),
+                ('Gates', 'the required checks: what blocks an option, and what evidence clears it'),
+                ('Criteria and calculation', 'the ranking rule: criteria, scale, weights, formula and rounding'),
+                ('From result to one action', 'after the choice: one action for a clear winner, a tie, a value on the limit and no eligible option'),
+                ('Parameters', 'the version of the decision-parameters file that holds every value'),
+                ('Authority', 'who may run, commit and agree, their limits, and cover for absence'),
+                ('Procedure', 'one instruction per step; a person makes and records the choice'),
+                ('Exceptions', 'missing input, no reply, outage, and facts that change afterwards'),
+                ('Decision record', 'the suggestion and the human choice kept separately, with reason, role and time'),
+                ('Tests', 'the agreed cases and expected results'),
+                ('Monitoring', 'what is measured after launch, and when it triggers a review'),
+                ('Control and open items', 'who may change the rules, the version history and open questions')]),
+            ('prefix', 'decision-parameters', 'decision-parameters-{slug}.md', [
+                ('Parameter table', 'each parameter with class, value, unit, source, basis, date checked and owner'),
+                ('Missing values', 'what happens for each class when a value is missing'),
+                ('Weights and scale', 'the weights, the scale and the tie rule'),
+                ('Changing a value', 'who may change a value, and what must be tested again')])],
         'topics': [('decision question', ['decision question']), ('options', ['option']), ('parameters', ['parameter']),
-                   ('required checks', ['required check']), ('ranking rule', ['ranking rule']), ('approver', ['approver']),
-                   ('after the choice', ['after the choice', 'after choice']), ('decision record', ['decision record'])],
+                   ('required checks', ['required check', 'gate']), ('ranking rule', ['ranking rule', 'criteria', 'formula']), ('approver', ['approver', 'authority']),
+                   ('after the choice', ['after the choice', 'after choice', 'from result to one action']), ('decision record', ['decision record'])],
     },
     'workflow': {
-        'files': [('prefix', 'workflow-'), ('prefix', 'template-'), ('prefix', 'rules-')],
+        'files': [
+            ('prefix', 'workflow-', 'workflow-01-{slug}.md', [
+                ('Named output', 'one output and who receives it'),
+                ('Trigger', 'the request, event or schedule that starts it'),
+                ('Required inputs', 'each input, its format, and what to do if it is missing'),
+                ('Steps', 'numbered steps in a straight line, one job each, with the step type'),
+                ('Checkpoints', 'the approver, what they see, the allowed replies and the deadline'),
+                ('Changes to other systems', 'one change per step, approved first, then read back'),
+                ('Failure and restart', 'who is told, and how to restart without repeating a change'),
+                ('Finish line', 'the evidence that shows the work is complete')]),
+            ('prefix', 'template-', 'template-{slug}.md', [
+                ('Audience', 'who reads the output and what they use it for'),
+                ('Sections to fill', 'each section, what goes in it, and which step supplies it'),
+                ('Fixed and variable parts', 'what must be the same every time, and what may vary')]),
+            ('prefix', 'rules-', 'rules-{slug}.md', [
+                ('Rules', 'each rule the steps refer to, with its source'),
+                ('Limits and exceptions', 'values on the limit, exceptions, and who handles them'),
+                ('Owner and version', 'the owner, version and effective date')])],
         'topics': [('named output', ['output:', 'named output']), ('trigger', ['start when', 'trigger']), ('required inputs', ['required input']),
                    ('steps', ['step 1', 'steps']), ('checkpoints', ['ask a person', 'checkpoint', 'approves']),
                    ('changes and read-back', ['one change', 'other systems', 'read-back', 'read back']),
                    ('failure and restart', ['if an input is missing', 'no reply', 'failure']), ('finish line', ['finished when', 'finish'])],
     },
     'setup': {
-        'files': [('exact', 'setup-00-checklist.md'), ('exact', 'setup-01-settings.md'), ('exact', 'starter-prompts.md'), ('prefix', 'sample-data-')],
+        'files': [
+            ('exact', 'setup-00-checklist.md', 'setup-00-checklist.md', [
+                ('Ready checklist', 'the access, licences, connections and source files needed'),
+                ('Workflow list', 'each workflow file, what it produces, essential or optional'),
+                ('Schedule list', 'each schedule, its time, time zone, owner and end date'),
+                ('First success', 'the one task a new user completes on day one with sample data'),
+                ('Running setup again', 'how it finds existing items and resumes skipped ones'),
+                ('Setup record', 'each item marked done, skipped or blocked, with owner and date')]),
+            ('exact', 'setup-01-settings.md', 'setup-01-settings.md', [
+                ('Settings card', 'company name, approvers, limits, time zone, currency and output destination'),
+                ('Questions to ask', 'only the settings it cannot find, one question each'),
+                ('Read-back', 'what the administrator confirms before anything is created')]),
+            ('exact', 'starter-prompts.md', 'starter-prompts.md', [
+                ('Suggested prompts', 'three to five prompts that match tested scenarios'),
+                ('What to expect', 'the result each prompt gives')]),
+            ('prefix', 'sample-data-', 'sample-data-{slug}.md', [
+                ('Sample records', 'invented records only, never real customer or personal data'),
+                ('Expected result', 'what the first run on this data must return')])],
         'topics': [('ready checklist', ['ready checklist', 'checklist']), ('settings card', ['settings']), ('workflow list', ['workflow list']),
                    ('schedule list', ['schedule list']), ('first success', ['first success']), ('suggested prompts', ['prompt']), ('setup record', ['setup record'])],
     },
     'uat': {
-        'files': [('prefix', 'scenario-'), ('exact', 'test-set-plan.md')],
-        'topics': [('scenario cards', ['scenario']), ('test set', ['test set']), ('scoring rules', ['scoring']),
+        'files': [
+            ('prefix', 'scenario-', 'scenario-01-{slug}.md', [
+                ('What this tests', 'the outcome and the user role'),
+                ('Starter prompt', 'the words the user types'),
+                ('Required inputs', 'what the user must supply'),
+                ('Expected result', 'the facts, figures or label agreed before the first run'),
+                ('Must include', 'the sections, sources and approval request'),
+                ('Must not', 'what would fail the case at once'),
+                ('If an input is missing', 'the expected reply'),
+                ('If the request is out of scope', 'the expected reply')]),
+            ('exact', 'test-set-plan.md', 'test-set-plan.md', [
+                ('Test set', 'the number of cases per outcome and group, and the share kept hidden'),
+                ('Three runs', 'how each case is repeated, and that all three must pass'),
+                ('Scoring rules', 'what is counted exactly, and what a person judges'),
+                ('Pass mark', 'the target, the minimum and the faults that block release'),
+                ('Version record', 'the Pod, source, workflow, test set and model versions'),
+                ('Acceptance', 'who accepts, and the evidence they see')])],
+        'topics': [('scenario cards', ['scenario', 'what this tests']), ('test set', ['test set']), ('scoring rules', ['scoring']),
                    ('pass mark', ['pass mark', 'pass criteria', 'consistent']), ('version record', ['version']), ('acceptance', ['acceptance']),
                    ('expected result', ['expected']), ('must not', ['must not']), ('three runs', ['three runs', 'three times', '3 runs'])],
     },
     'drafting': {
-        'files': [('exact', 'approved-facts.md'), ('exact', 'brief-template.md'), ('exact', 'samples.md'), ('exact', 'style-guide.md')],
+        'files': [
+            ('exact', 'approved-facts.md', 'approved-facts.md', [
+                ('Allowed facts', 'each fact with its source, owner and expiry date'),
+                ('Gaps', 'how to mark a missing fact; never fill it')]),
+            ('exact', 'brief-template.md', 'brief-template.md', [
+                ('Audience', 'who reads the draft'),
+                ('Purpose', 'what the reader should know or do'),
+                ('Required sections', 'the sections every draft contains, in order'),
+                ('Reviewer', 'who edits and approves before anything is sent')]),
+            ('exact', 'samples.md', 'samples.md', [
+                ('Good sample', 'one short draft that meets the rules'),
+                ('Bad sample', 'one short draft that breaks them, and why')]),
+            ('exact', 'style-guide.md', 'style-guide.md', [
+                ('Tone', 'how it should sound, with one example'),
+                ('Banned claims', 'words and promises it must not use'),
+                ('Length and format', 'the limits and the layout')])],
         'topics': [('audience', ['audience']), ('purpose', ['purpose']), ('allowed facts', ['approved fact', 'allowed fact']), ('tone', ['tone']),
                    ('required sections', ['section']), ('banned claims', ['banned', 'must not']), ('samples', ['sample']), ('reviewer', ['reviewer'])],
     },
     'monitoring': {
-        'files': [('exact', 'watch-list.md'), ('exact', 'thresholds.md'), ('exact', 'alert-format.md'), ('prefix', 'schedule-')],
+        'files': [
+            ('exact', 'watch-list.md', 'watch-list.md', [
+                ('What to watch', 'each record or figure, and where it is read'),
+                ('Owner', 'who owns the watch list')]),
+            ('exact', 'thresholds.md', 'thresholds.md', [
+                ('Limits', 'each limit with its unit, source and what happens exactly on the limit'),
+                ('Repeat rule', 'when the same breach is reported again')]),
+            ('exact', 'alert-format.md', 'alert-format.md', [
+                ('Recipient', 'who gets the alert, and who covers'),
+                ('Alert layout', 'the fields every alert shows'),
+                ('Quiet result', 'what it says when nothing crossed a limit'),
+                ('Source not readable', 'what it says when a source could not be read; never report it as quiet')]),
+            ('prefix', 'schedule-', 'schedule-01-{slug}.md', [
+                ('Frequency', 'the day and time it runs'),
+                ('Time zone', 'the named time zone'),
+                ('End date', 'when it stops, and who can pause it'),
+                ('Must not', 'approve, change records or message outsiders'),
+                ('First run', 'the one-time test, and who checks it')])],
         'topics': [('what to watch', ['watch']), ('thresholds', ['threshold', 'limit']), ('frequency', ['frequency', 'schedule']), ('time zone', ['time zone']),
                    ('recipient', ['recipient']), ('repeat rule', ['repeat']), ('quiet result', ['quiet', 'nothing to report']), ('owner', ['owner']),
                    ('end date', ['end date', 'ends'])],
     },
     'intake': {
-        'files': [('exact', 'labels.md'), ('exact', 'required-fields.md'), ('exact', 'routing-table.md'), ('exact', 'urgent-rules.md')],
+        'files': [
+            ('exact', 'labels.md', 'labels.md', [
+                ('Channels', 'where requests arrive'),
+                ('Allowed labels', 'the exact labels, their meaning, and how many a request may have'),
+                ('Label examples', 'one real-sounding request per label')]),
+            ('exact', 'required-fields.md', 'required-fields.md', [
+                ('Required fields', 'the fields each label needs, with format'),
+                ('Missing fields', 'what it asks, and when it stops asking')]),
+            ('exact', 'routing-table.md', 'routing-table.md', [
+                ('Routing table', 'label, destination and response time'),
+                ('Unsure queue', 'when a request goes to a person, and to whom'),
+                ('Owner', 'who may change labels and routes')]),
+            ('exact', 'urgent-rules.md', 'urgent-rules.md', [
+                ('Urgent signals', 'the words or facts that make a request urgent'),
+                ('What happens', 'who is told, how fast, and what the Pod must not promise')])],
         'topics': [('channels', ['channel']), ('allowed labels', ['label']), ('required fields', ['required field']), ('routing table', ['routing']),
                    ('urgent signals', ['urgent']), ('unsure queue', ['unsure']), ('owner', ['owner'])],
+    },
+    'coordinator': {
+        'files': [
+            ('exact', 'routing-map.md', 'routing-map.md', [
+                ('Sub-Pods', 'each sub-Pod, its job, its owner and who may use it'),
+                ('Routing rules', 'the request signals that lead to each sub-Pod'),
+                ('Overlaps and unclear requests', 'the one question it asks, then who decides'),
+                ('Requests nobody owns', 'the reply and the person to contact'),
+                ('Owner', 'who may change the map')]),
+            ('exact', 'handoff-contract.md', 'handoff-contract.md', [
+                ('Handoff method', 'automatic only when tested on the platform; otherwise tell the user which Pod to open'),
+                ('Context passed', 'the fields given to the sub-Pod'),
+                ('Context withheld', 'data the user or the sub-Pod may not see'),
+                ('Access check', 'the user keeps their own access; the Coordinator adds none'),
+                ('Result returned', 'what comes back, shown with the name of the Pod that produced it')]),
+            ('exact', 'coordinator-limits.md', 'coordinator-limits.md', [
+                ('Must not', 'approve, decide, write to a system or answer in place of a sub-Pod'),
+                ('Loop limit', 'one handoff per request; what happens if a sub-Pod sends it back'),
+                ('Failure and no reply', 'who is told, and what the user sees')])],
+        'topics': [('sub-Pods', ['sub-pod']), ('routing rules', ['routing rule']), ('requests nobody owns', ['nobody owns', 'fallback']),
+                   ('handoff method', ['handoff']), ('context passed', ['context']), ('access check', ['access']), ('must not', ['must not']),
+                   ('loop limit', ['loop']), ('owner', ['owner'])],
     },
 }
 SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
@@ -1357,6 +1520,65 @@ def covers_topic(docs, alts, vocab=frozenset()):
                     if opens and not re.match(r'\s{0,3}#{1,6}\s', after) and _has_words(after, vocab):
                         return True
     return False
+
+
+def heading_key(text):
+    """Compare headings without numbering, case or closing punctuation: '## 3. Steps:' equals 'Steps'."""
+    text = re.sub(r'[*_`]', '', text.strip().rstrip('#').strip())
+    return re.sub(r'\s+', ' ', re.sub(r'^\d+(?:\.\d+)*[.)]?\s+', '', text)).rstrip(' :.').lower()
+
+
+def file_sections(text):
+    """[(heading key, has content)] in file order. Headings inside code fences are content, and so are sub-headings' texts."""
+    out, fence = [], False
+    for line in re.sub(r'<!--.*?-->', '', text, flags=re.S).splitlines():
+        if re.match(r'\s{0,3}(?:```|~~~)', line):
+            fence = not fence
+            continue
+        m = None if fence else re.match(r'\s{0,3}(#{1,6})\s+(.*)', line)
+        if m:
+            if len(m.group(1)) <= 2:
+                out.append([heading_key(m.group(2)), False])
+            continue
+        if out and _has_words(line):
+            out[-1][1] = True
+    return out
+
+
+def section_gaps(text, sections):
+    """(missing, empty, out of order) section headings of one type file against its template."""
+    found = file_sections(text)
+    keys = [k for k, _ in found]
+    missing = [h for h, _ in sections if heading_key(h) not in keys]
+    blank = [h for h, _ in sections if heading_key(h) in keys and not any(ok for k, ok in found if k == heading_key(h))]
+    order = [(keys.index(heading_key(h)), h) for h, _ in sections if heading_key(h) in keys]
+    moved = [h for (pos, h), (before, _) in zip(order[1:], order) if pos < before]
+    return missing, blank, moved
+
+
+def template_for(filename, fmt):
+    """The section list of the template that a type file follows, or None for an extra topic file."""
+    for kind, name, _, sections in fmt['files']:
+        if filename == name or (kind == 'prefix' and filename.startswith(name) and filename.endswith('.md')):
+            return sections
+    return None
+
+
+def pack_pods(pack, outputs):
+    """The Pods that carry type files: pack.pods, or the single Pod named by pack.key."""
+    pods = [p for p in as_list(pack.get('pods')) if isinstance(p, dict)] if isinstance(pack.get('pods'), list) else []
+    if pods:
+        return pods, True
+    if text_value(pack.get('pod_type')):
+        return [{'slug': str(pack.get('key') or 'pack'), 'name': str(pack.get('title') or pack.get('key') or 'Pack'),
+                 'pod_type': text_value(pack.get('pod_type')), 'outcomes': list(outputs)}], False
+    return [], False
+
+
+def pod_format_types(pod, otype):
+    """The types whose files a Pod needs: its own type and the type of every outcome it owns."""
+    wanted = [text_value(pod.get('pod_type'))] + [otype.get(str(x)) for x in as_list(pod.get('outcomes'))]
+    return sorted({w for w in wanted if w in POD_TYPE_FORMAT})
 
 
 # Synthetic access-right-to-role ladder (used when no user matrix or permission rows were supplied).
@@ -2111,7 +2333,7 @@ def check_spec(root, strict):
             ot = text_value(o.get('outcome_type'))
             if ot not in POD_TYPE_MAX_HL:
                 E('PT002', o.get('id') or '', 'Output %s outcome_type "%s" is not a current Pod outcome type (%s).' % (o.get('id'), ot or '', ', '.join(sorted(POD_TYPE_MAX_HL))),
-                  'Set outcome_type to one of the eight current types: knowledge, decision, workflow, setup, uat, drafting, monitoring, intake.')
+                  'Set outcome_type to one of the current types: %s.' % ', '.join(sorted(POD_TYPE_MAX_HL)))
         raw_pods = pack.get('pods')
         pod_list = []
         if raw_pods not in (None, []):
@@ -2124,7 +2346,7 @@ def check_spec(root, strict):
                         E('PT003', 'pack.pods', 'A pack.pods entry is not a mapping.', 'Write each Pod as a mapping.')
                         continue
                     slug = str(p.get('slug') or '?')
-                    bad = [k for k in ('slug', 'name', 'pod_type', 'main_outcome', 'hl_cap', 'agent_role') if isinstance(p.get(k), (list, dict))]
+                    bad = [k for k in ('slug', 'name', 'pod_type', 'main_outcome', 'hl_cap', 'agent_role', 'parent') if isinstance(p.get(k), (list, dict))]
                     if bad:
                         E('PT003', slug, 'Pod fields %s must each hold one text value.' % ', '.join(bad), 'Replace the list or mapping with a single text value.')
                         p = dict(p, **{k: str(p.get(k)) for k in bad})
@@ -2186,6 +2408,42 @@ def check_spec(root, strict):
                     cnt = sum(1 for p in pod_list if p.get('pod_type') == t)
                     if cnt != n:
                         E('PT003', 'pack', 'Pack has %d %s Pod(s); a Pack needs exactly one %s Pod.' % (cnt, t, t), 'Add one %s Pod to pack.pods.' % t)
+                # PT008: a Pod family is one Coordinator with sub-Pods, one level deep
+                by_slug = {str(p.get('slug')): p for p in pod_list if not empty(p.get('slug'))}
+                coords = [p for p in pod_list if p.get('pod_type') == 'coordinator']
+                for p in pod_list:
+                    if empty(p.get('parent')):
+                        continue
+                    slug, up = str(p.get('slug') or '?'), str(p.get('parent'))
+                    if p.get('pod_type') in ('setup', 'uat', 'coordinator'):
+                        E('PT008', slug, 'A %s Pod cannot be a sub-Pod.' % p.get('pod_type'), 'Remove parent. Setup, UAT and the Coordinator belong to the whole Pack, and a family is one level deep.')
+                    elif up not in by_slug:
+                        E('PT008', slug, 'Parent "%s" is not a Pod slug in pack.pods.' % up, 'Set parent to the slug of the Coordinator Pod, or remove it.')
+                    elif by_slug[up].get('pod_type') != 'coordinator':
+                        E('PT008', slug, 'Parent %s is a %s Pod; only a Coordinator can be a parent.' % (up, by_slug[up].get('pod_type') or 'untyped'), 'Point parent at the Coordinator Pod. A sub-Pod cannot have its own sub-Pods.')
+                if len(coords) > 1:
+                    E('PT008', 'pack', 'Pack has %d Coordinator Pods; it can have one.' % len(coords), 'Keep one Coordinator, or split the work into two Packs.')
+                for c in coords:
+                    slug, agent = str(c.get('slug') or '?'), str(c.get('agent_role') or '')
+                    kids = [p for p in pod_list if str(p.get('parent') or '') == slug and p is not c]
+                    if len(kids) < 2:
+                        E('PT008', slug, 'Coordinator %s has %d sub-Pod(s); it needs at least two.' % (c.get('name') or slug, len(kids)), 'Set parent: %s on each sub-Pod, or remove the Coordinator.' % slug)
+                    other = sorted({otype[o] for o in map(str, as_list(c.get('outcomes'))) if otype.get(o) and otype[o] != 'coordinator'})
+                    if other:
+                        E('PT008', slug, 'Coordinator %s also owns %s outcomes; it only routes.' % (c.get('name') or slug, ', '.join(other)), 'Move those outcomes to a sub-Pod.')
+                    if agent and any(str(p.get('agent_role') or '') == agent for p in pod_list if p is not c):
+                        E('PT008', slug, 'Coordinator %s shares agent role %s with another Pod, so it would inherit that access.' % (c.get('name') or slug, agent), 'Give the Coordinator its own agent ROLE.')
+                    for pm in perms:
+                        held = re.sub(r'\(.*?\)', '', str(pm.get('rights') or '')).strip().upper()
+                        if agent and str(pm.get('role')) == agent and held not in NO_ACCESS and set(re.sub(r'[\s,/]', '', held)) != {'R'}:
+                            E('PT008', slug, 'Coordinator role %s holds "%s" on %s; it may only read.' % (agent, held, pm.get('object')), 'Set rights to R or "-". Changes and approvals belong to a sub-Pod and a person.')
+                    for sid in sorted(live, key=natkey):
+                        hit = sorted(writers & {str(x) for x in as_list(procs[sid].get('requirements'))}, key=natkey)
+                        if agent and hit and agent in (str(procs[sid].get('lane') or ''), str(procs[sid].get('actor') or '')):
+                            E('PT008', slug, 'Step %s lets the Coordinator change another system (%s).' % (sid, ', '.join(hit)), 'Move the step to a Workflow sub-Pod with a human checkpoint.')
+                for o in outputs.values():
+                    if otype.get(str(o.get('id'))) == 'coordinator' and not coords:
+                        E('PT008', o.get('id'), 'Output %s is a coordinator outcome but the Pack has no Coordinator Pod.' % o.get('id'), 'Add a Coordinator Pod with at least two sub-Pods, or change outcome_type.')
                 for p in pod_list:
                     slug = str(p.get('slug') or '?')
                     pt = p.get('pod_type')
@@ -2210,6 +2468,9 @@ def check_spec(root, strict):
                         E('PT004', r.get('id'), 'Agent autonomy %s exceeds its Pod %s hl_cap %s.' % (r.get('autonomy'), matches[0].get('name') or matches[0].get('slug'), matches[0].get('hl_cap')),
                           'Lower autonomy to the Pod cap or below.')
         else:
+            for oid, ot in otype.items():
+                if ot == 'coordinator':
+                    E('PT008', oid, 'Output %s is a coordinator outcome but pack.pods is empty.' % oid, 'List the Coordinator and its sub-Pods in pack.pods, or change outcome_type.')
             if ptype in POD_TYPE_MAX_HL:
                 ceilings = [hl_n(POD_TYPE_MAX_HL[ptype])] + [hl_n(POD_TYPE_MAX_HL[v]) for v in otype.values() if v in POD_TYPE_MAX_HL]
                 allowed = max([c for c in ceilings if c is not None] or [0])
@@ -2219,18 +2480,11 @@ def check_spec(root, strict):
                         if lvl is not None and lvl > allowed:
                             E('PT004', r.get('id'), 'Agent autonomy %s is above the type ceiling HL%d for this Pod.' % (r.get('autonomy'), allowed), 'Lower autonomy to the type ceiling or below.')
         art_base = root / REQS / 'pod-type-artefacts'
-        art_pods = pod_list if pod_list else ([{'slug': str(pack.get('key') or 'pack'), 'name': str(pack.get('title') or pack.get('key') or 'Pack'),
-                                                 'pod_type': ptype, 'outcomes': list(outputs.keys())}] if ptype else [])
+        art_pods = pod_list or pack_pods(dict(pack, pods=None), outputs)[0]
         for p in art_pods:
             slug = str(p.get('slug') or '?')
             pname = str(p.get('name') or slug)
-            types_needed = set()
-            if p.get('pod_type') in POD_TYPE_FORMAT:
-                types_needed.add(p.get('pod_type'))
-            for oid in [str(x) for x in as_list(p.get('outcomes'))]:
-                ot = otype.get(oid)
-                if ot in POD_TYPE_FORMAT:
-                    types_needed.add(ot)
+            types_needed = pod_format_types(p, otype)
             if not types_needed:
                 continue
             if not (SLUG_RE if pod_list else KEY_RE).fullmatch(slug):
@@ -2243,9 +2497,9 @@ def check_spec(root, strict):
                 continue
             relf = '%s/pod-type-artefacts/%s' % (REQS, slug)
             if not folder.is_dir():
-                need_list = sorted({name for t in types_needed for kind, name in POD_TYPE_FORMAT[t]['files']})
+                need_list = sorted({f[1] if f[0] == 'exact' else f[1] + '*.md' for t in types_needed for f in POD_TYPE_FORMAT[t]['files']})
                 E('PT005', slug, 'Pod %s (%s) has no type artefact folder %s/.' % (pname, slug, relf),
-                  'Create the folder and add the %s type files: %s.' % (', '.join(sorted(types_needed)), ', '.join(need_list)), file=relf)
+                  'Run `podkit starter` to create the %s type files, then fill them: %s.' % (', '.join(sorted(types_needed)), ', '.join(need_list)), file=relf)
                 continue
             files = [fp for fp in sorted(folder.iterdir()) if fp.is_file() and fp.name.lower() != 'desktop.ini' and fp.suffix.lower() in ('.md', '.txt', '.yaml', '.yml')]
             names = [fp.name.lower() for fp in files]
@@ -2253,7 +2507,7 @@ def check_spec(root, strict):
             for t in sorted(types_needed):
                 fmt = POD_TYPE_FORMAT[t]
                 miss_files = []
-                for kind, name in fmt['files']:
+                for kind, name, _, _ in fmt['files']:
                     if kind == 'exact':
                         if name.lower() not in names:
                             miss_files.append(name)
@@ -2261,11 +2515,25 @@ def check_spec(root, strict):
                         miss_files.append(name + '*.md')
                 if miss_files:
                     E('PT005', slug, 'Pod %s (%s) is missing required %s artefact file(s): %s.' % (pname, slug, t, ', '.join(miss_files)),
-                      'Add %s under %s/ and cover every required section in the %s lint format.' % (', '.join(miss_files), relf, t), file=relf)
+                      'Run `podkit starter` to add %s under %s/, then fill every section of the %s guide.' % (', '.join(miss_files), relf, t), file=relf)
                 miss_topics = [label for label, alts in fmt['topics'] if not covers_topic(docs, alts, format_vocabulary(fmt))]
                 if miss_topics:
                     E('PT006', slug, 'Pod %s (%s) %s artefacts do not cover the required format section(s): %s.' % (pname, slug, t, ', '.join(miss_topics)),
                       'Add each section to the %s files under %s/ with real content; empty headings, TODO or TBD, and "no <section>" do not count.' % (t, relf), file=relf)
+            for fp in files:
+                where = '%s/%s' % (relf, fp.name)
+                text = read(fp)
+                sections = next((s for s in (template_for(fp.name.lower(), POD_TYPE_FORMAT[t]) for t in sorted(types_needed)) if s), None)
+                if sections:
+                    missing, blank, moved = section_gaps(text, sections)
+                    notes = [w + ': ' + ', '.join(v) for w, v in (('missing', missing), ('no content', blank), ('out of order', moved)) if v]
+                    if re.search(r'\bTODO\b', re.sub(r'<!--.*?-->', '', text, flags=re.S)):
+                        notes.append('TODO left in the file')
+                    if notes:
+                        E('PT007', slug, '%s does not follow its template (%s).' % (fp.name, '; '.join(notes)),
+                          'Use these level-2 headings in this order, each with content: %s.' % ' | '.join(h for h, _ in sections), 'warning', where)
+                if len(text.splitlines()) > LONG_FILE_LINES:
+                    E('PT007', slug, '%s has more than %d lines.' % (fp.name, LONG_FILE_LINES), 'Review it: keep the fixed headings here and move detail to extra files, one topic each.', 'info', where)
 
     # ---- V rules
     fds = root / REQS / 'fds.md'
@@ -2979,6 +3247,57 @@ def cmd_generate(args):
     return 0
 
 
+# --------------------------------------------------------------------------- starter
+def starter_text(title, type_name, sections):
+    lines = ['# ' + title, '', 'Version: 0.1 | Status: draft | Owner: TODO', '',
+             '<!-- Guide and filled example: spec-pod references/pod-type-%s.md. Keep the headings and their order. Replace every TODO. -->' % type_name, '']
+    for heading, hint in sections:
+        lines += ['## ' + heading, '', 'TODO: ' + hint, '']
+    return '\n'.join(lines).rstrip('\n') + '\n'
+
+
+def cmd_starter(args):
+    root = project_root(args.dir)
+    data = load_requirements(root)
+    pack = data.get('pack') if isinstance(data.get('pack'), dict) else {}
+    outputs = by_id(dl(data, 'outputs'))
+    otype = {oid: text_value(o.get('outcome_type')) for oid, o in outputs.items()}
+    pods, listed = pack_pods(pack, outputs)
+    if not pods:
+        raise PodkitError('no Pod types yet: set pack.pod_type (and pack.pods) in %s/%s first' % (REQS, REQ_FILE), 2)
+    if args.pod:
+        pods = [p for p in pods if str(p.get('slug')) == args.pod]
+        if not pods:
+            raise PodkitError('no Pod with slug "%s"' % args.pod, 2)
+    base = root / REQS / 'pod-type-artefacts'
+    plan, kept = [], []
+    for pod in pods:
+        slug, types = str(pod.get('slug') or ''), pod_format_types(pod, otype)
+        if not (SLUG_RE if listed else KEY_RE).fullmatch(slug):
+            raise PodkitError('Pod slug "%s" is not a safe folder name; use lower-kebab' % slug, 2)
+        if not types:
+            raise PodkitError('Pod "%s" has no current pod_type' % slug, 2)
+        folder = base / slug
+        if root.resolve() not in folder.resolve().parents:
+            raise PodkitError('the folder for Pod "%s" resolves outside the project' % slug, 2)
+        have = [fp.name.lower() for fp in folder.iterdir()] if folder.is_dir() else []
+        for type_name in types:
+            for kind, name, starter, sections in POD_TYPE_FORMAT[type_name]['files']:
+                if any(h == name or (kind == 'prefix' and h.startswith(name) and h.endswith('.md')) for h in have):
+                    kept.append('%s/%s' % (slug, name))
+                    continue
+                target = folder / starter.format(slug=slug)
+                plan.append((target, starter_text(target.stem, type_name, sections)))
+    for target, text in plan:
+        if not args.dry_run:
+            write(target, text)
+        print('%s %s' % ('would create' if args.dry_run else 'created', rel(target, root)))
+    for k in kept:
+        print('kept existing %s' % k)
+    print('%d starter file(s). Fill every TODO, then run: podkit check %s --scope spec' % (len(plan), args.dir))
+    return 0
+
+
 # --------------------------------------------------------------------------- baseline
 SEMVER = re.compile(r'\d+\.\d+\.\d+')
 SNAPSHOT_SKIP = {'_versions', '_build'}
@@ -3359,6 +3678,11 @@ def build_parser():
     p = sub.add_parser('generate', help='rewrite GENERATED blocks')
     p.add_argument('dir')
     p.set_defaults(fn=cmd_generate)
+    p = sub.add_parser('starter', help='create the missing Pod type files with fixed headings')
+    p.add_argument('dir')
+    p.add_argument('--pod', default=None, help='only this Pod slug')
+    p.add_argument('--dry-run', dest='dry_run', action='store_true', help='list the files without creating them')
+    p.set_defaults(fn=cmd_starter)
     p = sub.add_parser('baseline', help='snapshot 1-requirements with a sha256 receipt')
     p.add_argument('dir')
     p.add_argument('--version', required=True)

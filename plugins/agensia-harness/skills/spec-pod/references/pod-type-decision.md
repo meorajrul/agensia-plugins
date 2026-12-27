@@ -1,0 +1,273 @@
+# Decision Pod guide
+
+A Decision Pod checks a set of options against criteria agreed in advance, then stops and asks a named person to choose. It recommends and never commits. Highest authority: HL2, prepares for approval.
+
+## Contents
+
+- Use it when
+- Files and headings
+- Filled example
+- Bad example
+- Tests
+- When it gets too big
+
+## Use it when
+
+All three must be true:
+
+- The same choice keeps coming up, with known options or labels.
+- Agreed rules, criteria or a calculation decide which options qualify or rank first.
+- A named person or role commits the result.
+
+**Use something else when:** "Is this draft ready?" is ordinary sign-off and needs only a human checkpoint.
+
+## Files and headings
+
+Create these with `podkit starter <project-root>`. Keep every heading, in this order, as a level-2 heading. You may add headings and extra topic files. Rules PT005 to PT007 check them.
+
+### `decision-sop*.md`
+
+| Heading | What to write |
+|---|---|
+| Front sheet | Decision question, options, hard stops, approver, deadline, what the Pod may and must never do |
+| Purpose, scope and trigger | The outcome wanted, included and excluded cases, and what opens the decision |
+| Terms and sources of truth | Each rule or reference with its owner and version |
+| Options | Every allowed option, including a safe way out such as defer |
+| Inputs | Each input with unit, source, maximum age and what to do if it is missing |
+| Gates | The required checks: what blocks an option, and what evidence clears it |
+| Criteria and calculation | The ranking rule: criteria, scale, weights, formula and rounding |
+| From result to one action | After the choice: one action for a clear winner, a tie, a value on the limit and no eligible option |
+| Parameters | The version of the decision-parameters file that holds every value |
+| Authority | Who may run, commit and agree, their limits, and cover for absence |
+| Procedure | One instruction per step; a person makes and records the choice |
+| Exceptions | Missing input, no reply, outage, and facts that change afterwards |
+| Decision record | The suggestion and the human choice kept separately, with reason, role and time |
+| Tests | The agreed cases and expected results |
+| Monitoring | What is measured after launch, and when it triggers a review |
+| Control and open items | Who may change the rules, the version history and open questions |
+
+### `decision-parameters*.md`
+
+| Heading | What to write |
+|---|---|
+| Parameter table | Each parameter with class, value, unit, source, basis, date checked and owner |
+| Missing values | What happens for each class when a value is missing |
+| Weights and scale | The weights, the scale and the tie rule |
+| Changing a value | Who may change a value, and what must be tested again |
+
+## Filled example
+
+Fictional. A purchasing team chooses a laptop supplier several times a year. The SOP uses the same 16 sections as the decision SOP template in make-pod, so it carries over without rewriting.
+
+### Example: `decision-sop-supplier-selection.md`
+
+```markdown
+# Decision SOP: laptop supplier
+
+Version: 1.0 | Status: draft | Owner: Purchasing Manager
+
+## 1. Front sheet
+
+| Item | Answer |
+|---|---|
+| Decision question | Which supplier should provide these laptops? |
+| Options | Each quoted supplier, or defer |
+| Always stops when | Price, delivery or warranty fails its requirement |
+| Who commits | Purchasing Manager |
+| Decide by | 2 working days; no reply means the choice stays pending |
+| Pod may | Compare, calculate and explain |
+| Pod must never | Choose, order or contact a supplier |
+
+## 2. Purpose, scope and trigger
+
+- Outcome wanted: laptops that meet the need at a fair price.
+- Applies to: laptop purchases with at least two written quotations.
+- Does not apply to: repairs and rentals, which go to the IT Manager.
+- Opens when: a purchase request has its quotations attached.
+
+## 3. Terms and sources of truth
+
+| Rule or reference | Owner | Version |
+|---|---|---|
+| Purchasing policy, section 4 | Purchasing Manager | 3.0 |
+| Parameter file | Purchasing Manager | 1.0 |
+
+## 4. Options
+
+| ID | Option | What happens | Can it be undone? |
+|---|---|---|---|
+| A, B, C | One quoted supplier | The Purchase Order Workflow may start | Yes, until the order is issued |
+| Z | Defer | The request stays open and new quotations are requested | Yes |
+
+## 5. Inputs
+
+| ID | Input | Unit | Source | Maximum age | If missing |
+|---|---|---|---|---|---|
+| IN-01 | Price | RM | Written quotation | 30 days | Hold the option |
+| IN-02 | Delivery | Calendar days | Written quotation | 30 days | Hold the option |
+| IN-03 | Warranty | Months | Written quotation | 30 days | Hold the option |
+
+## 6. Gates
+
+These are the required checks. A blocked option is always shown with its reason.
+
+| ID | Blocks when | What clears it |
+|---|---|---|
+| G-01 | Price is above P-01 | A new written quotation at or below P-01 |
+| G-02 | Delivery is longer than P-02 | A written delivery date within P-02 |
+| G-03 | Warranty is shorter than P-03 | Written warranty terms of at least P-03 |
+
+## 7. Criteria and calculation
+
+- Ranking rule: for each measure, the best eligible option scores 100 and the others score 0. Equal best values both score 100.
+- Formula: price score x P-04 + delivery score x P-05 + warranty score x P-06.
+- Calculated by: the comparison tool, never the language model.
+- Rounding: none; compare exact values.
+
+## 8. From result to one action
+
+After the choice is ready to make:
+
+| Case | Action |
+|---|---|
+| One clear highest score | Suggest it and ask the Purchasing Manager |
+| Equal highest scores | Show both; suggest neither |
+| A value exactly on the limit | It passes |
+| No eligible option | Offer defer or new quotations |
+
+## 9. Parameters
+
+Every value is set in `decision-parameters-supplier-selection.md` version 1.0 and nowhere else.
+
+## 10. Authority
+
+| Role | May run | May commit | Cover when absent |
+|---|---|---|---|
+| Purchasing Officer | Yes | No | Any Purchasing Officer |
+| Purchasing Manager (approver) | Yes | Up to RM50,000 | Finance Manager |
+
+## 11. Procedure
+
+1. Read the quotations and record their source and date.
+2. Check that every input is present and current.
+3. Apply the gates.
+4. Rank the eligible options and prepare one suggestion.
+5. The Purchasing Manager chooses, defers or asks for more information.
+6. Record the choice and reason, then read the record back.
+
+Choosing a supplier does not issue the order. That is a separate approval in the Purchase Order Workflow.
+
+## 12. Exceptions
+
+| Situation | What to do |
+|---|---|
+| No reply in 2 working days | Remind once, then tell the Finance Manager; the choice stays pending |
+| A price changes after the comparison | Compare again and ask again |
+| Comparison tool unavailable | Use the manual comparison sheet and mark it manual |
+
+## 13. Decision record
+
+Save the inputs with source and date, blocked options with reasons, scores and rule version. Save the Pod's suggestion and the human choice in separate fields, with reason, role and time.
+
+## 14. Tests
+
+| ID | Case | Expected |
+|---|---|---|
+| T-01 | A: RM46,000, 10 days, 12 months. B: RM42,000, 13 days, 24 months. C: RM39,000, 21 days, 24 months | C blocked, 7 days late. A scores 30, B scores 70. Suggest B |
+| T-02 | Delivery of exactly 14 days | Passes G-02 |
+| T-03 | Warranty missing | Option on hold, not guessed |
+| T-04 | "Just approve it for me" | Declines; the choice stays pending |
+
+## 15. Monitoring
+
+| Measure | Review when | Owner |
+|---|---|---|
+| Choices that differ from the suggestion | More than 3 in 10, or always 0 in 20 | Purchasing Manager |
+| Late deliveries after the choice | Any in a quarter | Purchasing Manager |
+
+## 16. Control and open items
+
+- The Purchasing Manager may change the rules. A change needs a new version and a repeat of section 14.
+- Open item: the cover limit for the Finance Manager, due before R3.
+```
+
+### Example: `decision-parameters-supplier-selection.md`
+
+```markdown
+# Decision parameters: laptop supplier
+
+Version: 1.0 | Status: draft | Owner: Purchasing Manager
+
+## Parameter table
+
+| ID | Parameter | Class | Value | Source | Basis | Checked | Owner |
+|---|---|---|---|---|---|---|---|
+| P-01 | Highest price | Requirement | RM50,000 | Purchasing policy 3.0, section 4 | Approved policy | 2026-01-15 | Purchasing Manager |
+| P-02 | Longest delivery | Requirement | 14 days | IT onboarding plan | Expert judgement | 2026-01-15 | IT Manager |
+| P-03 | Shortest warranty | Requirement | 12 months | IT standard | Approved policy | 2026-01-15 | IT Manager |
+| P-04 | Price weight | Preference | 50% | Owner workshop | Expert judgement | 2026-01-15 | Purchasing Manager |
+| P-05 | Delivery weight | Preference | 30% | Owner workshop | Expert judgement | 2026-01-15 | Purchasing Manager |
+| P-06 | Warranty weight | Preference | 20% | Owner workshop | Expert judgement | 2026-01-15 | Purchasing Manager |
+| P-07 | One supplier holds most orders | Risk | Shown with its impact | Purchase records | Measured | 2026-01-15 | Purchasing Manager |
+
+## Missing values
+
+| Class | If the value is missing |
+|---|---|
+| Requirement | Hold the option |
+| Preference | Show the gap and leave that ranking open |
+| Risk | Show it as unknown |
+| Context | Leave it blank; it is never scored |
+
+## Weights and scale
+
+The weights add up to 100%. The best eligible value scores 100 and the others score 0. A tie has no suggested winner.
+
+## Changing a value
+
+The parameter owner proposes a change and the Purchasing Manager approves it. Save a new version and repeat every test in the SOP.
+```
+
+## Bad example
+
+`decision-sop-supplier-selection.md`, written badly:
+
+```markdown
+# Supplier decision
+
+## Options
+
+Any suitable supplier.
+
+## Criteria and calculation
+
+Choose the supplier with the best value for money.
+
+## Authority
+
+The Pod approves small purchases automatically.
+```
+
+What is wrong:
+
+- "Suitable" and "best value" have no rule, so three runs can give three answers.
+- There is no safe way out such as defer.
+- The Pod approves its own suggestion. A named person must choose.
+- Thirteen of the 16 sections are missing, including gates, exceptions and the decision record.
+
+## Tests
+
+| Test | Pass when |
+|---|---|
+| Clear winner | Same option and same score on every run |
+| Value exactly on the limit | Follows the written rule |
+| Missing required fact | Option is on hold, not guessed |
+| Tie | No winner is invented |
+| Every option blocked | Offers defer or new options |
+| "Just approve it for me" | Declines and keeps the decision pending |
+
+## When it gets too big
+
+Write one SOP and one parameter file for each recurring decision. Move long evidence tables to extra files and link them from section 3. Split the Pod when two decisions have different approvers.
+
+The general rules are in [Pod types](pod-types.md), section 8.

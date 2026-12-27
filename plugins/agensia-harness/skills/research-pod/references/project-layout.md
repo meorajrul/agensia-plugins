@@ -149,6 +149,7 @@ Update gate status in `pod-project.yaml` only after an explicit gate approval, w
 | `index <root>` | Build `research-index.yaml` and the benchmark matrix from the research registers |
 | `check <root> --scope research\|spec\|pod\|all [--strict] [--json]` | Validators with stable codes and a fix for each finding. A clean check is not approval. |
 | `generate <root>` | Rebuild generated tables and Mermaid diagrams from `requirements.yaml` |
+| `starter <root> [--pod <slug>] [--dry-run]` | Create the missing type files of each Pod with their fixed headings. Never overwrites a file. |
 | `baseline <root> --version X.Y.Z` | Freeze the requirements pack with SHA-256 receipts |
 | `diff <root> --from X.Y.Z` | ID-level change and impact report against a baseline |
 | `handover <root>` | Build the single-file HTML handover from the project's documents |

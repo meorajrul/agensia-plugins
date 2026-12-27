@@ -12,7 +12,7 @@ Agensia Harness helps you answer both questions before you connect an assistant 
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 8e8b38ab692ca5225de3ba5e895c9e27a462159213e0d3334fec833daca1648d -->
+<!-- catalog e178e6f2466a6faf068e5cb70f30e18b98c521c723d24519b683bd9ebe06a390 -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information. [Install the plugin or one skill](docs/INSTALL.md), then describe one example in your own words.
@@ -37,7 +37,7 @@ For a decision you make again and again, `make-pod` writes the rules once in a [
 
 ## Pod types
 
-In `spec-pod` every outcome gets one type: Knowledge, Decision, Workflow, Setup, UAT, Drafting, Monitoring or Intake. The Pod is named after its main type, and a Pack includes one Setup Pod and one UAT Pod. The type sets the highest authority an outcome may ask for (knowledge and monitoring read only; intake, drafting and UAT advise; workflow, decision and setup prepare actions for a person to approve) and the files each Pod must carry. `podkit check` flags missing type details, ceiling mismatches and missing type files or format sections.
+In `spec-pod` every outcome gets one type: Knowledge, Decision, Workflow, Setup, UAT, Drafting, Monitoring, Intake or Coordinator. The Pod is named after its main type, and a Pack includes one Setup Pod and one UAT Pod. The type sets the highest authority an outcome may ask for (knowledge and monitoring read only; intake, drafting, UAT and coordinator advise; workflow, decision and setup prepare actions for a person to approve) and the files each Pod must carry. Each type has its own guide with fixed headings, a filled example and a bad example. `podkit starter` creates the files, and `podkit check` flags missing type details, ceiling mismatches, missing files and headings that differ from the template. A large Pack can use one Coordinator that routes to sub-Pods without approving or changing anything.
 
 [Pod types and typed outcomes](plugins/agensia-harness/skills/spec-pod/references/pod-types.md)
 

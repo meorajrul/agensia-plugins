@@ -59,7 +59,7 @@ Requirement ID prefix follows `type`: functional FR · agent AG · checkpoint HC
 | Section | What it holds | Notes |
 |---|---|---|
 | `schema` | `agensia-requirements/1` | |
-| `pack` | key, doc_prefix, title, semver version, status, tier, owner_role, research_index, baseline; with the Pod type framework: `pod_type` (core type), `companions: [setup, uat]`, `main_outcome`, `pods`; optional `access_matrix: {status: approved, source, approved_by}` for an approved client access matrix | `-draft` suffix until baselined; owner is a role; Pod type fields turn on PT001–PT006 (see `references/pod-types.md`) |
+| `pack` | key, doc_prefix, title, semver version, status, tier, owner_role, research_index, baseline; with the Pod type framework: `pod_type` (core type), `companions: [setup, uat]`, `main_outcome`, `pods`; optional `access_matrix: {status: approved, source, approved_by}` for an approved client access matrix | `-draft` suffix until baselined; owner is a role; Pod type fields turn on PT001–PT008 (see `references/pod-types.md`) |
 | `roles` | id, name, kind, org, description; agents add `talent` (the key is a stable code: the capability name, a Talent on Agensia); human roles may add `access_level` 1–8 for the synthetic access ladder | The only place role names are defined; lanes, RACI and permissions repeat them exactly |
 | `needs` | Needs not already in the research index | Tag every one; an `ASM` need is listed in open items |
 | `kpis` | id, name, kind (primary / secondary / guardrail), baseline, target, floor, unit, timeframe, method, needs | Exactly one primary, at least one guardrail |
@@ -230,11 +230,13 @@ Active when the pack declares `pack.pod_type`, `pack.companions`, `pack.main_out
 | Code | Meaning | How to fix |
 |---|---|---|
 | PT001 | `pack.pod_type` is not a core type, `companions` is not `[setup, uat]`, or `main_outcome` is missing or its type differs from `pod_type` | Set the Pack main type, companions and lead outcome consistently |
-| PT002 | An output has no valid `outcome_type` | Use knowledge, decision, workflow, setup, uat, drafting, monitoring or intake |
+| PT002 | An output has no valid `outcome_type` | Use knowledge, decision, workflow, setup, uat, drafting, monitoring, intake or coordinator |
 | PT003 | `pack.pods` is malformed, names/slugs repeat, a slug is not lower-kebab, an output is unassigned or duplicated, roles do not resolve, or the Pack does not have exactly one setup and one uat Pod | Fix the Pod fields and assignments in `pack.pods` |
 | PT004 | A Pod `hl_cap` exceeds its type ceiling, or an agent's `autonomy` exceeds its Pod cap | Keep `hl_cap` at or below the main type ceiling (lower is allowed); lower autonomy |
-| PT005 | Required files for a Pod's type are missing from `1-requirements/pod-type-artefacts/<pod-slug>/` | Add the files listed for that type in `references/pod-types.md` |
+| PT005 | Required files for a Pod's type are missing from `1-requirements/pod-type-artefacts/<pod-slug>/` | Run `podkit starter`, then fill the files with the guide for that type (`references/pod-type-<type>.md`) |
 | PT006 | A required format section is missing, empty or a placeholder | Add the named sections with content to the Pod's type files |
+| PT007 | Warning: a type file does not follow its template (heading missing, empty or out of order, or `TODO` left). Information: a type file has more than 500 lines | Use the fixed headings in order, each with content. Split long files by topic |
+| PT008 | The Pod family is wrong: the parent is not a Coordinator, more than one Coordinator or fewer than two sub-Pods, a Setup, UAT or Coordinator Pod has a parent, or the Coordinator owns other outcomes, shares an agent role, holds more than R or performs a write step | Follow `references/pod-types.md` section 8 |
 
 ### Visual (V)
 
