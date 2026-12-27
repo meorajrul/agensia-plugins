@@ -105,9 +105,10 @@ Parser rules for the trigger rule (defensive):
   - **Approval record in the target system.** The rule looks up `APPROVAL_REF` in a store the relay identity cannot write to. The record must show an approved decision by an authorised person who is not the item's creator, for the same target, operation, record and values. It must be unexpired and unused; the rule marks it used in the same transaction as the write.
   - **Approval on the relay item.** The item waits in an awaiting-approval state. Only the approver group can move it to approved, the payload is locked from then on, and the rule runs on that change. The rule checks that the person who moved it is an authorised approver and not the item's creator. `APPROVAL_REF` is then the item's own id or is left out. The workflow waits for the result and treats a missed deadline as not written.
 - **Allowlist** target record types and writable fields. A relay that accepts any record type or any field is a remote-code shortcut, not a control.
-- **Tenant and mode** are forced by the relay from the task defaults, not trusted from free text. Reject cross-tenant updates and non-rehearsal modes unless the owner has authorised that mode.
+- **Tenant and mode** are forced by the relay from the task defaults, not trusted from free text. Always reject cross-tenant updates and non-rehearsal modes. No approval changes this: live use belongs to the client's separate release process.
 - **Validate required fields before create.** Catch validation errors in the rule and write a failed receipt; do not rely on the outer transaction rollback to produce an audit trail.
 - **No partial write.** Create or update is a single call; if it fails, the target record is unchanged and the relay item is failed with the reason.
+- **Receipt location**: write the receipt in a field that only the rule can change. Reject a payload that contains the receipt marker, because supplier text could imitate a success receipt.
 - **Receipt content**: OK or FAILED, affected record id if any, and a short message. Keep receipts machine-readable enough for a read-back or ledger step.
 - **Relay items are audit records.** Do not delete them after processing; move them to processed or failed states and keep the payload.
 

@@ -1,6 +1,6 @@
 ---
 artifact: trace-ledger
-framework: p2a
+framework: agensia-harness
 pod: <pod name>
 status: active
 owner: <accountable role>

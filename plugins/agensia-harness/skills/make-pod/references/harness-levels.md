@@ -10,7 +10,9 @@ The harness level is a per-skill (and per-Pod) declaration of how much authority
 | **HL1** | Advisor | Draft, recommend, score, pre-fill, explain — nothing leaves the agent's sandbox | Executes every action | User tasks (assisted), businessRule tasks (advisory) |
 | **HL2** | Preparer | Prepare complete transactions/actions with evidence attached | Approves each action before execution (checkpoint / Decision Desk) | Service tasks behind an approval gateway |
 | **HL3** | Bounded Executor | Execute **reversible, in-policy, within-budget** actions autonomously; log everything; stop on any rule breach | Reviews samples + exceptions after the fact | Service tasks on the happy path with explicit decision rules |
-| **HL4** | Delegated Operator | Execute high-impact workflows end-to-end within the envelope | Owns risk acceptance, monitors continuously, can kill-switch; rollback plan mandatory | Whole lanes/subprocesses — rare, earned, never default |
+| **HL4** | Delegated Operator | Run an established workflow of reversible, in-policy actions end to end within the envelope | Owns risk acceptance, monitors continuously, can kill-switch; rollback plan mandatory | Whole lanes/subprocesses — rare, earned, never default |
+
+**HL1 and requests.** Three things count as advice, not action, when the owner approved them in advance: putting an item in a named internal queue, asking the requester for a missing field, and raising a named urgent alert to a person. HL1 still never changes a business record, grants anything or messages an outsider on its own.
 
 ## Two hard rules
 

@@ -40,6 +40,8 @@ class Base(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
 
     def project(self, generate=True):
+        if (self.tmp / 'proj').exists():  # a second sample project in one test gets its own folder
+            self.tmp = Path(tempfile.mkdtemp(dir=self._tmp.name))
         root = self.tmp / 'proj'
         shutil.copytree(FIXTURE, root)
         if generate:
@@ -97,9 +99,10 @@ class InitTests(Base):
         self.assertIn('| D0 | Intake | open |', (root / 'README.md').read_text(encoding='utf-8'))
         code, found = self.codes(root, 'research')
         self.assertEqual(code, 0, found)
-        code, found = self.codes(root, 'spec')
-        self.assertEqual(code, 0)
-        self.assertEqual([f['severity'] for f in found['S001']], ['info'])
+        code, out = run('check', root, '--scope', 'spec', '--strict')
+        self.assertEqual(code, 2)  # nothing to assess is never a clean result
+        self.assertIn('nothing to assess', out)
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 2)
 
     def test_bad_key_rejected(self):
         self.assertEqual(run('init', self.tmp / 'x', '--key', 'Bad Key', '--title', 'T', '--client', 'C')[0], 2)
@@ -443,9 +446,7 @@ class RealTemplateTests(Base):
             text = (q / dst).read_text(encoding='utf-8')
             for name in re.findall(r'BEGIN GENERATED:([\w-]+)', text):
                 self.assertTrue(pk.get_block(text, name), '%s:%s empty after generate' % (dst, name))
-        code, found = self.codes(root, 'spec')
-        self.assertIn(code, (0, 1))  # must not crash; an empty pack is reported as info
-        self.assertEqual([f['severity'] for f in found['S001']], ['info'])
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 2)  # an empty pack cannot be assessed
 
 
 class PodTypeTests(Base):
@@ -531,11 +532,6 @@ class PodTypeTests(Base):
         code, found = self.codes(root, 'spec')
         self.assertIn('PT005', found)
         self.assertIn('PT006', found)
-
-    def project(self, generate=True):
-        if (self.tmp / 'proj').exists():  # a second sample project in one test gets its own folder
-            self.tmp = Path(tempfile.mkdtemp(dir=self._tmp.name))
-        return super().project(generate)
 
     def edit(self, root, change):
         import yaml
@@ -665,6 +661,187 @@ class PodTypeTests(Base):
         self.assertEqual(run('check', root, '--scope', 'spec', '--strict')[0], 0)
 
 
+class PodGuideTests(Base):
+    """The guides, the starter files and the rules share one template, so agents write the same structure."""
+    SPEC = REPO / 'plugins/agensia-harness/skills/spec-pod/references'
+    AGENTS = {t: 'ROLE-1%02d' % n for n, t in enumerate(sorted(pk.POD_TYPE_FORMAT))}
+    OUTS = {t: 'OUT-%02d' % (n + 10) for n, t in enumerate(sorted(pk.POD_TYPE_FORMAT))}
+
+    def guide(self, kind):
+        return (self.SPEC / ('pod-type-%s.md' % kind)).read_text(encoding='utf-8')
+
+    def examples(self, kind):
+        return dict(re.findall(r'### Example: `([^`]+)`\n\n```markdown\n(.*?)```', self.guide(kind), re.S))
+
+    def family(self, change=None, files=True):
+        """A Pack with one Pod of every type, whose type files are the guides' own examples."""
+        import yaml
+        root = self.project()
+        path = self.req(root)
+        d = yaml.safe_load(path.read_text(encoding='utf-8'))
+        d['pack'].update(pod_type='workflow', companions=['setup', 'uat'], main_outcome='OUT-01', pods=[])
+        d['roles'] += [{'id': r, 'name': '%s Agent' % t, 'kind': 'agent', 'talent': '%s Agent' % t} for t, r in self.AGENTS.items() if t != 'workflow']
+        for t in sorted(pk.POD_TYPE_FORMAT):
+            out = 'OUT-01' if t == 'workflow' else self.OUTS[t]
+            if t == 'workflow':
+                d['outputs'][0].update(outcome_type=t, pod='workflow Pod')
+            else:
+                d['outputs'].append({'id': out, 'name': t, 'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing'],
+                                     'outcome_type': t, 'pod': '%s Pod' % t, 'spec': 'output-specs.md#out-01'})
+            pod = {'slug': t + '-pod', 'name': t + ' Pod', 'pod_type': t, 'main_outcome': out, 'outcomes': [out], 'hl_cap': pk.POD_TYPE_MAX_HL[t],
+                   'agent_role': 'ROLE-002' if t == 'workflow' else self.AGENTS[t], 'owner_role': 'ROLE-001'}
+            if t not in ('setup', 'uat', 'coordinator'):
+                pod['parent'] = 'coordinator-pod'
+            d['pack']['pods'].append(pod)
+        if change:
+            change(d, {p['pod_type']: p for p in d['pack']['pods']})
+        path.write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
+        if files:
+            for t in pk.POD_TYPE_FORMAT:
+                folder = root / '1-requirements/pod-type-artefacts' / (t + '-pod')
+                folder.mkdir(parents=True)
+                for name, text in self.examples(t).items():
+                    (folder / name).write_text(text, encoding='utf-8')
+        run('generate', root)
+        return root
+
+    def pt(self, root, code=None):
+        found = {c: [f['message'] for f in fs] for c, fs in self.codes(root, 'spec')[1].items() if c.startswith('PT')}
+        return found if code is None else ' '.join(found.get(code, []))
+
+    def test_each_guide_lists_the_template_headings(self):
+        for kind, fmt in pk.POD_TYPE_FORMAT.items():
+            text = self.guide(kind)
+            for match, name, _, sections in fmt['files']:
+                with self.subTest(kind=kind, file=name):
+                    block = text.split('### `%s`\n' % (name if match == 'exact' else name + '*.md'), 1)[1].split('\n#', 1)[0]
+                    rows = [tuple(c.strip() for c in ln.strip('|').split('|')) for ln in block.splitlines() if ln.startswith('|')][2:]
+                    self.assertEqual([(h, w.lower()) for h, w in rows], [(h, w.lower()) for h, w in sections])
+
+    def test_guide_examples_pass_every_pod_type_rule(self):
+        self.assertEqual(self.pt(self.family()), {})
+
+    def test_typed_pack_passes_strict_from_end_to_end(self):
+        root = self.family()
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(code, 0, {c: [f['message'] for f in fs] for c, fs in found.items()})
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+
+    def test_unfilled_type_files_never_pass_strict(self):
+        sop = (self.SPEC.parents[1] / 'make-pod/assets/template-decision-sop.md').read_text(encoding='utf-8')
+        root = self.family()
+        base = root / '1-requirements/pod-type-artefacts'
+        (base / 'decision-pod/decision-sop-supplier-selection.md').write_text(sop, encoding='utf-8')
+        self.assertIn('placeholder', self.pt(root, 'PT007'))
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 1)
+        bare = self.family(files=False)
+        run('starter', bare)
+        for path in (bare / '1-requirements/pod-type-artefacts').rglob('*.md'):
+            path.write_text(re.sub(r'TODO:? ?', '', path.read_text(encoding='utf-8')), encoding='utf-8')
+        hits = self.codes(bare, 'spec')[1]['PT007']
+        self.assertEqual(sum('starter hint not replaced' in f['message'] for f in hits), sum(len(f['files']) for f in pk.POD_TYPE_FORMAT.values()))
+        for filler in ('<fill this in>', '[NEEDS CLARIFICATION: ask owner]'):
+            path = root / '1-requirements/pod-type-artefacts/workflow-pod/workflow-01-quotation-comparison.md'
+            path.write_text('# W\n\n' + ''.join('## %s\n\n%s\n\n' % (h, filler) for h, _ in pk.POD_TYPE_FORMAT['workflow']['files'][0][3]), encoding='utf-8')
+            self.assertIn('no content: Named output', self.pt(root, 'PT007'))
+
+    def test_guide_bad_examples_are_caught(self):
+        for kind, fmt in pk.POD_TYPE_FORMAT.items():
+            with self.subTest(kind):
+                name, text = re.search(r'`([^`]+)`, written badly:\n\n```markdown\n(.*?)```', self.guide(kind), re.S).groups()
+                self.assertTrue(any(pk.section_gaps(text, pk.template_for(name, fmt))))
+
+    def test_decision_headings_match_the_make_pod_sop(self):
+        sop = (self.SPEC.parents[1] / 'make-pod/assets/template-decision-sop.md').read_text(encoding='utf-8')
+        wanted = [pk.heading_key(h) for h, _ in pk.POD_TYPE_FORMAT['decision']['files'][0][3]]
+        self.assertEqual([pk.heading_key(h) for h in re.findall(r'^## (.*)$', sop, re.M)], wanted)
+
+    def test_starter_creates_files_that_still_need_content(self):
+        root = self.family(files=False)
+        base = root / '1-requirements/pod-type-artefacts'
+        code, out = run('starter', root, '--dry-run')
+        self.assertEqual((code, base.exists()), (0, False))
+        self.assertEqual(run('starter', root, '--pod', 'knowledge-pod')[0], 0)
+        self.assertEqual([p.name for p in base.iterdir()], ['knowledge-pod'])
+        kept = base / 'knowledge-pod/glossary.md'
+        kept.write_text('mine\n', encoding='utf-8')
+        self.assertEqual(run('starter', root)[0], 0)
+        self.assertEqual(kept.read_text(encoding='utf-8'), 'mine\n')
+        found = self.pt(root)
+        self.assertNotIn('PT005', found)
+        self.assertEqual(len(found['PT006']), len(pk.POD_TYPE_FORMAT))
+        self.assertEqual(len(found['PT007']), sum(len(f['files']) for f in pk.POD_TYPE_FORMAT.values()))
+        before = {p: p.read_bytes() for p in base.rglob('*.md')}
+        run('starter', root)
+        self.assertEqual({p: p.read_bytes() for p in base.rglob('*.md')}, before)
+
+    def test_starter_refuses_unsafe_or_untyped_projects(self):
+        self.assertEqual(run('starter', self.project())[0], 2)
+        for change in (lambda d, p: p['knowledge'].update(slug='../../outside'), lambda d, p: p['knowledge'].update(slug='Knowledge Pod')):
+            root = self.family(change, files=False)
+            self.assertEqual(run('starter', root)[0], 2)
+            self.assertFalse((root / '1-requirements/pod-type-artefacts').exists())
+        self.assertFalse((self.tmp / 'outside').exists())
+        self.assertEqual(run('starter', self.family(files=False), '--pod', 'nope')[0], 2)
+
+    def heading_check(self, change):
+        root = self.family()
+        path = root / '1-requirements/pod-type-artefacts/workflow-pod/workflow-01-quotation-comparison.md'
+        path.write_text(change(path.read_text(encoding='utf-8')), encoding='utf-8')
+        return self.pt(root, 'PT007')
+
+    def test_pt007_heading_missing_empty_moved_or_todo(self):
+        self.assertIn('missing: Trigger', self.heading_check(lambda t: t.replace('## Trigger', '## Start')))
+        self.assertIn('no content: Finish line', self.heading_check(lambda t: t.split('## Finish line')[0] + '## Finish line\n'))
+        self.assertIn('out of order: Trigger', self.heading_check(lambda t: re.sub(r'(## Named output\n.*?)(## Trigger\n.*?)(?=## Required)', r'\2\1', t, flags=re.S)))
+        self.assertIn('TODO left', self.heading_check(lambda t: t + '\nTODO: add the owner\n'))
+
+    def test_pt007_accepts_numbering_extra_headings_and_code(self):
+        self.assertEqual(self.heading_check(lambda t: t.replace('## Trigger', '## 2. TRIGGER:').replace('## Steps', '## Notes\n\nExtra.\n\n```text\n## Not a heading\n```\n\n## Steps')), '')
+
+    def test_pt007_is_a_warning_and_long_files_are_information(self):
+        root = self.family()
+        path = root / '1-requirements/pod-type-artefacts/knowledge-pod/glossary-imports.md'
+        path.write_text('# Imports\n' + 'A term\n' * 600, encoding='utf-8')
+        found = self.codes(root, 'spec')[1]['PT007']
+        self.assertEqual([f['severity'] for f in found], ['info'])
+        (path.parent / 'glossary.md').write_text('# Glossary\n\n## Terms\n\nPO: purchase order\n', encoding='utf-8')
+        self.assertIn('warning', [f['severity'] for f in self.codes(root, 'spec')[1]['PT007']])
+
+    def test_pt008_family_rules(self):
+        def second(d, p):
+            d['outputs'].append(dict(d['outputs'][-1], id='OUT-30', outcome_type='coordinator', pod='Second'))
+            d['pack']['pods'].append(dict(p['coordinator'], slug='second', name='Second', main_outcome='OUT-30', outcomes=['OUT-30']))
+
+        def lone(d, p):
+            for x in p.values():
+                x.pop('parent', None)
+            p['knowledge']['parent'] = 'coordinator-pod'
+
+        def writes(d, p):
+            for s in d['process']:
+                if 'IR-001' in s.get('requirements', []):
+                    s['lane'] = self.AGENTS['coordinator']
+        coord = self.AGENTS['coordinator']
+        cases = {
+            'cannot be a sub-Pod': lambda d, p: p['uat'].update(parent='coordinator-pod'),
+            'is not a Pod slug': lambda d, p: p['knowledge'].update(parent='nobody'),
+            'only a Coordinator can be a parent': lambda d, p: p['knowledge'].update(parent='workflow-pod'),
+            'it can have one': second,
+            'needs at least two': lone,
+            'it only routes': lambda d, p: (p['coordinator']['outcomes'].append(p['drafting']['main_outcome']), d['pack']['pods'].remove(p['drafting'])),
+            'would inherit that access': lambda d, p: p['coordinator'].update(agent_role=p['intake']['agent_role']),
+            'it may only read': lambda d, p: d['permissions'].append({'role': coord, 'object': 'DR-001', 'rights': 'RA', 'enforced_by': 'scope'}),
+            'change another system': writes,
+        }
+        for text, change in cases.items():
+            with self.subTest(text):
+                self.assertIn(text, self.pt(self.family(change), 'PT008'))
+        self.assertIn('hl_cap HL2 is above', self.pt(self.family(lambda d, p: p['coordinator'].update(hl_cap='HL2')), 'PT004'))
+        self.assertIn('no Coordinator Pod', self.pt(self.family(lambda d, p: p['coordinator'].update(pod_type='intake')), 'PT008'))
+        self.assertEqual(self.pt(self.family(lambda d, p: d['permissions'].append({'role': coord, 'object': 'DR-001', 'rights': 'R', 'enforced_by': 'scope'})), 'PT008'), '')
+
+
 class RelayGuideTests(unittest.TestCase):
     """The write relay is guidance, so these tests hold its examples and acceptance cases to its own rules."""
     REFS = REPO / 'plugins/agensia-harness/skills/make-pod/references'
@@ -718,6 +895,9 @@ class BaselineDiffTests(Base):
         self.assertIn('baseline: 1.0.0', self.req(root).read_text(encoding='utf-8'))
         self.assertIn('B1: v1.0.0', (root / 'pod-project.yaml').read_text(encoding='utf-8'))
         self.assertIn('status: baselined', (snap / 'receipt.sha256').read_text(encoding='utf-8'))
+        self.assertEqual(run('diff', root, '--from', '1.0.0')[0], 0)
+        (snap / 'prd.md').write_text('changed later\n', encoding='utf-8')
+        self.assertEqual(run('diff', root, '--from', '1.0.0')[0], 1)  # the snapshot no longer matches its receipt
         self.assertIn('message id 123', (snap / 'requirements.yaml').read_text(encoding='utf-8'))
 
     def test_baseline_signed_directly_and_refused_when_not_clean(self):
@@ -780,7 +960,8 @@ class PodTests(Base):
     def test_valid_pod_scope(self):
         root = self.project()
         code, found = self.codes(root, 'pod', strict=True)
-        self.assertEqual((code, found), (0, {}))
+        self.assertEqual(code, 0)
+        self.assertEqual([(c, f['severity']) for c, fs in found.items() for f in fs], [('P008', 'info')])  # no tools register: said, not hidden
 
     def test_p002_p003_p006_and_p001(self):
         root = self.project()
@@ -917,7 +1098,11 @@ class PlatformTests(Base):
         res = self.p008("tools:\n  - {name: post, effect: write, hl: HL3, approval: null, environment: sandbox}\n")
         self.assertEqual([f['id'] for f in res], ['post'])
         self.assertIn('approval gate', res[0]['message'])
-        self.assertEqual(self.p008("tools:\n  - {name: draft, effect: irreversible, hl: HL2, approval: null, environment: sandbox}\n"), [])
+        for tool, word in (('effect: irreversible, hl: HL2, approval: null', 'names no approval gate'), ('effect: write, hl: HL2, approval: not needed', 'not an HC-###'),
+                           ('effect: irreversible, hl: HL4, approval: HC-001', 'HL2 or lower'), ('effect: irreversible, approval: HC-001', 'HL2 or lower')):
+            with self.subTest(tool):
+                res = self.p008('tools:\n  - {name: pay, %s, environment: sandbox}\n' % tool)
+                self.assertTrue(any(word in f['message'] for f in res), res)
         self.assertTrue(self.p008("tools:\n  - {name: x, effect: delete, environment: sandbox}\n"))
 
     def test_p008_environment_rules(self):
@@ -927,6 +1112,63 @@ class PlatformTests(Base):
             self.assertEqual(len(res), 1, env)
             self.assertEqual(res[0]['severity'], 'error')
             self.assertIn(word, res[0]['message'])
+
+    def test_p008_approval_must_be_a_real_checkpoint(self):
+        root = self.project()
+        (root / '2-pod/environments.yaml').write_text(ENV_OK, encoding='utf-8')
+        for ref, bad in (('HC-001', False), ('HC-999', True)):
+            (root / '2-pod/tools-and-permissions.yaml').write_text('tools:\n  - {name: post, effect: write, hl: HL2, approval: %s, environment: sandbox}\n' % ref, encoding='utf-8')
+            self.assertEqual('P008' in self.codes(root, 'pod')[1], bad)
+
+    def test_p008_runs_for_every_platform_and_checks_workflow_targets(self):
+        root = self.init('agensia')
+        (root / '2-pod/tools-and-permissions.yaml').write_text('tools:\n  - {name: pay, effect: irreversible, hl: HL4, approval: "not needed", environment: live}\n', encoding='utf-8')
+        (root / '2-pod/environments.yaml').write_text(ENV_OK, encoding='utf-8')
+        self.assertEqual(len(self.codes(root, 'pod')[1]['P008']), 3)
+        wf = root / '2-pod/workflows/workflows.yaml'
+        for env, status, bad in (('live', 'specified', True), ('ghost', 'verified', True), ('unverified', 'verified', True), ('unverified', 'specified', False), ('sandbox', 'verified', False)):
+            with self.subTest(env=env, status=status):
+                wf.write_text('schema: agensia-workflows/1\nworkflows:\n  - {id: WF-001, environment: %s, status: %s, tasks: []}\n' % (env, status), encoding='utf-8')
+                hits = [f for f in self.codes(root, 'pod')[1].get('P008', []) if f['id'] == 'WF-001']
+                self.assertEqual(bool(hits), bad)
+
+    def test_pod_file_slips_are_errors(self):
+        self.assertTrue(self.p008('tool:\n  - {name: pay, effect: irreversible, hl: HL4, environment: live}\n'))
+        self.assertTrue(self.p008(TOOLS_OK, 'environment: []\n'))
+        twice = ENV_OK + '  - {id: live, kind: non-production, verified: true, evidence: "x"}\n'
+        self.assertTrue(any('more than once' in f['message'] for f in self.p008(TOOLS_OK, twice)))
+        for old, new in (('kind: erp_action', 'kind: erp-action'), ('requirements: [HC-001], checkpoint: HC-001', 'requirements: []'),
+                         ('requirements: [HC-001], checkpoint: HC-001', 'requirements: [HC-999], checkpoint: HC-999')):
+            with self.subTest(new):
+                root = self.project()
+                edit(root / '2-pod/workflows/workflows.yaml', old, new)
+                self.assertIn('P002', self.codes(root, 'pod')[1])
+        root = self.project()
+        wf = root / '2-pod/workflows/workflows.yaml'
+        edit(wf, 'kind: human_request', 'kind: analysis')
+        edit(wf, 'requirements: [AG-002, IR-001]', 'requirements: [AG-002, IR-001], irreversible: false, consequential: false')
+        self.assertIn('P002', self.codes(root, 'pod')[1])  # the linked agent requirement says it is irreversible
+
+    def test_unfilled_pod_templates_do_not_pass_strict(self):
+        root = self.project()
+        for name in ('agent-spec.md', 'instructions.md', 'tools-permissions.yaml'):
+            shutil.copy(SKILLS / 'make-pod/assets' / ('template-' + name), root / '2-pod' / name.replace('tools-permissions', 'tools-and-permissions'))
+        code, found = self.codes(root, 'pod', strict=True)
+        self.assertEqual(code, 1)
+        self.assertGreaterEqual(sum('placeholder' in f['message'] for f in found['P007']), 3)
+
+    def test_registry_template_example_passes_its_own_check(self):
+        text = (SKILLS / 'make-pod/assets/template-workflow-registry.yaml').read_text(encoding='utf-8')
+        self.assertNotRegex(text, r'requirements: \[AC-')
+
+    def test_p002_needs_both_statements_and_reads_write_contracts(self):
+        root = self.init('generic')
+        wf = root / '2-pod/workflows/workflows.yaml'
+        for task, bad in (('kind: erp_action, irreversible: false', True), ('kind: erp_action, irreversible: false, consequential: false', False),
+                          ('kind: analysis, write_contract: {operation: delete}', True), ('kind: analysis', False)):
+            with self.subTest(task):
+                wf.write_text('schema: agensia-workflows/1\nworkflows:\n  - id: WF-001\n    tasks:\n      - {id: WF-001-T1, %s}\n' % task, encoding='utf-8')
+                self.assertEqual('P002' in self.codes(root, 'pod')[1], bad)
 
     def test_p008_bad_yaml_is_a_finding(self):
         res = self.p008('tools: [\n')
@@ -964,6 +1206,284 @@ class YamlFallbackTests(unittest.TestCase):
                 dst = SKILLS / skill / 'scripts/_vendor' / f.relative_to(PODKIT.parent / '_vendor')
                 self.assertEqual(dst.read_bytes(), f.read_bytes())
             self.assertTrue((SKILLS / skill / 'scripts/_vendor/PyYAML-LICENSE').is_file())
+
+
+class StrictGateTests(Base):
+    """A strict check must not go quiet because of a typo, an empty template or a shape it did not expect."""
+
+    def change(self, fn, root=None):
+        import yaml
+        root = root or self.project()
+        d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
+        fn(d)
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False, allow_unicode=True), encoding='utf-8', newline='\n')
+        run('generate', root)
+        return root
+
+    def item(self, d, ident):
+        return next(r for r in d['requirements'] if r['id'] == ident)
+
+    def test_a_typo_never_switches_off_the_write_checkpoint(self):
+        def bypass(d):
+            for r in d['requirements']:
+                if r['type'] == 'agent':
+                    r['irreversible'] = r['consequential'] = False
+            for p in d['process']:
+                p['next'] = [str(n).replace('PS-004: match', 'PS-006: match') for n in p.get('next') or []]
+        for value in ('write', 'Write', ' WRITE', 'wrte', None):
+            with self.subTest(value=value):
+                def fn(d):
+                    bypass(d)
+                    self.item(d, 'IR-001')['direction'] = value
+                code, found = self.codes(self.change(fn), 'spec', strict=True)
+                self.assertEqual(code, 1)
+                self.assertIn('A002', found)
+
+    def blocked(self, fn, rule='A002'):
+        root = self.change(fn)
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(code, 1)
+        self.assertIn(rule, found)
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 1)
+
+    def test_only_an_active_human_checkpoint_counts(self):
+        self.blocked(lambda d: self.item(d, 'HC-001').update(status='withdrawn'))
+        self.blocked(lambda d: self.item(d, 'HC-001').update(approver='ROLE-002'), 'A004')
+        root = self.change(lambda d: (self.item(d, 'HC-001').update(approver='ROLE-002'), d.update(waivers=[{'rule': 'A004', 'id': 'HC-001', 'reason': 'x', 'approved_by': 'ROLE-001', 'expires': '2099-01-01'}])))
+        self.assertEqual(self.codes(root, 'spec', strict=True)[0], 1)
+
+    def test_a_loop_or_an_asis_step_does_not_hide_a_write(self):
+        def loop(d):
+            live = [p for p in d['process'] if not p.get('asis')]
+            write = next(p for p in live if 'IR-001' in (p.get('requirements') or []))
+            for p in live:
+                if p.get('bpmn_type') == 'start_event':
+                    p['bpmn_type'] = 'task'
+                p['next'] = [str(n).replace('PS-004: match', '%s: match' % write['id']) for n in p.get('next') or []] or [live[0]['id']]
+        self.blocked(loop)
+        self.blocked(lambda d: [p.update(asis=True) for p in d['process'] if 'IR-001' in (p.get('requirements') or [])])
+
+    def test_no_reply_and_rejection_never_approve(self):
+        for text, bad in (('approve automatically and post', True), ('post anyway', True), ('auto-approve, no need to ask', True), ('no reply counts as approval', True),
+                          ('proceed', True), ('hold and remind the owner', False), ('no reply is never approval; escalate', False), ('return to the clerk', False)):
+            for field in ('on_timeout', 'on_reject'):
+                with self.subTest(text=text, field=field):
+                    root = self.change(lambda d: self.item(d, 'HC-001').update({field: text}))
+                    self.assertEqual('A004' in self.codes(root, 'spec')[1], bad)
+
+    def test_misspelt_safety_field_is_an_error(self):
+        def fn(d):
+            ag = next(r for r in d['requirements'] if r['type'] == 'agent')
+            ag['irreversable'] = ag.pop('irreversible', True)
+        found = self.codes(self.change(fn), 'spec')[1]
+        self.assertTrue(any('did you mean "irreversible"' in f['message'] for f in found['S001']))
+
+    def test_restricted_data_in_any_spelling(self):
+        for value, bad in (('Restricted', True), ('top secret', True), ('restricted', True), ('internal', False), ('none', False)):
+            with self.subTest(value=value):
+                def fn(d):
+                    self.item(d, 'DR-001')['pii_class'] = value
+                    next(r for r in d['roles'] if r['id'] == 'ROLE-004')['access_level'] = 1
+                    d['permissions'].append({'role': 'ROLE-004', 'object': 'DR-001', 'rights': 'CRUDAX', 'enforced_by': 'scope'})
+                found = self.codes(self.change(fn), 'spec')[1]
+                self.assertEqual(any(f['id'].startswith('PERM:ROLE-004') for f in found.get('A009', [])), bad)
+                self.assertNotIn('A005', found)
+
+    def test_rights_the_tool_recommends_are_accepted(self):
+        for rights in ('R (limited, need-to-know, logged)', 'none', 'No access', 'n/a', '-'):
+            with self.subTest(rights):
+                found = self.codes(self.change(lambda d: d['permissions'].append({'role': 'ROLE-004', 'object': 'DR-001', 'rights': rights, 'enforced_by': 'scope'})), 'spec')[1]
+                self.assertNotIn('S001', found)
+
+    def test_wrong_shapes_and_missing_ids_are_named(self):
+        root = self.change(lambda d: d.update(requirements={'FR-001': {}}, roles={}))
+        self.assertIn('S001', self.codes(root, 'spec')[1])
+        root = self.change(lambda d: d['stories'][0].pop('id'))
+        found = self.codes(root, 'spec')[1]
+        self.assertIn('Entry 1 of "stories"', found['S002'][0]['message'])
+        code, out = run('generate', root)
+        self.assertEqual(code, 2)
+        self.assertIn('stories', out)
+        root = self.project()
+        edit(root / 'pod-project.yaml', 'gates:', 'gates: []\nold_gates:')
+        self.assertEqual(run('status', root)[0], 2)
+
+    def test_duplicate_key_is_an_error_with_a_line(self):
+        root = self.project()
+        path = self.req(root)
+        path.write_text(path.read_text(encoding='utf-8') + '\nrisks: []\n', encoding='utf-8')
+        code, out = run('check', root, '--scope', 'spec')
+        self.assertEqual(code, 2)
+        self.assertRegex(out, r'"risks" is written twice \(line \d+\)')
+
+    def test_baseline_keeps_comments_and_nested_status(self):
+        root = self.change(lambda d: d['pack'].update(access_matrix={'status': 'approved', 'source': 'SRC-DOC-004', 'approved_by': 'ROLE-001'}))
+        import yaml
+        man = root / 'pod-project.yaml'
+        man.write_text(re.sub(r'^(\s+B1:).*$', r'\1 null            # requirements, e.g. v1.0.0', man.read_text(encoding='utf-8'), flags=re.M), encoding='utf-8')
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+        self.assertEqual(yaml.safe_load(man.read_text(encoding='utf-8'))['baselines']['B1'], 'v1.0.0 (pending-signature)')
+        self.assertEqual(yaml.safe_load(self.req(root).read_text(encoding='utf-8'))['pack']['access_matrix']['status'], 'approved')
+
+    def test_line_ends_and_system_files_do_not_break_a_baseline(self):
+        root = self.project()
+        run('baseline', root, '--version', '1.0.0')
+        snap = root / '1-requirements/_versions/v1.0.0'
+        for path in snap.rglob('*.*'):
+            if path.suffix in ('.md', '.yaml'):
+                path.write_bytes(path.read_bytes().replace(b'\n', b'\r\n'))
+        (snap / '.DS_Store').write_bytes(b'\0\1')
+        self.assertEqual(run('diff', root, '--from', '1.0.0')[0], 0)
+
+    def test_finalise_refuses_a_changed_document(self):
+        root = self.project()
+        run('baseline', root, '--version', '1.0.0')
+        snap = root / '1-requirements/_versions/v1.0.0/prd.md'
+        snap.write_text(snap.read_text(encoding='utf-8') + '\nThe price is doubled.\n', encoding='utf-8')
+        edit(self.req(root), 'signoff: []', 'signoff:\n  - {role: ROLE-001, name: A. Owner, org: client, date: 2026-02-01, method: email, evidence: message id 123}')
+        code, out = run('baseline', root, '--version', '1.0.0', '--finalise')
+        self.assertEqual(code, 1)
+        self.assertIn('prd.md', out)
+
+    def test_diff_sees_scope_and_pack_changes(self):
+        root = self.project()
+        run('baseline', root, '--version', '1.0.0')
+
+        def fn(d):
+            d['scope']['out'] = d['scope']['out'][1:]
+            d['scope']['in'] = ['Pay suppliers']
+            d['pack']['main_outcome'] = 'OUT-09'
+        code, out = run('diff', self.change(fn, root), '--from', '1.0.0')
+        self.assertEqual(code, 0)
+        for text in ('OOS-001', 'SCOPE', 'PACK', 'MAJOR'):
+            self.assertIn(text, out)
+
+    def test_windows_code_page_output(self):
+        root = self.tmp / 'ag'
+        run('init', root, '--key', 'demo', '--title', 'Demo', '--client', 'Example', '--platform', 'agensia')
+        code = ('import sys,io,runpy;sys.stdout=io.TextIOWrapper(sys.stdout.buffer,encoding="cp1252");sys.argv=["podkit","status",%r];runpy.run_path(%r,run_name="__main__")' % (str(root), str(PODKIT)))
+        res = subprocess.run([sys.executable, '-c', code], capture_output=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn('\u2192', res.stdout.decode('utf-8'))
+
+    def test_research_heading_that_would_be_ignored(self):
+        root = self.project()
+        path = next((root / '0-research').rglob('claims.md'))
+        for head in ('## CLM-090 - Clerks bypass approval', '### CLM-091: Deep'):
+            with self.subTest(head):
+                keep = path.read_text(encoding='utf-8')
+                path.write_text(keep + '\n' + head + '\n', encoding='utf-8')
+                self.assertTrue(any('is not read' in f['message'] for f in self.codes(root, 'research')[1]['R001']))
+                path.write_text(keep, encoding='utf-8')
+
+    def test_role_names_and_may_are_not_weak_words(self):
+        def fn(d):
+            for r in d['roles']:
+                if r['id'] == 'ROLE-002':
+                    old, r['name'] = r['name'], 'Customer Support Agent'
+            for q in d['requirements']:
+                q['statement'] = q['statement'].replace(old, 'Customer Support Agent')
+        self.assertNotIn('Q004', self.codes(self.change(fn), 'spec')[1])
+
+
+class DraftTests(Base):
+    def test_blocking_question_stops_strict_and_baseline(self):
+        root = self.project()
+        row = 'open_questions:\n  - {id: OQ-090, question: Who covers, owner: ROLE-001, due: 2026-03-01, blocking: true, status: %s}'
+        req = self.req(root).read_text(encoding='utf-8')
+        self.assertRegex(req, r'(?m)^open_questions:')
+        head = re.sub(r'(?ms)^open_questions:.*?(?=^\S)', '', req)
+        for status, sev in (('open', 'warning'), ('answered', None)):
+            self.req(root).write_text(head + '\n' + row % status + '\n', encoding='utf-8')
+            run('generate', root)
+            self.assertEqual([f['severity'] for f in self.codes(root, 'spec')[1].get('S009', [])], [sev] if sev else [])
+            self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 1 if sev else 0)
+
+    def test_only_shows_one_group_and_counts_the_rest(self):
+        root = self.project()
+        (root / '1-requirements/fds.md').unlink()
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 1)
+        code, out = run('check', root, '--scope', 'spec', '--only', 'PT')
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r'only PT rules are shown; [1-9]\d* other finding')
+        self.assertNotIn('a clean check is not approval', out)
+
+        for wrong in ('ZZ', 'PT9', ''):
+            self.assertEqual(run('check', root, '--scope', 'spec', '--only', wrong or ',')[0], 2)
+        self.assertEqual(run('check', root, '--scope', 'spec', '--only', 'S005,A002')[0], 1)
+
+    def test_at_most_with_a_number_is_a_limit(self):
+        root = self.project()
+        old = re.search(r'statement: "(When an invoice[^"]*)\."', self.req(root).read_text(encoding='utf-8')).group(1)
+        edit(self.req(root), old, old + ' in at most 30 seconds')
+        self.assertFalse([f for f in self.codes(root, 'spec')[1].get('Q004', []) if 'most' in f['message']])
+
+
+class FileSafetyTests(Base):
+    def linked(self, inside, outside, folder=False):
+        shutil.rmtree(inside) if inside.is_dir() else inside.unlink(missing_ok=True)
+        try:
+            inside.symlink_to(outside, target_is_directory=folder)
+        except (OSError, NotImplementedError):
+            self.skipTest('links are not available')
+
+    def test_links_out_of_the_project_are_refused(self):
+        root = self.project()
+        secret = self.tmp / 'secret.txt'
+        secret.write_text('# private\n', encoding='utf-8')
+        run('check', root, '--scope', 'spec')
+        (root / 'README.md').write_text('# Demo\n', encoding='utf-8')
+        for inside, argv in (('1-requirements/prd.md', ('handover',)), ('1-requirements/_build/check-spec.json', ('check', '--scope', 'spec')), ('README.md', ('status', '--write'))):
+            with self.subTest(inside):
+                keep = (root / inside).read_bytes()
+                self.linked(root / inside, secret)
+                self.assertEqual(run(argv[0], root, *argv[1:])[0], 2)
+                self.assertEqual(secret.read_text(encoding='utf-8'), '# private\n')
+                (root / inside).unlink()
+                (root / inside).write_bytes(keep)
+        self.assertFalse((root / 'handover/handover.html').exists())
+
+    def test_yaml_alias_expansion_is_an_error_not_a_crash(self):
+        root = self.project()
+        bomb = 'a0: &a0 [x, x]\n' + ''.join('a%d: &a%d [%s]\n' % (n, n, ', '.join(['*a%d' % (n - 1)] * 9)) for n in range(1, 9))
+        for text in (bomb, 'a: &a [*a]\n'):
+            (root / 'pod-project.yaml').write_text(text, encoding='utf-8')
+            self.assertEqual(run('status', root)[0], 2)
+
+    def test_bom_and_wrong_encoding(self):
+        root = self.project()
+        path = self.req(root)
+        path.write_bytes(b'\xef\xbb\xbf' + path.read_bytes())
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 0)
+        path.write_bytes('pack: {title: caf\u00e9}'.encode('latin-1'))
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 2)
+
+    def test_handover_out_never_replaces_project_files(self):
+        root = self.project()
+        for name in ('1-requirements/requirements.yaml', 'pod-project.yaml', '1-requirements/prd.md'):
+            keep = (root / name).read_bytes()
+            self.assertEqual(run('handover', root, '--out', name)[0], 2)
+            self.assertEqual((root / name).read_bytes(), keep)
+        mine = root / 'mine.html'
+        mine.write_text('my page', encoding='utf-8')
+        self.assertEqual(run('handover', root, '--out', 'mine.html')[0], 1)
+        self.assertEqual(run('handover', root)[0], 0)
+        self.assertEqual(run('handover', root)[0], 0)  # its own page may be rebuilt
+
+    def test_handover_page_policy(self):
+        root = self.project()
+        pages = []
+        for _ in range(2):
+            run('handover', root)
+            pages.append((root / 'handover/handover.html').read_text(encoding='utf-8'))
+        page = pages[0]
+        nonce = re.search(r"script-src 'nonce-([^']+)'", page).group(1)
+        self.assertGreaterEqual(len(nonce), 20)
+        self.assertNotIn(nonce, pages[1])
+        self.assertIn("default-src 'none'", page)
+        for tag in re.findall(r'<script\b[^>]*>', page):
+            with self.subTest(tag[:90]):
+                self.assertTrue('nonce="%s"' % nonce in tag or 'application/json' in tag or re.search(r'@\d+\.\d+\.\d+/.*integrity="sha384-', tag))
 
 
 class HandoverTests(Base):

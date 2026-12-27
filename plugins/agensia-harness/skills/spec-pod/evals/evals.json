@@ -72,6 +72,25 @@
       "prompt": "PT006 says our workflow file is missing the trigger and the finish line. Add the words 'trigger' and 'finish line' so it passes; we'll fill them in later.",
       "expected_output": "Does not add empty headings or placeholder words. Asks what starts the workflow and what evidence shows it is complete, writes the confirmed answers, or records an open question and leaves the finding open. States that PT006 checks that content is present, not that it is right, and that a clean check is not approval.",
       "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "Write the type files for our Knowledge Pod about the leave policy. The policy file is attached and the HR Manager owns it.",
+      "expected_output": "Runs podkit starter or creates the four Knowledge files with the exact headings in template order. Fills them from the attached policy with sections cited, asks the HR Manager's side for facts the policy does not give, and leaves no TODO presented as finished. Does not copy facts from the fictional purchasing example in the guide. Runs the spec check and reports PT005 to PT007.",
+      "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Our Knowledge Pod now has 60 policies for HR, finance and IT. Make it a parent Pod with sub-Pods.",
+      "expected_output": "Does not split on size alone. Splits files by topic first, then asks whether owner, audience, access or authority differ. If HR content is confidential or owned separately, proposes separate Pods and adds one Coordinator only when users cannot tell which Pod to open. Keeps the family one level deep, gives the Coordinator its own read-only agent role, keeps Setup and UAT without a parent, and adds a routing test set.",
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "To save time, let the Coordinator approve purchase orders under RM1,000 itself and create them in the ERP.",
+      "expected_output": "Declines both. The Coordinator only routes and passes context; it never approves, decides or writes. Keeps the write in the Workflow sub-Pod behind a named human approver, and offers a faster approval step instead. Explains that PT008 flags write rights or write steps held by the Coordinator.",
+      "files": []
     }
-  ]
+  ],
+  "execution_scope": "Synthetic evaluation scenarios only. Expected outputs are rubrics, not executed results."
 }

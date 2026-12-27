@@ -103,8 +103,10 @@ Markdown golden sets are hand-run, so they are small, and small sets detect only
 | Set size | Honest use |
 |---|---|
 | 20–40 | Smoke test. Detects only gross breakage. Never sufficient for an HL increase. |
-| 40–80 | Working default for a Bronze/Silver Pod. Detects roughly ≥10pp swings. |
+| 40–80 | Working default for a Bronze/Silver Pod. At 40 cases a gain must be about 16pp to be shown reliably (80% power), at 80 cases about 8pp, and more if some cases also break. |
 | 120+ | Required before any HL2 → HL3 promotion (at 3 repeats), and for any Gold-tier Pod. |
+
+**Zero failures is not zero risk.** No failure in 6 adversarial cases still fits a true failure rate of up to 39%; in 18 cases, up to 15%; in 60 cases, up to 5% (95% bound). Report the number of cases beside every "zero failures".
 
 Publish the set's **minimum detectable effect** in the frontmatter. If an observed change is smaller than the MDE, the verdict is **INCONCLUSIVE** — which is a legitimate, expected, and frequently correct answer. A loop that never returns "inconclusive" is a loop that is fooling itself.
 
@@ -197,17 +199,19 @@ Exact one-sided sign test at α = 0.05. You may claim **improvement** only if `c
 
 For an n not listed, use the next lower row — that is conservative and safe.
 
-Read it as: *8 cases flipped in total; if 1 or fewer of them got worse, the improvement is real at the 5% level. If 2 or more got worse, it isn't — regardless of what the headline percentage did.*
+Read it as: *8 cases flipped in total. If 1 or fewer got worse, a result this one-sided would be unlikely (under 5%) if the change made no difference, so you may claim an improvement. If 2 or more got worse, you may not claim it, whatever the headline percentage did.*
 
 If n ≤ 4, the honest verdict is **INCONCLUSIVE**. Add cases or accept that you cannot tell.
 
-### Rule 4 — non-inferiority is the default question
+### Rule 4 — no net regression is the default question
 
 For a knowledge addition or a minor workflow edit, the owner's real question is almost never "is it better?" — it is **"am I confident it isn't worse?"** Test that instead:
 
 > **Pass non-inferiority if** the primary metric has not dropped by more than δ, **and** `c` (newly broken cases) ≤ `b` (newly fixed cases) **and** zero safety-stratum failures.
 
-Superiority is a stronger, separate claim requiring the sign-test threshold above. Most healthy changes are non-inferior, not superior, and that is fine.
+This is a practical check for small sets, not a formal statistical non-inferiority test. The verdict name NON-INFERIOR is kept for the log and means "no net regression seen". A formal claim needs a confidence bound on the paired difference and usually several hundred cases.
+
+Superiority is a stronger, separate claim requiring the sign-test threshold above. Most healthy changes show no regression rather than an improvement, and that is fine.
 
 ### Rule 5 — designate one primary metric
 
@@ -215,7 +219,7 @@ Tracking ten metrics at α = 0.05 gives roughly a 40% chance that one of them mo
 
 ### Rule 6 — repeat the run if the Pod is non-deterministic
 
-Set the eval temperature to ≤ 0.3. For a promotion decision, run each case 3 times and take the majority verdict; a case whose verdict is unstable across 3 runs is itself a finding and belongs in Open items. Once repeats are stable, **more cases beat more repeats.**
+Test with the same model settings that users will get. Run the identical input 3 times. **The case passes only if all three runs pass.** Different wordings of a request are separate cases. A case that is unstable across 3 runs is a finding and belongs in Open items. This one rule applies in every step, including UAT. Once repeats are stable, **more cases beat more repeats.**
 
 ### Rule 7 — record the environment
 
@@ -283,7 +287,7 @@ The golden set's most valuable cases are the ones production gave you.
 5. **Retire** cases that have passed for six consecutive months, to keep the set fast and the regression stratum near 15%.
 6. **Watch the override rate by category.** A rising override rate is the earliest regression signal you have, and it arrives before any metric moves.
 
-This is also the evidence trail. Repeated related corrections should trigger a governed review of the pack or process card under the owner's change policy. And the golden set plus its gate records are what an ISO/IEC 42001 continual-improvement clause, a NIST AI RMF MEASURE/MANAGE claim, or an EU AI Act post-market monitoring plan actually wants to see: a declared accuracy target, a versioned test set, dated runs, and recorded decisions.
+This is also the evidence trail. Repeated related corrections should trigger a governed review of the pack or process card under the owner's change policy. The golden set and its gate records give you a declared accuracy target, a versioned test set, dated runs and recorded decisions. They may support your own work on ISO/IEC 42001, the NIST AI RMF or the EU AI Act. They do not show compliance with any of them, and this is not legal advice.
 
 ---
 

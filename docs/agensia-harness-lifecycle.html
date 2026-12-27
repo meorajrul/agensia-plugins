@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>The Agensia Harness Lifecycle · Agensia Harness 2.2.0 docs</title>
+<title>The Agensia Harness Lifecycle · Agensia Harness 2.3.0 docs</title>
 <meta name="description" content="How Agensia projects move from scope to evolve: six phases, three skills, seven harness layers, one steering loop.">
 <script>
 try { var t = localStorage.getItem('agensia-lifecycle-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -118,6 +118,9 @@ pre.source { white-space:pre-wrap; overflow-wrap:anywhere; }
 .table-wrap { overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:var(--r-sm); margin:0 0 18px; background:var(--surface); }
 .table-wrap table { margin:0; }
 table { border-collapse:separate; border-spacing:0; width:100%; font-size:14px; }
+@media (max-width:600px) { .table-wrap { max-height:none; } .table-wrap th, .table-wrap td { padding:6px 5px; font-size:12.5px; min-width:0; overflow-wrap:break-word; }
+  table.stack thead { position:absolute; left:-9999px; } table.stack tr { display:block; padding:10px 12px; border-bottom:1px solid var(--line-soft); }
+  .table-wrap table.stack td { display:block; padding:1px 0; border:0; font-size:14px; white-space:normal; } }
 th, td { text-align:left; vertical-align:top; padding:8px 12px; border-bottom:1px solid var(--line-soft); }
 th { position:sticky; top:0; z-index:2; background:var(--ink); color:var(--paper); font-size:12px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
 tbody tr:nth-child(even) td { background:color-mix(in srgb, var(--paper) 55%, var(--surface)); }
@@ -340,7 +343,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <aside class="sidebar" id="sidebar" aria-label="Page navigation">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">A</div>
-    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 2.2.0</div></div>
+    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 2.3.0</div></div>
     <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark theme" title="Toggle dark theme">&#9681;</button>
   </div>
   <input class="nav-filter" id="navFilter" type="search" placeholder="Filter sections" aria-label="Filter sections" autocomplete="off">
@@ -374,7 +377,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <div class="content">
 
 <header class="hero-card" id="top">
-  <span class="eyebrow">Agensia Harness 2.2.0 &middot; docs</span>
+  <span class="eyebrow">Agensia Harness 2.3.0 &middot; docs</span>
   <h1>From one task to a tested assistant</h1>
   <p class="lede">A Pod is an AI assistant with a specific job. Start by describing one task. Agree on the rules, try real examples and check where a person needs to step in.</p>
   <p>Use <b>research-pod</b> to understand the need, <b>spec-pod</b> to agree on requirements and <b>make-pod</b> to design and test the assistant.</p>
@@ -498,7 +501,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <h2>Pod types and typed outcomes</h2>
   <p class="sub-lede">Every outcome carries one <strong>Pod type</strong>, set with the owner at spec-pod gate R0, and the Pod is named after its main outcome's type. A Pack ships one <strong>Setup</strong> Pod and one <strong>UAT</strong> Pod alongside the work Pods. Type caps proposed authority and prescribes the artefacts each Pod must carry; it never raises an HL.</p>
   <div class="table-wrap">
-    <table>
+    <table class="stack">
       <thead><tr><th>Type</th><th>Ends with</th><th>Highest authority</th><th>When it runs</th></tr></thead>
       <tbody>
         <tr><td><strong>Knowledge</strong></td><td>A cited answer, or &ldquo;not in the sources&rdquo;</td><td>HL0 read only</td><td>Whenever someone asks; answers from approved sources and changes nothing</td></tr>
@@ -509,14 +512,15 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
         <tr><td><strong>Drafting</strong></td><td>A draft for a person to edit and approve</td><td>HL1 advises</td><td>When each request needs different content</td></tr>
         <tr><td><strong>Monitoring</strong></td><td>An alert or digest, or &ldquo;nothing to report&rdquo;</td><td>HL0 read only</td><td>On a schedule or record change; never changes records</td></tr>
         <tr><td><strong>Intake</strong></td><td>A sorted, labelled and routed request</td><td>HL1 advises</td><td>When a request arrives; unclear items go to a person</td></tr>
+        <tr><td><strong>Coordinator</strong></td><td>A request passed to the right sub-Pod</td><td>HL1 advises</td><td>When a Pack has several everyday Pods</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="figcap">Eight current Pod types; <strong>Coordinator</strong> and <strong>Assurance</strong> are reserved for later. Type ceilings: knowledge and monitoring HL0; intake, drafting and UAT HL1; workflow, decision and setup HL2.</p>
+  <p class="figcap">Nine current Pod types, including the <strong>Coordinator</strong>; <strong>Assurance</strong> is reserved for later. Type ceilings: knowledge and monitoring HL0; intake, drafting, UAT and coordinator HL1; workflow, decision and setup HL2.</p>
   <div class="grid-2" style="margin-top:16px">
     <div class="card accent"><h4>Typed requirements at R0</h4><p>Set <code>pack.pod_type</code> (a core type), <code>companions: [setup, uat]</code>, <code>main_outcome</code>, <code>pack.pods</code> and each output's <code>outcome_type</code> in <code>requirements.yaml</code>. Name each Pod after its main outcome.</p></div>
-    <div class="card accent"><h4>Lint format per type</h4><p>Each Pod's artefacts live in <code>1-requirements/pod-type-artefacts/&lt;pod-slug&gt;/</code> with the files and sections its type requires: source register and answer format for Knowledge; SOP and parameters for Decision; workflow, template and rules for Workflow; checklist, settings and prompts for Setup; scenario cards and test-set plan for UAT; and matching files for Drafting, Monitoring and Intake.</p></div>
-    <div class="card"><h4>Flagged by podkit</h4><p><code>podkit check --scope spec</code> rules PT001&ndash;PT006 flag missing type fields, role or ceiling mismatches, missing type files or format sections. A009 notes a missing user matrix and flags human access to restricted data outside the proposed ladder, unless an approved client matrix is recorded.</p></div>
+    <div class="card accent"><h4>Lint format per type</h4><p>Each Pod's artefacts live in <code>1-requirements/pod-type-artefacts/&lt;pod-slug&gt;/</code> with the files and sections its type requires: source register and answer format for Knowledge; SOP and parameters for Decision; workflow, template and rules for Workflow; checklist, settings and prompts for Setup; scenario cards and test-set plan for UAT; and matching files for Drafting, Monitoring, Intake and Coordinator. <code>podkit starter</code> creates them with fixed headings, and each type has a guide with a filled example.</p></div>
+    <div class="card"><h4>Flagged by podkit</h4><p><code>podkit check --scope spec</code> rules PT001&ndash;PT008 flag missing type fields, role or ceiling mismatches, missing type files, topics or headings, and a wrong Pod family. A009 notes a missing user matrix and flags human access to restricted data outside the proposed ladder, unless an approved client matrix is recorded.</p></div>
     <div class="card"><h4>From type to test</h4><p>Type ceilings cap proposed HL at make-pod G3. One Setup Pod and one UAT Pod serve the Pack; the UAT Pod carries a separate test set per outcome and a typed case counts as consistent only when all three runs pass. Scenario cards seed the golden set at G7.</p></div>
   </div>
   <div class="callout info"><span class="co">Synthetic access ladder</span><p>When no user matrix or permission rows are supplied, spec-pod builds a proposed eight-level access-right-to-role ladder (levels 1&ndash;8) in the user matrix: restricted information is read-only for levels 6&ndash;8 only (Head of function, Director, Superadmin), limited and logged. Confirm it with the owner and label it proposed. An approved client matrix replaces it.</p></div>
@@ -832,12 +836,14 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <section class="block" id="basis">
   <h2>Public research</h2>
   <ol class="sources">
-    <li><a href="https://openreview.net/forum?id=eONq7FdiHa" rel="noopener noreferrer" target="_blank">Agent Harness Engineering: A Survey</a><p>Background on the layers of an agent system and how to evaluate them.</p></li>
+    <li><a href="https://openreview.net/forum?id=eONq7FdiHa" rel="noopener noreferrer" target="_blank">Agent Harness Engineering: A Survey</a><p>Junjie Li and others, 2026. Source of the seven ETCLOVG layers used on this page.</p></li>
+    <li><a href="https://www.martinfowler.com/articles/harness-engineering.html" rel="noopener noreferrer" target="_blank">Harness engineering</a><p>Birgitta Böckeler, 2026. Source of guides, sensors, computational and inferential controls, and the steering loop.</p></li>
+    <li><a href="../plugins/agensia-harness/ATTRIBUTION.md">All credits</a><p>Every source and project that shaped these skills.</p></li>
   </ol>
   <p style="font-size:13.5px;color:var(--muted)">Related pages in this repository: the <a href="../plugins/agensia-harness/README.md">agensia-harness README</a> and the three skill files, <a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod</a>, <a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod</a> and <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a>.</p>
 </section>
 
-<footer class="footer">Agensia Harness 2.2.0 &middot; docs</footer>
+<footer class="footer">Agensia Harness 2.3.0 &middot; docs</footer>
 </div>
 </main>
 

@@ -1,6 +1,6 @@
 ---
 artifact: ontology-pack
-framework: p2a
+framework: agensia-harness
 ontology_id: ONT-<outcome-id>-<slug>
 serves_outcome: <n>                      # integer — the Step 1 outcome number
 outcome_title: "<exact Step 1 outcome wording>"

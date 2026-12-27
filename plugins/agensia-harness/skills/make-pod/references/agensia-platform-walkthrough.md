@@ -51,7 +51,7 @@ Inspect generated instructions before use. Compare count, names and full Operati
 
 Use a job role and appropriate sub-roles. Draft eight sections: Identity, Audience, Voice and Tone, Response Format and Depth, Authority and Boundaries, Escalation, Guardrails, and Skills. Keep domain content and procedures in ontology/Talent Operations.
 
-The P2A outcome–Talent–sub-role mapping is a design convention, not a claimed platform restriction. Verify the selected hierarchy and each saved message. Preserve traceability if the approved design uses a different mapping.
+The outcome–Talent–sub-role mapping is a design convention, not a claimed platform restriction. Verify the selected hierarchy and each saved message. Preserve traceability if the approved design uses a different mapping.
 
 ## Save, review and availability
 

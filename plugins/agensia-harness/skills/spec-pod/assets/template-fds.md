@@ -87,13 +87,13 @@ _Run podkit generate._
 _Run podkit generate._
 <!-- END GENERATED:decomposition-l1 -->
 
-*Figure 3 — Level 1 decomposition (D3): at most nine capabilities, each a future capability or workflow, with the data stores and flows between them.*
+*Figure 3 — Level 1 decomposition (D3): at most seven capabilities, each a future capability or workflow, with the data stores and flows between them.*
 
 | # | Capability | Becomes (capability / workflow) | Stories | Key requirements | Data stores |
 |---|---|---|---|---|---|
 | 1 | | | ST-### | FR-### | DR-### |
 
-If more than nine capabilities appear, merge or split the Pod before continuing.
+If more than seven capabilities appear, merge or split the Pod before continuing.
 
 ## 5. Process
 

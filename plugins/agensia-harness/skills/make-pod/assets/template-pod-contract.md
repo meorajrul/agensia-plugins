@@ -1,6 +1,6 @@
 ---
 artifact: pod-contract
-framework: p2a
+framework: agensia-harness
 version: "0.1"
 status: draft   # draft → signed at G8 ; superseded by the next signed version
 owner: <accountable process owner role>

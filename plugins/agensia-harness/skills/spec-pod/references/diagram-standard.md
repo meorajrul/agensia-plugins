@@ -25,7 +25,7 @@ Diagrams are traced artefacts, not decoration. This file lists the mandatory set
 |---|---|---|---|---|
 | D1 | Pod overview | PRD §1 | Always | Outcome, inputs, capabilities, outputs, humans in the loop, KPIs |
 | D2 | Level 0 context | FDS §3 | Always | The Pod as one process; external human roles, systems and data stores; flows labelled with IR and DR IDs |
-| D3 | Level 1 decomposition | FDS §4 | Always | At most nine capabilities (future capabilities or workflows) with data stores and flows |
+| D3 | Level 1 decomposition | FDS §4 | Always | At most seven capabilities (future capabilities or workflows) with data stores and flows |
 | D4 | As-is swimlane | FDS §5 | Per core process | Lanes are roles; pain points tagged with the CLM that supports them |
 | D5 | To-be swimlane(s) | FDS §5 | Per core process | Human, agent and system lanes; PS IDs; HC gates drawn distinctly; escalation paths; both branches of every gateway |
 | D6 | Role and authority matrix | User matrix | Always | Roles against capabilities: RACI and proposed HL; human and agent visibly distinct |
@@ -42,7 +42,7 @@ Diagrams are traced artefacts, not decoration. This file lists the mandatory set
 2. **Caption.** Directly under each figure: `*Figure n — what it shows (D#)*`, numbered per document.
 3. **Legend for swimlanes.** Human lane (ink outline) · agent lane (green fill) · system lane (grey fill) · human checkpoint (amber hexagon). Human and agent roles are never drawn the same way.
 4. **Both branches.** Every gateway shows every outgoing branch with a label. An unlabelled or missing branch is a defect (check V002).
-5. **At most nine capabilities** in D3. If you need more, the Pod is too large.
+5. **At most seven capabilities** in D3. If you need more, the Pod is too large.
 6. **One subject per diagram.** Do not mix an as-is and a to-be flow, or two processes, in one figure.
 7. **Short labels, facts in tables.** The activity table and decision tables are the controlled text; the picture helps people see it.
 8. **No private data.** Use role names, not people, and no client secrets in labels.

@@ -1,5 +1,6 @@
 interface:
-  display_name: "Understand the problem"
-  short_description: "Understand a problem and see who needs to approve the next step"
+  display_name: "Research an AI assistant"
+  short_description: "Find out what an AI assistant should help with"
+  default_prompt: "Use $research-pod to find out how an AI assistant could help us book meeting rooms."
 policy:
   allow_implicit_invocation: true

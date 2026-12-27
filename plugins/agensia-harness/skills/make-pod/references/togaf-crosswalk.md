@@ -1,6 +1,6 @@
 # TOGAF crosswalk — make-pod in enterprise-architecture terms
 
-Use this when a client, architect or consultant expects TOGAF-style deliverables, or when you need to check that a Pod design has not skipped the business-architecture work that comes before configuration. It maps the TOGAF Architecture Development Method (ADM) to make-pod gates and Agensia components. It does not make a Pod a TOGAF-certified architecture, and it adds no authority.
+Use this when a client, architect or consultant expects TOGAF-style deliverables, or when you need to check that a Pod design has not skipped the business-architecture work that comes before configuration. It maps the TOGAF Architecture Development Method (ADM) to make-pod gates and Agensia components. It does not make a Pod a TOGAF-certified architecture, and it adds no authority. TOGAF is a registered trademark of The Open Group; this project is not affiliated with or endorsed by it.
 
 ## Scale
 

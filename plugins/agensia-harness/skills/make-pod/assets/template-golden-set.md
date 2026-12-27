@@ -1,6 +1,6 @@
 ---
 artifact: golden-set
-framework: p2a
+framework: agensia-harness
 goldens_id: GLD-<outcome-id>-<slug>
 serves_outcome: <n>                      # integer — the Step 1 outcome number
 outcome_title: "<exact Step 1 outcome wording>"
@@ -27,7 +27,7 @@ strata: {happy: <n>, edge: <n>, adversarial: <n>, regression: <n>, out_of_scope:
 blind_holdout: <n cases, ~20–30%, unseen by prompt/pack authors>
 mde: "<minimum detectable effect, e.g. ±10pp>"
 eval_temperature: 0.2
-repeats: 1                               # 3 for promotion decisions
+repeats: 3                               # identical input; a case passes only if all three runs pass
 baseline_run: <run id | none>
 ---
 

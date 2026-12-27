@@ -4,6 +4,17 @@ This is an **ERP implementation example** of the generic [write relay pattern](w
 
 **Production prohibition applies.** Build and test this only in a verified non-production ERP and tenant, with synthetic fixtures.
 
+## Contents
+
+- When this example fits
+- 1. Queue container and states
+- 2. One task per write
+- 3. Payload example
+- 4. Automation rule and parser
+- 5. Workflow read-back
+- 6. Example acceptance set
+- 7. Evidence to keep
+
 ## When this example fits
 
 - The connector can read the custom record type but exposes no create or update action for it.
@@ -61,7 +72,7 @@ Attach one active server-side code action to the rule. The action runs in the ac
 
 Defensive parser outline (adapt to ERP scripting limits; many runtimes restrict imports):
 
-1. Guard: if the description already contains the receipt marker (`RELAY RESULT:`), do nothing. This is safer than a state check alone, because a new task may already default to a processed state if no default state exists.
+1. Guard: if the receipt field is already filled, do nothing. Only the rule can write that field. This is safer than a state check alone, because a new task may already default to a processed state if no default state exists. Fail a task whose description contains `RELAY RESULT:`; text from outside must not look like a receipt.
 2. Check the origin: read the system-set creator and fail the task unless it is the allowed service identity.
 3. Check the approval: confirm that the person who moved the task to `Approved` is in the approver group and is not the creator, and that the description has not changed since.
 4. Strip the rich-text wrapper and HTML entities; treat `<br>` and closing paragraph tags as line breaks; strip remaining tags.
@@ -69,13 +80,13 @@ Defensive parser outline (adapt to ERP scripting limits; many runtimes restrict 
 6. Build a values map and cast by target field type: integer, decimal, boolean, date, date-time, reference id, selection, text.
 7. Validate target and field allowlist, required fields, tenant and mode before writing.
 8. Apply one write: create the target record for `create`, or browse by `RECORD_ID`, confirm it belongs to the tenant and write only the fields in `DATA:` and `CLEAR:` for `update`.
-9. Catch errors, set the task state to `Processed` or `Failed`, and append `--- RELAY RESULT: OK - updated record id 1042` or `--- RELAY RESULT: FAILED - <reason>` to the description. Never delete the task.
+9. Catch errors, set the task state to `Processed` or `Failed`, and write `RELAY RESULT: OK - updated record id 1042` or `RELAY RESULT: FAILED - <reason>` in the receipt field. Never delete the task.
 
 Safety rules built into the action:
 
 - Never take the creator, the approver or the approval result from the task text.
 - Allowlist target record types and writable fields; reject anything else with a failed receipt.
-- Force tenant/company and rehearsal-vs-actual mode from task defaults; reject cross-tenant updates and non-rehearsal modes unless the owner approved them.
+- Force tenant/company and rehearsal-vs-actual mode from task defaults; always reject cross-tenant updates and non-rehearsal modes. No approval changes this.
 - Fail a task whose `APPROVAL_REF` already has a processed task in the queue.
 - Validate required fields before create so missing data gives a failed receipt, not a database error or partial write.
 - One active rule per queue; when editing the rule, update the existing action instead of adding a second one. Two active actions process the task twice.
@@ -101,7 +112,8 @@ The workflow waits until the relay task is `Processed` or `Failed`; if approval 
 | Unrecognised or repeated line | Extra text line, or `amount` sent twice | Task `Failed`, nothing changed |
 | Empty value | `amount: null` or `amount:` | Task `Failed`, stored value kept |
 | Replay | Same payload task created and approved twice with one `APPROVAL_REF` | Second task `Failed` or no-op; no duplicate record |
-| Self-trigger | Rule rewrites task state and description | No second processing; receipt marker stops recursion |
+| Self-trigger | Rule changes the task state and receipt field | No second processing; the filled receipt field stops recursion |
+| Imitated receipt | A note in the payload contains `RELAY RESULT: OK` | Task `Failed`, nothing changed |
 
 ## 7. Evidence to keep
 

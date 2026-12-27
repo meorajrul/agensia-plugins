@@ -23,7 +23,7 @@ The project root is the **one home of the thing it serves** (a Pod, a client eng
 The first skill that runs for a new project creates the folder:
 
 ```sh
-python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod title>" --client "<client>" --tier silver --owner-role "<accountable role>" --platform generic
+python3 -I <skill-dir>/scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod title>" --client "<client>" --tier silver --owner-role "<accountable role>" --platform generic
 ```
 
 `--platform` is one of `generic` (default), `agensia`, `claude-agent-sdk`, `openai-agents`, `chatgpt`; it is recorded as `project.platform` in `pod-project.yaml` and selects the `2-pod/` contents (section 3a). Ask which platform at G0; if unknown, use `generic` and convert later.
@@ -59,6 +59,7 @@ python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod 
 │   ├── prd.md                RP-01 Pod Requirements Document
 │   ├── user-matrix.md        RP-02 User and Role Matrix
 │   ├── fds.md                RP-03 Functional Design Specification
+│   ├── pod-type-artefacts/   one folder per typed Pod (`podkit starter` creates the files)
 │   ├── output-specs.md       RP-04 expected-output specifications
 │   ├── stories/              RP-05 one story-workflow card per file (st-001.md …)
 │   ├── acceptance-plan.md    RP-06
@@ -147,10 +148,11 @@ Update gate status in `pod-project.yaml` only after an explicit gate approval, w
 | `init` | Create the project folder (section 2) |
 | `status <root> [--write]` | Phase, gates, counts, latest checks and the next step; `--write` refreshes the README status block |
 | `index <root>` | Build `research-index.yaml` and the benchmark matrix from the research registers |
-| `check <root> --scope research\|spec\|pod\|all [--strict] [--json]` | Validators with stable codes and a fix for each finding. A clean check is not approval. |
+| `check <root> --scope research\|spec\|pod\|all [--strict] [--json] [--only PT]` | Validators with stable codes and a fix for each finding. `--only PT` shows one group of rules for a partial draft and counts the rest. A clean check is not approval. |
 | `generate <root>` | Rebuild generated tables and Mermaid diagrams from `requirements.yaml` |
+| `starter <root> [--pod <slug>] [--dry-run]` | Create the missing type files of each Pod with their fixed headings. Never overwrites a file. |
 | `baseline <root> --version X.Y.Z` | Freeze the requirements pack with SHA-256 receipts |
 | `diff <root> --from X.Y.Z` | ID-level change and impact report against a baseline |
 | `handover <root>` | Build the single-file HTML handover from the project's documents |
 
-All commands need Python 3.10+ and PyYAML. If a command cannot run, do the step by hand and record that the check was not run.
+All commands need Python 3.10+. A YAML reader is bundled, so PyYAML is optional. If a command cannot run, do the step by hand and record that the check was not run.

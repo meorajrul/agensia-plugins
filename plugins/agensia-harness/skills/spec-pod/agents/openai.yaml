@@ -1,5 +1,6 @@
 interface:
-  display_name: "Agree on the rules"
-  short_description: "Agree on the rules and see who needs to approve the next step"
+  display_name: "Write AI assistant requirements"
+  short_description: "Turn needs into rules, approvals and tests"
+  default_prompt: "Use $spec-pod to write the rules for an assistant that finds meeting rooms."
 policy:
   allow_implicit_invocation: true

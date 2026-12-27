@@ -1,4 +1,4 @@
-# P2A File Schemas & Repository Layout
+# File Schemas & Repository Layout
 
 All artifacts: UTF-8 markdown + YAML frontmatter. Frontmatter = machine contract; body = human contract. `snake_case` fields, ISO dates, IDs never reused.
 
@@ -88,7 +88,7 @@ Link chain: `capability ─contains→ process ─governed-by→ harness ─depl
 
 ```yaml
 artifact:        # capability | process-card | harness-spec | pod-spec | ontology-pack | golden-set | data-object | system
-framework: p2a
+framework: agensia-harness
 version: "1.0"
 status: draft    # draft | reviewed | active | deprecated | superseded | retired
 owner:           # accountable role, not a person's name
@@ -117,7 +117,7 @@ The Pod Deployment handoff records target/actors, knowledge, connectors, configu
 
 The golden-set Scorecard also includes a **Framework verification evidence** table linking each framework item/requirement to case IDs, instruction coverage, observed behavior, artifact/citation/state evidence and control IDs. Keep blind cases ID-only and unobserved results `not run`. This adds evidence detail without changing existing metric thresholds or verdicts.
 
-## Runtime trace records (P2A execution trace triad)
+## Runtime trace records (execution trace triad)
 
 ```yaml
 # work-request

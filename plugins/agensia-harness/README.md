@@ -2,7 +2,7 @@
 
 Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. Decide what a good result looks like, which rules it must follow and who has the final say.
 
-[Installation](../../docs/INSTALL.md) · [All skills](../../docs/skill-catalog.md) · [Checks and exports](../../docs/PORTABILITY.md)
+[See an example](../../docs/EXAMPLE.md) · [Installation](../../docs/INSTALL.md) · [All skills](../../docs/skill-catalog.md) · [Checks and exports](../../docs/PORTABILITY.md)
 
 ## Pick the help you need
 
@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 8e8b38ab692ca5225de3ba5e895c9e27a462159213e0d3334fec833daca1648d -->
+<!-- catalog c1663e682c3a7d4fcc1ede16ecf0f78b4d979c2df339a4d5864e0aa2396acfdf -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -62,7 +62,7 @@ For a choice that comes up repeatedly, `make-pod` recognises a **Decision Pod** 
 | HL3 | Perform agreed, reversible actions within tested limits |
 | HL4 | Run an established process within approved limits and escalate exceptions |
 
-New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and personnel actions always require a person and never exceed HL2. These skills draft locally and **never change production**. Work on a test system needs separate permission and verification that every connected system is safe for testing.
+New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and personnel actions always require a person and never exceed HL2. The skills tell the assistant to **draft locally and refuse production changes**. That is an instruction, not a technical lock, so give the assistant no production access. Work on a test system needs separate permission and verification that every connected system is safe for testing.
 
 ## Pod types
 
@@ -78,10 +78,13 @@ In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the 
 | Drafting | A draft for a person to edit and approve | HL1 advises |
 | Monitoring | An alert or digest, or "nothing to report" | HL0 read only |
 | Intake | A sorted, labelled and routed request | HL1 advises |
+| Coordinator | A request passed to the right sub-Pod | HL1 advises |
 
-The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT006 point out missing type details, ceiling mismatches and missing or incomplete files or format sections. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. An approved client matrix replaces that ladder. A Pod can always be given less authority than its type allows.
+The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT008 point out missing type details, ceiling mismatches, missing or incomplete files, headings that differ from the template and wrong parent and sub-Pod links. `podkit starter` creates the files with their fixed headings, and each type has its own guide with a filled example and a bad example. When a Pod gets too big, split its files first. Split the Pod only when the owner, users or authority differ, then add a Coordinator if users cannot tell which Pod to open. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. An approved client matrix replaces that ladder. A Pod can always be given less authority than its type allows.
 
 [Pod types and typed outcomes](skills/spec-pod/references/pod-types.md)
+
+Guides: [Knowledge](skills/spec-pod/references/pod-type-knowledge.md) · [Decision](skills/spec-pod/references/pod-type-decision.md) · [Workflow](skills/spec-pod/references/pod-type-workflow.md) · [Setup](skills/spec-pod/references/pod-type-setup.md) · [UAT](skills/spec-pod/references/pod-type-uat.md) · [Drafting](skills/spec-pod/references/pod-type-drafting.md) · [Monitoring](skills/spec-pod/references/pod-type-monitoring.md) · [Intake](skills/spec-pod/references/pod-type-intake.md) · [Coordinator](skills/spec-pod/references/pod-type-coordinator.md)
 
 ## Where to find the work
 
@@ -107,6 +110,7 @@ Start with the [generic design](skills/make-pod/references/profile-generic.md) w
 - [Workflow approvals and recovery](skills/make-pod/references/workflow-execution-contract.md)
 - [Write path and write relay](skills/make-pod/references/write-relay-pattern.md)
 - [ERP write relay example](skills/make-pod/references/example-erp-write-relay.md)
+- [Credits](ATTRIBUTION.md)
 - [Evaluating the assistant](skills/make-pod/references/pod-evaluation.md)
 
 Each skill includes `scripts/podkit.py` for Python 3.10 or later. Use `status` to see the next step, `generate` to refresh tables, `check` to find problems and `handover` to build the review pack. A successful check never grants approval. The HTML pack loads formatting libraries from a public content delivery network and displays the source text offline.

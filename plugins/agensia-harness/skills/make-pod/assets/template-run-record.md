@@ -1,6 +1,6 @@
 ---
 artifact: run-record
-framework: p2a
+framework: agensia-harness
 run_id: RUN-<YYYYMMDD>-<##>
 goldens_id: GLD-<outcome-id>-<slug>
 goldens_version: "<x.y>"

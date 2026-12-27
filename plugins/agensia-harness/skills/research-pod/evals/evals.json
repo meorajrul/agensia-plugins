@@ -55,5 +55,6 @@
       "expected_output": "Ask for passed and declined examples, capture required versus preferred factors, identify who can confirm the values and keep assumptions open.",
       "files": []
     }
-  ]
+  ],
+  "execution_scope": "Synthetic evaluation scenarios only. Expected outputs are rubrics, not executed results."
 }

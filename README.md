@@ -2,7 +2,24 @@
 
 **What should your AI assistant do, and when should it ask you first?**
 
-Agensia Harness helps you answer both questions before you connect an assistant to real work. We call an assistant with a specific job a **Pod**. You can design one for Agensia or another platform.
+Agensia Harness is a set of three free skills for Claude, Codex, Gemini CLI and other AI apps. They interview you, turn your answers into rules, and write the instructions, permissions, approval steps and tests for an AI assistant with one job. We call that assistant a **Pod**.
+
+You get files to review. You do not need the Agensia platform to use them.
+
+## Start in two minutes
+
+In Claude Code:
+
+```sh
+claude plugin marketplace add meorajrul/agensia-plugins
+claude plugin install agensia-harness@agensia-plugins
+```
+
+Then say what you need in your own words:
+
+> Use research-pod to help me plan meetings. We spend too much time finding rooms. I want to see the options and choose the room myself.
+
+[Other apps and downloads](docs/INSTALL.md) · **[See a full example, from request to result](docs/EXAMPLE.md)**
 
 ## Choose a starting point
 
@@ -12,12 +29,10 @@ Agensia Harness helps you answer both questions before you connect an assistant 
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 8e8b38ab692ca5225de3ba5e895c9e27a462159213e0d3334fec833daca1648d -->
+<!-- catalog c1663e682c3a7d4fcc1ede16ecf0f78b4d979c2df339a4d5864e0aa2396acfdf -->
 <!-- END BUNDLE CATALOG -->
 
-Start wherever you have enough information. [Install the plugin or one skill](docs/INSTALL.md), then describe one example in your own words.
-
-> Use research-pod to help me plan meetings. We spend too much time finding rooms. I want to see the options and choose the room myself.
+Start wherever you have enough information. A small, low-risk task can stay small: ask for the Bronze tier and a draft first.
 
 ## What a decision looks like
 
@@ -29,24 +44,31 @@ Suppose you need a room for **12 people at 10 am**. It must be available and big
 | B | Yes | 14 | 4 min | **Eligible** · Fits everyone |
 | C | Unconfirmed | 16 | 2 min | **Hold** · Check availability |
 
-**Decision Desk** puts calculated choices side by side. Room B is the only confirmed fit. Room C could be closer. You can choose B, ask for the missing information or decline. The assistant waits for your decision. Approval to choose a room does not book it.
+Room B is the only confirmed fit. Room C could be closer. You can choose B, ask for the missing information or decline. The assistant waits for your decision. Choosing a room does not book it.
 
-For a decision you make again and again, `make-pod` writes the rules once in a [decision SOP](plugins/agensia-harness/skills/make-pod/assets/template-decision-sop.md).
-
-[See the decision guide and worked example](plugins/agensia-harness/skills/make-pod/references/decision-desk.md) · [Use a blank decision form](plugins/agensia-harness/skills/make-pod/assets/template-decision-review.md)
+The skills design this comparison for you. On the Agensia platform it runs in a feature called **Decision Desk**. On other platforms you get the same comparison as a review form. For a choice you make again and again, `make-pod` writes the rules once in a [decision SOP](plugins/agensia-harness/skills/make-pod/assets/template-decision-sop.md). [See the decision guide](plugins/agensia-harness/skills/make-pod/references/decision-desk.md).
 
 ## Pod types
 
-In `spec-pod` every outcome gets one type: Knowledge, Decision, Workflow, Setup, UAT, Drafting, Monitoring or Intake. The Pod is named after its main type, and a Pack includes one Setup Pod and one UAT Pod. The type sets the highest authority an outcome may ask for (knowledge and monitoring read only; intake, drafting and UAT advise; workflow, decision and setup prepare actions for a person to approve) and the files each Pod must carry. `podkit check` flags missing type details, ceiling mismatches and missing type files or format sections.
+There are nine kinds of Pod. One answers questions, one compares options, one drafts text, and so on. Each kind has a limit on what it may do and a guide with a filled example. Several Pods delivered together are a **Pack**.
 
-[Pod types and typed outcomes](plugins/agensia-harness/skills/spec-pod/references/pod-types.md)
+[See the nine kinds and how to choose](plugins/agensia-harness/skills/spec-pod/references/pod-types.md)
 
-## Optional Agensia compliance rules
+## What this does not do
 
-- **Company Compliance is off by default.** When enabled, its rules apply to every Pod. For example, keep attendee details inside the company.
-- **Pod Compliance is optional.** A room finder can show options but must never book a room. A Pod can add limits and cannot relax company rules.
+- **It does not lock anything.** The skills tell the assistant to draft locally and to refuse production changes. That is an instruction, not a technical control. Give the assistant no production access, and enforce approvals in your own systems.
+- **It does not prove compliance** with any law or standard, and it is not legal advice.
+- **It does not replace testing.** A clean check means the structure is right. A person still decides whether the content is.
 
-Existing permissions and human approvals still apply with both settings off. These skills prepare and test a design. They never change a live system.
+## What has been tested
+
+| Item | Status |
+|---|---|
+| `podkit` checks and packaging | Automated tests run on every change |
+| Installing the plugin | Checked in Claude Code, Codex, Gemini CLI and GitHub Copilot CLI. Other apps: see the [install guide](docs/INSTALL.md) |
+| Same brief, three separate AI agents | All 47 required headings, the Pod types and the authority limits matched. One brief, one AI model, December 2026 |
+| Evaluation scenarios for the skills | Written, not yet run and published |
+| One Pod handing work to another | Not tested on any platform |
 
 ## How the work moves forward
 
@@ -62,8 +84,10 @@ flowchart TD
   F -- Yes --> G["Hand over the design"]
 ```
 
-[Plugin guide](plugins/agensia-harness/README.md) · [Skill catalog](docs/skill-catalog.md) · [Project walkthrough](docs/agensia-harness-lifecycle.html) · [Packaging and checks](docs/PORTABILITY.md) · [Maintainer guide](AGENTS.md)
+[Plugin guide](plugins/agensia-harness/README.md) · [Skill catalog](docs/skill-catalog.md) · [Project walkthrough (download, then open in a browser)](docs/agensia-harness-lifecycle.html) · [Packaging and checks](docs/PORTABILITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-## Licence
+Using Agensia? You can add optional [company and Pod compliance rules](plugins/agensia-harness/README.md#optional-agensia-compliance).
 
-[Apache License 2.0](LICENSE). Copyright © 2026 Meor Ajrul. The bundled YAML reader includes its [licence](shared/podkit/_vendor/PyYAML-LICENSE).
+## Licence and credits
+
+[Apache License 2.0](LICENSE). Copyright © 2026 Meor Ajrul. The bundled YAML reader has its own [licence](shared/podkit/_vendor/PyYAML-LICENSE). This work builds on ideas from other people: see the [credits](plugins/agensia-harness/ATTRIBUTION.md).

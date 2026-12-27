@@ -15,6 +15,7 @@ Use all three skills together or install just the one you need. Choose the app y
 | Gemini CLI | `gemini skills install` | Local-path extension install |
 | GitHub Copilot CLI / VS Code | Plugin marketplace | Copy skills to `.agents/skills/` |
 | Cursor, Windsurf, Amp, OpenCode, Goose, Antigravity | Copy skills to `.agents/skills/` | Host-specific plugin import (check your host's current docs) |
+| Hermes | `hermes plugins install` | Copy the skill folders |
 | Kiro | Copy skills to `.kiro/skills/` | Import a skill folder from GitHub |
 
 Install each skill in only one location per host. Hosts that read both `.claude/skills/` and `.agents/skills/` list duplicates if the skill is in both; remove older copies before reinstalling.
@@ -23,7 +24,7 @@ Host commands and paths change. Where this page says "check your host's current 
 
 ## Downloads
 
-If a [GitHub release](https://github.com/meorajrul/agensia-plugins/releases) matches the version you want, use its attached packages. Otherwise, from the source folder with Python 3.10 or later, run the command for your app. On Windows use `py -3` in place of `python3`.
+If a [GitHub release](https://github.com/meorajrul/agensia-plugins/releases) lists the version you want, download its packages. If the page is empty, build them: from the source folder with Python 3.10 or later, run the command for your app. On Windows use `py -3` in place of `python3`.
 
 ```sh
 # Three individual skills
@@ -75,9 +76,14 @@ Build the Claude plugin ZIP from a checkout with `python3 scripts/skill_bundle.p
 
 ```sh
 codex plugin marketplace add meorajrul/agensia-plugins
+codex plugin add agensia-harness@agensia-plugins
 ```
 
-Then install `agensia-harness` from the Plugins Directory in the ChatGPT desktop app or from `/plugins` in Codex (check your host's current docs for the exact install step). Restart Codex if skills do not appear. Upgrade with `codex plugin marketplace upgrade`.
+You can also install it from `/plugins` in Codex or the Plugins Directory in the ChatGPT desktop app. Restart Codex if skills do not appear.
+
+**Name the skill in your request**, for example "Use make-pod to…". Codex CLI 0.176 and later shows the model skill names only, so a request that does not name the skill may not find it. To let Codex match descriptions too, set `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml` and restart.
+
+ Upgrade with `codex plugin marketplace upgrade`.
 
 Without the plugin, copy the three skill folders to `<project>/.agents/skills/` or `~/.agents/skills/`.
 
@@ -123,7 +129,15 @@ Cursor also loads root Agent Plugins manifests, and Antigravity has a plugin imp
 
 ## Kiro
 
-Copy the skill folders to `<project>/.kiro/skills/` or `~/.kiro/skills/`, or use Agent Steering & Skills → + → Import a skill with the GitHub URL of one skill subfolder (not the repository root). Kiro does not read `.agents/skills/`.
+Copy the skill folders to `<project>/.kiro/skills/` or `~/.kiro/skills/`, or use Agent Steering & Skills → + → Import a skill with the GitHub URL of one skill subfolder (not the repository root). Kiro CLI 3.7.1 and later also reads `.agents/skills/`; its docs do not say this for the IDE.
+
+## Hermes
+
+```sh
+hermes plugins install meorajrul/agensia-plugins --enable
+```
+
+Restart Hermes, then ask for a skill by its full name, such as `agensia-plugins:make-pod`. Hermes 0.19 does not list plugin skills by itself.
 
 ## Manual installation
 
@@ -140,4 +154,4 @@ Ask for a local draft with a missing owner or source. The skill should keep miss
 
 ## Production boundary
 
-The skills never create or push changes to production, on the target platform (Agensia or any other) or in any downstream system, including through connectors and delegated agents. Platform operations need separate authorisation and verified non-production targets; unknown or mixed targets block dependent operations. Installing a skill grants no credentials or platform permissions.
+The skills tell the assistant never to create or push changes to production, on the target platform (Agensia or any other) or in any downstream system, including through connectors and delegated agents. This is an instruction, not a technical lock: give the assistant no production access. Platform operations need separate authorisation and verified non-production targets; unknown or mixed targets block dependent operations. Installing a skill grants no credentials or platform permissions.
