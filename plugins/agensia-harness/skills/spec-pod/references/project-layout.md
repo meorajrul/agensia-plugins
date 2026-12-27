@@ -23,7 +23,7 @@ The project root is the **one home of the thing it serves** (a Pod, a client eng
 The first skill that runs for a new project creates the folder:
 
 ```sh
-python3 -I scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod title>" --client "<client>" --tier silver --owner-role "<accountable role>" --platform generic
+python3 -I <skill-dir>/scripts/podkit.py init <project-root> --key <pod-slug> --title "<Pod title>" --client "<client>" --tier silver --owner-role "<accountable role>" --platform generic
 ```
 
 `--platform` is one of `generic` (default), `agensia`, `claude-agent-sdk`, `openai-agents`, `chatgpt`; it is recorded as `project.platform` in `pod-project.yaml` and selects the `2-pod/` contents (section 3a). Ask which platform at G0; if unknown, use `generic` and convert later.

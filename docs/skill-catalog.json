@@ -3,30 +3,30 @@
     "plugin": "agensia-harness",
     "name": "research-pod",
     "path": "plugins/agensia-harness/skills/research-pod/SKILL.md",
-    "description": "Use interviews, notes and approved research to find out what an AI assistant (Pod) should help with. Use for discovery, scoping, comparing approaches or reviewing meeting transcripts. Ask the owner to confirm findings before writing requirements.",
+    "description": "Finds out what an AI agent or assistant (a “Pod”) should help with, using interviews, notes and approved research. Use when someone has a problem or an idea for an AI agent and needs discovery, scoping, a comparison of approaches, or a review of discovery meeting transcripts. The owner confirms the findings before requirements start. Not for general web research or ordinary meeting minutes.",
     "task": "Understand a problem",
     "result": "A summary of the evidence, open questions and possible approaches",
-    "sha256": "338486fc79afc0654c22bf25a0932977eb9cb076f4ee08fea12bdbbe554baaa2",
+    "sha256": "0d7e6a8dcf1c019ac770b1e7e88af9aa9ed8039cff39f6be036813770585cc59",
     "shared_scripts_sha256": null
   },
   {
     "plugin": "agensia-harness",
     "name": "spec-pod",
     "path": "plugins/agensia-harness/skills/spec-pod/SKILL.md",
-    "description": "Turn confirmed needs into testable requirements for an AI assistant (Pod). Use for a PRD, functional design, roles, decision criteria, acceptance tests, sign-off or changes to an agreed plan.",
+    "description": "Turns confirmed needs into testable requirements for an AI agent or assistant (a “Pod”): PRD, functional design, Pod types, roles, decision criteria, acceptance tests, sign-off and later change requests. Use when someone needs requirements, a specification or an approval matrix for an AI agent. Not for early discovery (use research-pod) or for designing the agent itself (use make-pod).",
     "task": "Agree on the rules",
     "result": "A list of requirements, who approves each choice and how to test it",
-    "sha256": "cd6eee2f43a2ab93eeafa603dc9e2f2d19bbd2a275b4c11ff2a1f8415b1c8bb1",
+    "sha256": "3940e7990f2a3c39a12a3f45f97bcd1cd88d41c6ecbbabfb52def162ac243d66",
     "shared_scripts_sha256": null
   },
   {
     "plugin": "agensia-harness",
     "name": "make-pod",
     "path": "plugins/agensia-harness/skills/make-pod/SKILL.md",
-    "description": "Design or review an AI assistant (Pod), whatever platform it will run on. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Drafts locally and refuses production changes.",
+    "description": "Designs or reviews an AI agent, assistant, chatbot or custom GPT with one job (a “Pod”): instructions, knowledge, permissions, human approvals, workflows, decision SOPs, Decision Desk comparisons and tests. Use when someone wants to build, specify, review or audit an AI agent, or automate a process with one. Not for early discovery (use research-pod), requirement documents (use spec-pod) or Kubernetes pods. Drafts locally and refuses production changes.",
     "task": "Design or review an assistant",
     "result": "Instructions, permissions, approval steps and test cases",
-    "sha256": "073d243b06cce0f3c24a70621fb15fbf8cf1e1ebe7ebe819bb259ecf017020c0",
+    "sha256": "eacbd795cb3457d9d896517156a3d62616e465352f9d491e31312d56cafeeec3",
     "shared_scripts_sha256": null
   }
 ]

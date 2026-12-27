@@ -4,6 +4,17 @@ This is an **ERP implementation example** of the generic [write relay pattern](w
 
 **Production prohibition applies.** Build and test this only in a verified non-production ERP and tenant, with synthetic fixtures.
 
+## Contents
+
+- When this example fits
+- 1. Queue container and states
+- 2. One task per write
+- 3. Payload example
+- 4. Automation rule and parser
+- 5. Workflow read-back
+- 6. Example acceptance set
+- 7. Evidence to keep
+
 ## When this example fits
 
 - The connector can read the custom record type but exposes no create or update action for it.

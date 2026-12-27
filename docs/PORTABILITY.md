@@ -12,7 +12,7 @@ Keep the complete selected skill folder, including references, assets and evalua
 | Gemini CLI | `gemini skills install … --path plugins/agensia-harness/skills`, or a local-path extension (`gemini-extension.json`) |
 | Agent Skills or project skill discovery | Import each chosen folder under `plugins/agensia-harness/skills/` |
 | Agent Plugins v1 | Import the complete child plugin export |
-| Hermes native registration | Use the collection adapter with a supported host |
+| Hermes native registration | `hermes plugins install meorajrul/agensia-plugins --enable`; see the install guide |
 | Plain chat | Supply the skill and relevant bundled references as context |
 
 Each skill also bundles `scripts/podkit.py` (Python 3.10+; PyYAML is bundled as a fallback in `scripts/_vendor`), a shared reference and a handover template, copied from `shared/podkit/` by `scripts/sync_podkit.py`. Run it from your workspace as `python3 -I <skill-dir>/scripts/podkit.py <command> <project-root>`. Without a shell, do the step by hand and record that the check was not run.
