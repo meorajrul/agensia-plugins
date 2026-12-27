@@ -132,6 +132,8 @@ A Pod that owns outcomes of more than one type needs the files of each type.
 | PT006 | A required topic is missing, empty, denied ("no trigger") or a placeholder anywhere in the Pod's files | Error |
 | PT007 | A file does not follow its template: a heading is missing, empty or out of order, or a starter hint, `TODO`, `TBD` or `<placeholder>` is left | Warning; blocks `--strict` at R3 |
 
+**Older files.** A file with none of the template headings gets information, not a warning, when the Pod's files cover every topic of the type (PT006) and nothing is left to fill in. It does not block `--strict`. A file that uses some of the headings must use all of them.
+
 Use level-2 headings (`## Trigger`). Numbering such as `## 2. Trigger` is accepted, and so are extra headings and extra files. If a client needs other headings, waive PT007 for that Pod with a reason and an approver. These rules check structure, not whether the content is right: a person still reviews it at R2.
 
 ## 5. Type ceilings and authority (PT004)

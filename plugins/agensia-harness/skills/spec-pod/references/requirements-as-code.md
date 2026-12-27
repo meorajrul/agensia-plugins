@@ -236,7 +236,7 @@ Active when the pack declares `pack.pod_type`, `pack.companions`, `pack.main_out
 | PT004 | A Pod `hl_cap` exceeds its type ceiling, or an agent's `autonomy` exceeds its Pod cap | Keep `hl_cap` at or below the main type ceiling (lower is allowed); lower autonomy |
 | PT005 | Required files for a Pod's type are missing from `1-requirements/pod-type-artefacts/<pod-slug>/` | Run `podkit starter`, then fill the files with the guide for that type (`references/pod-type-<type>.md`) |
 | PT006 | A required format section is missing, empty or a placeholder | Add the named sections with content to the Pod's type files |
-| PT007 | Warning: a type file does not follow its template (heading missing, empty or out of order, a starter hint, `TODO`, `TBD`, `<placeholder>` or `[NEEDS CLARIFICATION]` left). Information: a type file has more than 500 lines | Use the fixed headings in order, each with content. Split long files by topic |
+| PT007 | Warning: a type file does not follow its template (heading missing, empty or out of order, a starter hint, `TODO`, `TBD`, `<placeholder>` or `[NEEDS CLARIFICATION]` left). Information: a type file has more than 500 lines, or it was written before the templates (none of the headings, but every topic is covered and nothing is left to fill in) | Use the fixed headings in order, each with content. Split long files by topic. Move an older file to the headings when you next change it |
 | PT008 | The Pod family is wrong: the parent is not a Coordinator, more than one Coordinator or fewer than two sub-Pods, a Setup, UAT or Coordinator Pod has a parent, or the Coordinator owns other outcomes, shares an agent role, holds more than R or performs a write step | Follow `references/pod-types.md` section 8 |
 
 ### Visual (V)

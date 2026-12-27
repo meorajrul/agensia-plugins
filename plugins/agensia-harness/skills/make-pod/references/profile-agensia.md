@@ -71,6 +71,13 @@ G3 (authority) is the harness-level decision. G8 is the final gate: it releases 
 
 Use these to check the design before non-production configuration; they do not predict an exact platform score.
 
+**Seen in the Workflow editor (preprod, 27 December 2026; check again on your version):**
+
+- Editing a task can attach Pods to it again. After each edit, reopen every task and remove Pods you did not choose.
+- Text in angle brackets can be cut when a task is saved. In task text, write placeholders in square brackets, such as `[record id]`, and compare the saved text with your draft.
+- Long payloads are cut off on the confirmation card. Check the full text in the target system before approval.
+- A waiting run sometimes ignored the first reply after the page was reloaded. Check that the run moved on.
+
 1. **Promise-to-source check (Steps 1–2).** List every promise in each outcome: output format, chart, audience, criterion, standard. Each one needs at least one source in an ontology group that defines it. An uncovered promise is a completeness gap; do not predict an exact platform score. Either add the source or cut the promise.
 2. **Outcome form (Step 1).** Each outcome names the user, the task or decision, what it does not do, and exactly one output. It does not overlap another outcome, and it is not already covered by a Pod in Browse (Uniqueness).
 3. **Ontology group text (Step 2).** Each group answers "What do these sources help determine?" in one or two sentences tied to one outcome.

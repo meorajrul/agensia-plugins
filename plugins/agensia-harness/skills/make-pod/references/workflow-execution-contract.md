@@ -65,7 +65,11 @@ Budget: [maximum tool calls and the keyed query to use first — connector-readi
 
 Read before every human question. Use one write per action task followed by a read-back task. Connector action consent and substantive human decisions are distinct; do not insert duplicate case approvals around the same write. Put shared constraints in the Workflow description/procedure. Never embed if/then branching scripts or repeated HOLD walls inside tasks. Define preconditions and supported native gates; text cannot enforce stopping.
 
-Declare each task's output form and verify it survives save (section 4). A task that should answer in chat uses a text/analysis kind and states its format; `document_template_output` is used only with a bound template version, because a document task with no template can fail at runtime instead of returning text. For connector-reading analysis tasks, cap tool calls, query by stable key first and fail with an explicit error when the budget is exhausted or access is denied; never turn a failed or truncated read into an empty result or a no-match answer.
+Declare each task's output form and verify it survives save (section 4). A task that should answer in chat uses a text/analysis kind and states its format; `document_template_output` is used only with a bound template version, because a document task with no template can fail at runtime instead of returning text. For connector-reading analysis tasks, cap tool calls, query by stable key first and fail with an explicit error when the budget is exhausted or access is denied; never turn a failed or truncated read into an empty result or a no-match answer. Give the three results fixed words, for example `FOUND`, `NO RECORD FOUND` and `READ FAILED`, and let later tasks act only on those words. Put a check that needs its own read, such as "does this record already exist?", in its own read task before the write task.
+
+For a human choice, list the exact replies that count and include an explicit way to refuse a named option, such as `reject 2`. Save the refused option and the full reason, word for word. Any other reply, such as "ok" or "go ahead", is not a choice: ask again. Create no write while a question to the person is still open.
+
+A reply can be lost when a waiting run is reopened. After each reply, check that the run moved on. Sending the same reply again must be safe.
 
 ## 3. Prove the read path before expanding configuration
 

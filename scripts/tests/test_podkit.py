@@ -829,6 +829,21 @@ class PodGuideTests(Base):
         (path.parent / 'glossary.md').write_text('# Glossary\n\n## Terms\n\nPO: purchase order\n', encoding='utf-8')
         self.assertIn('warning', [f['severity'] for f in self.codes(root, 'spec')[1]['PT007']])
 
+    def test_pt007_older_layout_is_information_only_when_topics_are_covered(self):
+        root = self.family()
+        path = root / '1-requirements/pod-type-artefacts/workflow-pod/workflow-01-quotation-comparison.md'
+        good = path.read_text(encoding='utf-8')
+        labels = re.sub(r'^## (.*)$', r'**\1:**', good, flags=re.M)
+
+        def severity(text):
+            path.write_text(text, encoding='utf-8')
+            return {f['severity'] for f in self.codes(root, 'spec')[1].get('PT007', [])}
+        self.assertEqual(severity(labels), {'info'})
+        self.assertEqual(self.codes(root, 'spec', strict=True)[0], 0)
+        for bad in (labels + '\nTODO: add the owner\n', labels + '\n<owner name>\n', labels.replace('**Trigger:**', '## Trigger')):
+            self.assertIn('warning', severity(bad))
+        self.assertIn('warning', severity('# Quotation comparison\n\nWe compare quotations.\n'))
+
     def test_pt008_family_rules(self):
         def second(d, p):
             d['outputs'].append(dict(d['outputs'][-1], id='OUT-30', outcome_type='coordinator', pod='Second'))
