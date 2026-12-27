@@ -622,10 +622,12 @@ class PodTypeTests(Base):
                 'Steps:\n1. Collect the invoice\n\nFinish line: amounts match\n')
         self.assertEqual(self.workflow_findings(bold), '')
 
-    def restricted(self, root, rights, level=None, **pack):
+    DUTY = {'duty_reason': 'Checks fitness notes before a return to work', 'approved_by': 'ROLE-001', 'expires': '2099-01-01'}
+
+    def restricted(self, root, rights, level=None, duty=None, **pack):
         def change(d):
             d['pack'].update(pack)
-            d['permissions'] = [{'role': 'ROLE-004', 'object': 'DR-001', 'rights': rights, 'enforced_by': 'scoped permission'}]
+            d['permissions'] = [dict({'role': 'ROLE-004', 'object': 'DR-001', 'rights': rights, 'enforced_by': 'scoped permission'}, **(duty or {}))]
             for r in d['roles']:
                 if r['id'] == 'ROLE-004':
                     r.pop('access_level', None)
@@ -636,22 +638,39 @@ class PodTypeTests(Base):
                     q['pii_class'] = 'restricted'
         return [f['severity'] for f in self.edit(root, change)[1].get('A009', [])]
 
-    def test_a009_restricted_data(self):
-        for rights, level, expected in (('R', 6, []), ('R (limited, logged)', 6, []), ('R', 3, ['error']), ('CRU', 7, ['error']), ('-', 3, []), ('-', None, []), ('none', 2, []),
-                                        ('No access', 2, []), ('R', 9, ['error']), ('R', 'x', ['error'])):
-            with self.subTest(rights=rights, level=level):
-                self.assertEqual(self.restricted(self.project(), rights, level), expected)
+    def test_a009_restricted_data_is_closed_at_every_level(self):
+        for level in (1, 3, 6, 7, 8, None):
+            with self.subTest(level=level):
+                self.assertEqual(self.restricted(self.typed_project(), 'R', level), ['error'])
+                self.assertEqual(self.restricted(self.typed_project(), 'R', level, self.DUTY), [])
+                self.assertEqual(self.restricted(self.typed_project(), 'R (logged)', level, self.DUTY), [])
+                self.assertEqual(self.restricted(self.typed_project(), '-', level), [])
 
-    def test_a009_missing_level(self):
-        self.assertEqual(self.restricted(self.typed_project(), 'CRUD'), ['error'])
+    def test_a009_job_need_must_be_complete(self):
+        for change in ({'duty_reason': ''}, {'duty_reason': 'TBD'}, {'duty_reason': '<why>'}, {'approved_by': None}, {'approved_by': 'ROLE-002'}, {'approved_by': 'ROLE-004'},
+                       {'expires': None}, {'expires': 'next year'}, {'expires': '2020-01-01'}):
+            with self.subTest(change):
+                self.assertEqual(self.restricted(self.typed_project(), 'R', 7, dict(self.DUTY, **change)), ['error'])
+        for rights in ('CRU', 'RA', 'X'):
+            self.assertEqual(self.restricted(self.typed_project(), rights, 8, self.DUTY), ['error'])
+        self.assertEqual(self.restricted(self.project(), 'R', None, {'duty_reason': 'x'}), ['error'])  # started, so it must be complete
+
+    def test_a009_older_projects_and_bad_levels(self):
         self.assertEqual(self.restricted(self.project(), 'CRUD'), ['info'])  # project predates Pod types and the ladder
+        self.assertEqual(self.restricted(self.typed_project(), '-', 9), ['error'])
 
-    def test_a009_approved_client_matrix_replaces_the_ladder(self):
+    def test_a009_approved_client_matrix_replaces_the_default(self):
         good = {'status': 'approved', 'source': 'SRC-DOC-004', 'approved_by': 'ROLE-001'}
         self.assertEqual(self.restricted(self.typed_project(), 'RU', 2, access_matrix=good), [])
         for bad in (dict(good, status='draft'), dict(good, source=''), dict(good, approved_by='ROLE-002'), 'approved'):
             with self.subTest(bad=bad):
                 self.assertEqual(self.restricted(self.typed_project(), 'RU', 2, access_matrix=bad), ['error', 'error'])
+
+    def test_a009_ladder_shows_no_restricted_access(self):
+        self.assertTrue(all(row[-1] == '-' for row in pk.SYNTHETIC_ACCESS_LADDER))
+        doc = (SKILLS / 'spec-pod/references/swimlanes-and-role-matrices.md').read_text(encoding='utf-8')
+        for row in pk.SYNTHETIC_ACCESS_LADDER:
+            self.assertIn('| %s |' % ' | '.join(row), doc)
 
     def test_a009_missing_rows_do_not_block_a_strict_check(self):
         root = self.project()
@@ -840,6 +859,102 @@ class PodGuideTests(Base):
         self.assertIn('hl_cap HL2 is above', self.pt(self.family(lambda d, p: p['coordinator'].update(hl_cap='HL2')), 'PT004'))
         self.assertIn('no Coordinator Pod', self.pt(self.family(lambda d, p: p['coordinator'].update(pod_type='intake')), 'PT008'))
         self.assertEqual(self.pt(self.family(lambda d, p: d['permissions'].append({'role': coord, 'object': 'DR-001', 'rights': 'R', 'enforced_by': 'scope'})), 'PT008'), '')
+
+
+class LiteTests(Base):
+    GUIDE = SKILLS / 'make-pod/references/lite-path.md'
+
+    def lite(self, l1='open', l2='open', run_with='not run', page=None, tests=None):
+        """The guide's own filled example as a project."""
+        root = self.tmp / ('lite%d' % len(list(self.tmp.iterdir())))
+        self.assertEqual(run('init', root, '--lite', '--key', 'guide', '--title', 'Office guide helper')[0], 0)
+        docs = dict(re.findall(r'### Example: `([^`]+)`\n\n```markdown\n(.*?)```', self.GUIDE.read_text(encoding='utf-8'), re.S))
+        texts = {'lite-pod.md': docs['lite-pod.md'], 'lite-tests.md': docs['lite-tests.md'].replace('| not run | not run | not run |', '| %s | %s | %s |' % ((run_with,) * 3))}
+        if run_with != 'not run':
+            texts['lite-tests.md'] = texts['lite-tests.md'].replace('model: not run', 'model: example-1').replace('tested_on: not run', 'tested_on: 2027-01-12')
+        for name, edits in (('lite-pod.md', page), ('lite-tests.md', tests)):
+            for old, new in (edits or {}).items():
+                self.assertIn(old, texts[name])
+                texts[name] = texts[name].replace(old, new, 1)
+            (root / name).write_text(texts[name], encoding='utf-8')
+        man = root / 'pod-project.yaml'
+        man.write_text(re.sub(r'  L2: open.*', '  L2: ' + l2, re.sub(r'  L1: open.*', '  L1: ' + l1, man.read_text(encoding='utf-8'))), encoding='utf-8')
+        return root
+
+    def found(self, root, strict=True):
+        code, _ = run('check', root, '--scope', 'lite', *(['--strict'] if strict else []))
+        rows = json.loads((root / '_build/check-lite.json').read_text(encoding='utf-8'))['findings']
+        return code, {f['code'] for f in rows}, ' '.join(f['message'] for f in rows)
+
+    OK1, OK2 = 'approved 2027-01-11 Office Manager', 'approved 2027-01-13 Office Manager'
+
+    def test_filled_example_passes_at_each_step(self):
+        self.assertEqual(self.found(self.lite()), (0, set(), ''))
+        self.assertEqual(self.found(self.lite(self.OK1)), (0, set(), ''))
+        self.assertEqual(self.found(self.lite(self.OK1, self.OK2, 'pass')), (0, set(), ''))
+
+    def test_new_project_is_not_ready(self):
+        root = self.tmp / 'new'
+        run('init', root, '--lite', '--key', 'x', '--title', 'X')
+        self.assertEqual(sorted(p.name for p in root.iterdir()), ['lite-pod.md', 'lite-tests.md', 'pod-project.yaml'])
+        self.assertEqual(self.found(root)[:2], (1, {'L001', 'L003', 'L004'}))
+        self.assertEqual(run('init', root, '--lite', '--key', 'x', '--title', 'X')[0], 1)
+        man = root / 'pod-project.yaml'
+        man.write_text(man.read_text(encoding='utf-8').replace('L1: open', 'L1: ' + self.OK1), encoding='utf-8')
+        self.assertEqual(self.found(root, strict=False)[0], 1)  # after L1 a gap is an error, not a warning
+
+    def test_one_no_means_the_full_path(self):
+        for key, _ in pk.LITE_CONDITIONS:
+            for answer in ('no', 'not sure', 'maybe', 'n/a'):
+                with self.subTest(key=key, answer=answer):
+                    code, codes, text = self.found(self.lite(page={key + ': yes': '%s: %s' % (key, answer)}), strict=False)
+                    self.assertEqual((code, codes), (1, {'L001'}))
+
+    def test_authority_cannot_creep_in(self):
+        for change in ({'level: HL0': 'level: HL2'}, {'level: HL0': 'level: high'}, {'effect: read}': 'effect: write}'}, {'effect: read}': 'effects: read}'},
+                       {'[{name: Read office guide, effect: read}]': 'calendar'}, {'names the section.': 'names the section. Then it sends the user an email.'},
+                       {'names the section.': 'names the section.\n4. Books the room.'}):
+            with self.subTest(change):
+                code, codes, _ = self.found(self.lite(page=change), strict=False)
+                self.assertEqual((code, codes), (1, {'L002'}))
+        self.assertEqual(self.found(self.lite(page={'names the section.': 'names the section. The user sends the reply.'}))[0], 0)
+
+    def test_tests_must_be_real(self):
+        for change in ({'| How do I get a visitor badge? |': '| TODO |'}, {'| Where do I leave parcels? |': '| How do I get a visitor badge? |'}, {'| T02 |': '| T01 |'},
+                       {'| T20 | rule |': '| T20 | normal |'}, {'| Passes when |': '| Expected |'}):
+            with self.subTest(change):
+                self.assertEqual(self.found(self.lite(self.OK1, tests=change), strict=False)[:2], (1, {'L004'}))
+
+    def test_l2_needs_every_run_and_the_owner(self):
+        done = '| pass | pass | pass |'
+        cases = [
+            (self.OK1, self.OK2, 'not run', None, None), (self.OK1, self.OK2, 'pass', None, {done: '| pass | fail | pass |'}), (self.OK1, self.OK2, 'pass', None, {done: '| pass | pass |  |'}),
+            ('open', self.OK2, 'pass', None, None), (self.OK1, 'approved 2027-01-10 Office Manager', 'pass', None, None), (self.OK1, 'approved 2027-01-13 Intern', 'pass', None, None),
+            (self.OK1, 'waived 2027-01-13 no time', 'pass', None, None), (self.OK1, 'approved', 'pass', None, None), (self.OK1, self.OK2, 'pass', {'version: "1.0"': 'version: "1.1"'}, None),
+            (self.OK1, self.OK2, 'pass', None, {'tested_on: 2027-01-12': 'tested_on: 2027-01-01'}), (self.OK1, self.OK2, 'pass', None, {'model: example-1': 'model: not run'}),
+        ]
+        for l1, l2, runs, page, tests in cases:
+            with self.subTest(l1=l1, l2=l2, page=page, tests=tests):
+                code, codes, _ = self.found(self.lite(l1, l2, runs, page, tests), strict=False)
+                self.assertEqual((code, codes), (1, {'L005'}))
+
+    def test_commands_say_which_path_they_belong_to(self):
+        root = self.lite()
+        for cmd in (('generate', root), ('starter', root), ('baseline', root, '--version', '1.0.0'), ('handover', root), ('check', root, '--scope', 'spec')):
+            code, out = run(*cmd)
+            self.assertEqual(code, 2)
+            self.assertIn('Lite', out)
+        self.assertEqual(run('check', root, '--scope', 'all')[0], 0)
+        self.assertIn('ask the owner for L1', run('status', root)[1])
+        self.assertEqual(run('check', self.project(), '--scope', 'lite')[0], 2)
+        self.assertEqual(run('init', self.tmp / 'full', '--key', 'x', '--title', 'X')[0], 2)  # the full path still needs a client
+
+    def test_skill_guide_and_tool_state_the_same_conditions(self):
+        guide = self.GUIDE.read_text(encoding='utf-8')
+        skill = (SKILLS / 'make-pod/SKILL.md').read_text(encoding='utf-8')
+        for key, says in pk.LITE_CONDITIONS:
+            self.assertIn('| `%s` | %s |' % (key, says), guide)
+            self.assertIn(says, skill)
 
 
 class RelayGuideTests(unittest.TestCase):

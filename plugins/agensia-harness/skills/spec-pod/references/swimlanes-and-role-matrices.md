@@ -76,20 +76,28 @@ Rules:
 
 If intake has no user matrix, role-permission rows or access listing, build this **synthetic**, proposed ladder, map each human role to a level with `access_level: 1-8` in `roles`, and confirm it with the owner before R3. Mark it "proposed - confirm". Do not block intake waiting for a matrix the client does not have; do not present the ladder as the client's policy.
 
-| Level | Typical role band | None / public | Internal | Confidential | Restricted (read-only, limited) |
+| Level | Typical role band | None / public | Internal | Confidential | Restricted (by job need only) |
 |---|---|---|---|---|---|
 | 1 | Associate / viewer | R | - | - | - |
 | 2 | Operator | CRU | R | - | - |
 | 3 | Senior operator | CRU | CRU | R | - |
 | 4 | Team lead / supervisor | CRUD | CRU | R | - |
 | 5 | Manager | CRUD | CRUD | CRU (approval-gated) | - |
-| 6 | Head of function | CRUD | CRUD | CRUA | R (limited, need-to-know, logged) |
-| 7 | Director | CRUD | CRUD | CRUDA | R (limited, need-to-know, logged) |
-| 8 | Superadmin / owner | CRUDAX | CRUDAX | CRUDAX | R (limited, break-glass, logged) |
+| 6 | Head of function | CRUD | CRUD | CRUA | - |
+| 7 | Director | CRUD | CRUD | CRUDA | - |
+| 8 | Superadmin / owner | CRUDAX | CRUDAX | CRUDAX | - |
 
-Restricted information (data requirements with `pii_class: restricted`) is readable only at levels 6–8 — Head of function, Director, Superadmin — and only read-only (R), limited to the fields needed, need-to-know, with access logged; no create, update, delete, approve or execute on restricted data by default. A009 checks each human permission row on restricted data; `-` means no access and passes. When no permission rows exist it adds an information note, and `podkit generate` prints the fallback ladder and unassigned human roles in the user matrix. The ladder covers people; an agent's or system's access is set by its harness level and the enforcing control.
+**Restricted information is closed by default, whatever the level.** A director has no more right to read medical notes than an operator. When a role's job needs restricted data (`pii_class: restricted`), give that one role read-only access and record why, who approved it and when it ends:
 
-**An approved client matrix replaces the ladder.** Job duties can give a lower-level role lawful access, for example an HR officer. Record the evidence and A009 stops applying the ladder limits:
+```yaml
+permissions:
+  - {role: ROLE-004, object: DR-007, rights: R, enforced_by: HR folder permission,
+     duty_reason: Checks fitness-for-work notes before a return to work, approved_by: ROLE-001, expires: 2027-06-30}
+```
+
+A009 reports a missing reason, approver or end date, an end date in the past, a role that approves its own access, and any right beyond R. `-` means no access and passes. Limit the access to the fields needed and log it. The ladder still applies to public, internal and confidential data. It covers people; an agent's or system's access is set by its harness level and the enforcing control. When no permission rows exist, A009 adds an information note and `podkit generate` prints the proposed ladder.
+
+**An approved client matrix replaces the ladder.** Use it when the client already has a policy, or when a role must create or update restricted data, for example an HR officer. Record the evidence and A009 follows the client's rules instead of these defaults:
 
 ```yaml
 pack:

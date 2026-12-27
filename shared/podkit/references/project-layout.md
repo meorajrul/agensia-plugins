@@ -146,9 +146,10 @@ Update gate status in `pod-project.yaml` only after an explicit gate approval, w
 | Command | Use |
 |---|---|
 | `init` | Create the project folder (section 2) |
+| `init <root> --lite --key <slug> --title <t>` | Create a Lite project: one page and 20 tests for a small, low-risk assistant. Check it with `--scope lite` |
 | `status <root> [--write]` | Phase, gates, counts, latest checks and the next step; `--write` refreshes the README status block |
 | `index <root>` | Build `research-index.yaml` and the benchmark matrix from the research registers |
-| `check <root> --scope research\|spec\|pod\|all [--strict] [--json] [--only PT]` | Validators with stable codes and a fix for each finding. `--only PT` shows one group of rules for a partial draft and counts the rest. A clean check is not approval. |
+| `check <root> --scope research\|spec\|pod\|all\|lite [--strict] [--json] [--only PT]` | Validators with stable codes and a fix for each finding. `--only PT` shows one group of rules for a partial draft and counts the rest. A clean check is not approval. |
 | `generate <root>` | Rebuild generated tables and Mermaid diagrams from `requirements.yaml` |
 | `starter <root> [--pod <slug>] [--dry-run]` | Create the missing type files of each Pod with their fixed headings. Never overwrites a file. |
 | `baseline <root> --version X.Y.Z` | Freeze the requirements pack with SHA-256 receipts |

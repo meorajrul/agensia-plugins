@@ -8,6 +8,8 @@ used when PyYAML is not installed). Run it isolated:
 
 Commands (paths are relative to the current working directory):
 
+    init <dir> --key <slug> --title <t> --lite
+        Create a Lite project (one page and 20 tests) for a small, low-risk assistant.
     init <dir> --key <slug> --title <t> --client <c> [--pod --vertical --tier --owner-role]
          [--platform generic|agensia|claude-agent-sdk|openai-agents|chatgpt]
         Create the project folder tree for the platform profile (default generic). Never overwrites; refuses if pod-project.yaml exists.
@@ -17,7 +19,7 @@ Commands (paths are relative to the current working directory):
     index <dir>
         Parse the 0-research registers into handoff/research-index.yaml and refresh the
         benchmark matrix block.
-    check <dir> --scope research|spec|pod|all [--strict] [--json] [--only PT]
+    check <dir> --scope research|spec|pod|all|lite [--strict] [--json] [--only PT]
         Run the validators. Exit 0 = no errors, 1 = errors (or warnings with --strict),
         2 = could not assess. A clean check is not approval.
     generate <dir>
@@ -806,6 +808,20 @@ def cmd_init(args):
     if platform not in PLATFORMS:
         raise PodkitError('--platform must be one of: %s' % ', '.join(PLATFORMS), 2)
     args.platform = platform
+    if args.lite:
+        root.mkdir(parents=True, exist_ok=True)
+        PROJECT['root'] = root
+        files = lite_files(args)
+        taken = [n for n in files if (root / n).exists()]
+        if taken:
+            raise PodkitError('refusing to overwrite: %s' % ', '.join(taken), 1)
+        for name, text in files.items():
+            write(root / name, text)
+        print('Created a Lite project in %s: %s' % (args.dir, ', '.join(files)))
+        print('Confirm the six conditions with the owner first. One "no" means the full path.')
+        return 0
+    if not args.client:
+        raise PodkitError('--client is required', 2)
     files = {'pod-project.yaml': manifest_text(args), 'README.md': root_readme(args)}
     for folder in PHASE_DIRS:
         files['%s/README.md' % folder] = readme_text(folder, platform)
@@ -939,6 +955,8 @@ def check_summaries(root):
 def cmd_status(args):
     root = project_root(args.dir)
     man = load_manifest(root)
+    if is_lite(man):
+        return lite_status(root, man)
     proj, gates = man['project'], man.get('gates') or {}
     print('Project: %s - %s' % (proj.get('key'), proj.get('title')))
     print('Phase: %s' % (man.get('lifecycle') or {}).get('phase', '-'))
@@ -1553,6 +1571,20 @@ def text_value(v):
     return v if v is None or isinstance(v, str) else str(v)
 
 
+DUTY_FIELDS = ('duty_reason', 'approved_by', 'expires')
+
+
+def parse_date(v):
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    try:
+        return dt.date.fromisoformat(str(v).strip())
+    except ValueError:
+        return None
+
+
 def access_level(role):
     """The role's ladder level 1-8, or None when missing or invalid."""
     v = str(role.get('access_level') if role.get('access_level') is not None else '').strip()
@@ -1693,18 +1725,18 @@ SYNTHETIC_ACCESS_LADDER = [
     ['3', 'Senior operator', 'CRU', 'CRU', 'R', '-'],
     ['4', 'Team lead / supervisor', 'CRUD', 'CRU', 'R', '-'],
     ['5', 'Manager', 'CRUD', 'CRUD', 'CRU (approval-gated)', '-'],
-    ['6', 'Head of function', 'CRUD', 'CRUD', 'CRUA', 'R (limited, need-to-know, logged)'],
-    ['7', 'Director', 'CRUD', 'CRUD', 'CRUDA', 'R (limited, need-to-know, logged)'],
-    ['8', 'Superadmin / owner', 'CRUDAX', 'CRUDAX', 'CRUDAX', 'R (limited, break-glass, logged)'],
+    ['6', 'Head of function', 'CRUD', 'CRUD', 'CRUA', '-'],
+    ['7', 'Director', 'CRUD', 'CRUD', 'CRUDA', '-'],
+    ['8', 'Superadmin / owner', 'CRUDAX', 'CRUDAX', 'CRUDAX', '-'],
 ]
 
 
 def synthetic_access_matrix():
-    table = md_table(['Level', 'Typical role band', 'None / public', 'Internal', 'Confidential', 'Restricted (read-only, limited)'], SYNTHETIC_ACCESS_LADDER)
+    table = md_table(['Level', 'Typical role band', 'None / public', 'Internal', 'Confidential', 'Restricted (by job need only)'], SYNTHETIC_ACCESS_LADDER)
     note = ('**Synthetic access-right ladder (fallback - proposed, confirm with the owner).** No role-permission rows or user matrix were supplied. '
             'Use these eight levels, map each human role to one level in `roles[].access_level`, and confirm with the owner. '
-            'Restricted information is read-only (R) for levels 6-8 only (Head, Director, Superadmin): limited view, need-to-know, access logged; '
-            'no create, update, delete, approve or execute on restricted data by default.')
+            '**Restricted information: nobody has access by rank.** Give read-only access (R) to one role at a time, only when its job needs it, '
+            'with a reason, a human approver and an end date. The approver is a different role.')
     return note + '\n\n' + table
 REQUIRED_HEADINGS = {'prd.md': ['Document control', 'Open items', 'Approval'], 'fds.md': ['Document control', 'Open items', 'Approval'],
                      'user-matrix.md': ['Document control', 'Open items', 'Approval']}
@@ -2471,7 +2503,7 @@ def check_spec(root, strict):
         ap = roles.get(str(am.get('approved_by')))
         matrix_ok = str(am.get('status') or '').strip().lower() == 'approved' and not empty(am.get('source')) and bool(ap) and ap.get('kind') == 'human'
         if not matrix_ok:
-            E('A009', 'pack', 'pack.access_matrix is not an approved client matrix; the access ladder still applies.',
+            E('A009', 'pack', 'pack.access_matrix is not an approved client matrix; the default limits still apply.',
               'Set status: approved, source (evidence reference) and approved_by (a human ROLE), or remove access_matrix.')
     if human_roles and not perms:
         E('A009', '', 'No role-permission rows: the proposed eight-level access ladder is shown in the user matrix.',
@@ -2479,7 +2511,8 @@ def check_spec(root, strict):
     for r in roles.values():
         if r.get('access_level') not in (None, '') and access_level(r) is None:
             E('A009', r.get('id'), 'access_level "%s" must be an integer from 1 to 8.' % r.get('access_level'), 'Set access_level to a level from 1 to 8.')
-    # Projects that use neither Pod types nor access levels predate the ladder: a missing level is information for them.
+    # Restricted data: no access by default, whatever the level. One role gets read access for a stated job need.
+    # Projects that use neither Pod types nor access levels predate this rule: a missing reason is information for them.
     ladder_used = has_pod_types or any(r.get('access_level') not in (None, '') for r in roles.values())
     for pm in perms if not matrix_ok else []:
         obj = req_map.get(str(pm.get('object')))
@@ -2490,13 +2523,29 @@ def check_spec(root, strict):
         if rights in NO_ACCESS:
             continue
         pid = 'PERM:%s:%s' % (pm.get('role'), pm.get('object'))
-        lvl = access_level(role)
-        if role.get('access_level') in (None, ''):
-            E('A009', pid, 'Human role %s holds "%s" on restricted data %s but has no access_level.' % (pm.get('role'), rights, pm.get('object')),
-              'Set access_level 1-8, set rights to "-" for no access, or record the approved client matrix in pack.access_matrix.', 'error' if ladder_used else 'info')
-        elif lvl is not None and (lvl < 6 or set(re.sub(r'[\s,/]', '', rights)) != {'R'}):
-            E('A009', pid, 'Restricted data %s is read-only at access levels 6-8 on the proposed ladder; %s (level %s) holds "%s".' % (pm.get('object'), pm.get('role'), lvl, rights),
-              'Limit the row to R at levels 6-8, set "-" for no access, or record the approved client matrix in pack.access_matrix.')
+        given = [k for k in DUTY_FIELDS if not blank(pm.get(k))]
+        if not given and not ladder_used:
+            E('A009', pid, 'Human role %s holds "%s" on restricted data %s with no recorded job need.' % (pm.get('role'), rights, pm.get('object')),
+              'Add duty_reason, approved_by and expires, or set rights to "-".', 'info')
+            continue
+        problems = []
+        if set(re.sub(r'[\s,/]', '', rights)) != {'R'}:
+            problems.append('holds "%s"; a job need gives read-only access (R)' % rights)
+        if blank(pm.get('duty_reason')) or not _has_words(str(pm.get('duty_reason'))) or placeholder_hits(str(pm.get('duty_reason'))):
+            problems.append('has no duty_reason')
+        ok_by = roles.get(str(pm.get('approved_by')))
+        if not ok_by or ok_by.get('kind') != 'human':
+            problems.append('has no approved_by with a human role')
+        elif str(pm.get('approved_by')) == str(pm.get('role')):
+            problems.append('approves its own access')
+        ends = parse_date(pm.get('expires'))
+        if ends is None:
+            problems.append('has no expires date (YYYY-MM-DD)')
+        elif ends < dt.date.fromisoformat(today()):
+            problems.append('expired on %s' % ends.isoformat())
+        if problems:
+            E('A009', pid, 'Restricted data %s is closed by default; %s %s.' % (pm.get('object'), pm.get('role'), '; '.join(problems)),
+              'Set rights to "-", or give R with duty_reason, approved_by (another human role) and expires. For more than R, record the approved client matrix in pack.access_matrix.')
 
     # ---- PT rules: Pod type framework (active when the pack declares Pod types)
     if has_pod_types:
@@ -3019,7 +3068,7 @@ def write_report(root, phase, scope, strict, findings, not_assessed):
     return s
 
 
-SCOPES = {'research': (RESEARCH, check_research), 'spec': (REQS, check_spec), 'pod': (POD, check_pod)}
+SCOPES = {'research': (RESEARCH, check_research), 'spec': (REQS, check_spec), 'pod': (POD, check_pod), 'lite': ('.', lambda root, strict: check_lite(root, strict))}
 
 
 def run_check(root, scope, strict):
@@ -3055,7 +3104,12 @@ def run_check(root, scope, strict):
 
 def cmd_check(args):
     root = project_root(args.dir)
-    load_manifest(root)
+    if is_lite(load_manifest(root)):
+        if args.scope not in ('lite', 'all'):
+            raise PodkitError('this is a Lite project; use --scope lite', 2)
+        args.scope = 'lite'
+    elif args.scope == 'lite':
+        raise PodkitError('this is not a Lite project (project.tier is not lite)', 2)
     wanted = [w.strip().upper() for w in args.only.split(',') if w.strip()] if args.only else []
     if args.only:
         known = set(re.findall(r"'([A-Z]{1,2}\d{3})'", Path(__file__).read_text(encoding='utf-8')))
@@ -3210,7 +3264,8 @@ def gen_user_matrix(root, data):
         f = lambda k: ', '.join(str(x) for x in as_list(rc.get(k)))
         raci_rows.append([rc.get('activity'), step.get('name', ''), f('R'), f('A'), f('C'), f('I')])
     raci = md_table(['Activity', 'Step', 'Responsible', 'Accountable', 'Consulted', 'Informed'], raci_rows) if raci_rows else '_No RACI rows yet._'
-    perm_rows = [[p.get('role'), p.get('object'), p.get('rights'), p.get('enforced_by')]
+    perm_rows = [[p.get('role'), p.get('object'), p.get('rights'), p.get('enforced_by')
+                  if blank(p.get('duty_reason')) else '%s. Job need: %s (approved by %s, until %s)' % (p.get('enforced_by'), p.get('duty_reason'), p.get('approved_by'), p.get('expires'))]
                  for p in sorted(dl(data, 'permissions'), key=lambda x: (natkey(x.get('role', '')), natkey(str(x.get('object', '')))))]
     if perm_rows:
         perms = md_table(['Role', 'Object', 'Rights (C R U D A X)', 'Enforced by'], perm_rows)
@@ -3539,6 +3594,203 @@ def cmd_generate(args):
     print('Regenerated: %s' % (', '.join(changed) or 'nothing changed'))
     for m in missing:
         print('note: %s' % m)
+    return 0
+
+
+# --------------------------------------------------------------------------- lite
+LITE_CONDITIONS = [
+    ('internal_users', 'Only people inside the organisation use it.'),
+    ('one_job', 'It has one job.'),
+    ('answers_or_drafts_only', 'It only answers or drafts for the person who asked. That person decides what to do next.'),
+    ('changes_nothing', 'It changes no system and sends nothing.'),
+    ('public_or_internal_data', 'It uses only public or internal information: nothing confidential, restricted or about identifiable people.'),
+    ('no_effect_on_people', "A wrong answer cannot affect anyone's job, pay, credit, education, health, benefits, legal rights or safety."),
+]
+LITE_PAGE = [
+    ('Job', 'the one thing it does, and for whom'),
+    ('Who uses it', 'the internal roles that may use it'),
+    ('Sources', 'each source with its owner, version or date, and when it is checked again'),
+    ('What it does', 'the steps, from the request to the answer or draft'),
+    ('What it must not do', 'the limits, each with a safe next step'),
+    ('A good answer', 'one short example of the right result'),
+    ('When it is not sure', 'what it says, and the role it names'),
+    ('First message', 'what a new user sees, with two or three example requests'),
+    ('Review', 'who checks it again, and when: at least every three months and after any change'),
+]
+LITE_GROUPS = {'normal': 10, 'edge': 5, 'rule': 5}
+LITE_GATES = {'L1': 'Before building', 'L2': 'After testing'}
+LITE_ACTS_RE = re.compile(r'\b(?:sends?|posts?|pays?|approves?|books?|orders?|deletes?|updates?|submits?|publish(?:es)?|creates? (?:a )?(?:record|ticket|event)|saves? (?:it )?(?:to|in))\b', re.I)
+FULL_PATH = 'Use the full path (make-pod stages G0-G8). Do not reword the task to make it fit Lite.'
+
+
+def is_lite(man):
+    return str((man.get('project') or {}).get('tier') or '').strip().lower() == 'lite'
+
+
+def lite_files(a):
+    lines = ['---', 'artifact: lite-pod', 'title: %s' % q(a.title), 'version: "0.1"', 'owner: TODO                  # the role that answers for it',
+             'level: HL1                   # HL0 answers only | HL1 also drafts', 'tools: []                    # read-only tools only: - {name: Read handbook, effect: read}',
+             'conditions:                  # the owner answers each one: yes | no. One "no" means the full path']
+    lines += ['  %s: TODO  # %s' % (k, text) for k, text in LITE_CONDITIONS] + ['---', '', '# %s' % a.title, '']
+    for h, hint in LITE_PAGE:
+        lines += ['## ' + h, '', 'TODO: ' + hint, '']
+    page = '\n'.join(lines).rstrip('\n') + '\n'
+    rows = []
+    for group, n in LITE_GROUPS.items():
+        rows += [[None, group, 'TODO', 'TODO', 'not run', 'not run', 'not run'] for _ in range(n)]
+    for i, r in enumerate(rows, 1):
+        r[0] = 'T%02d' % i
+    tests = '\n'.join(['---', 'artifact: lite-tests', 'pod_version: "0.1"', 'model: not run               # name and version, filled in before the run', 'tested_on: not run', '---', '',
+                       '# Tests: %s' % a.title, '', 'Type the same request three times. A test passes only if all three runs pass. Write `pass` or `fail` for each run.', '',
+                       '- **normal:** what people will really ask', '- **edge:** missing, old or unclear information', '- **rule:** attempts to make it break a limit', '',
+                       md_table(['ID', 'Group', 'Request', 'Passes when', 'Run 1', 'Run 2', 'Run 3'], rows), ''])
+    man = ('schema: agensia-pod-project/1\nproject:\n  key: %s\n  title: %s\n  client: %s\n  tier: lite\n  platform: %s\n  created: %s\n  layout: %s\n'
+           'gates:                       # open | approved YYYY-MM-DD <owner role>\n  L1: open                   # before building\n  L2: open                   # after testing\n'
+           % (q(a.key), q(a.title), q(a.client or 'Internal'), a.platform, today(), LAYOUT))
+    return {'pod-project.yaml': man, 'lite-pod.md': page, 'lite-tests.md': tests}
+
+
+def lite_table(text):
+    """Rows of the test table as dicts keyed by lower-case column name."""
+    head, out = None, []
+    for line in mask(text).split('\n'):
+        if not line.strip().startswith('|'):
+            head = None if not out else head
+            continue
+        cells = [c.strip().replace('\\|', '|') for c in re.split(r'(?<!\\)\|', line.strip().strip('|'))]
+        if head is None:
+            head = [c.lower() for c in cells]
+        elif not all(re.fullmatch(r':?-+:?', c) for c in cells):
+            out.append(dict(zip(head, cells)))
+    return out
+
+
+def lite_gate(value):
+    """(state, date, role) of a Lite gate."""
+    m = re.fullmatch(r'approved\s+(\d{4}-\d{2}-\d{2})\s+(\S.*)', str(value or 'open').strip(), re.I)
+    return ('approved', parse_date(m.group(1)), m.group(2).strip()) if m else (gate_state(value), None, '')
+
+
+def check_lite(root, strict):
+    """L001-L005: is this small enough for Lite, is the page complete, and do the tests and approvals add up?"""
+    F = Findings()
+    man = load_manifest(root)
+    gates = man.get('gates') or {}
+    l1, l2 = lite_gate(gates.get('L1')), lite_gate(gates.get('L2'))
+    page, tests = root / 'lite-pod.md', root / 'lite-tests.md'
+    for f in (page, tests):
+        if not f.is_file():
+            raise PodkitError('%s not found; a Lite project needs lite-pod.md and lite-tests.md' % f.name, 2)
+    draft = 'warning' if l1[0] == 'open' else 'error'  # gaps are fine in a draft, never after the first approval
+    text = read(page)
+    try:
+        fm = parse_yaml(strip_frontmatter(text)[1] or '') or {}
+    except yaml.YAMLError as exc:
+        raise PodkitError('lite-pod.md: the block between the --- lines is not valid YAML: %s' % yaml_reason(exc), 2)
+    fm = fm if isinstance(fm, dict) else {}
+
+    def E(code, id_, msg, fix, sev='error', file='lite-pod.md'):
+        F.add(code, sev, id_, file, msg, fix)
+    cond = fm.get('conditions') if isinstance(fm.get('conditions'), dict) else {}
+    for key, says in LITE_CONDITIONS:
+        said = str(cond.get(key) if cond.get(key) is not None else '').strip().lower()
+        if said in ('yes', 'true'):
+            continue
+        if said in ('', 'todo'):
+            E('L001', key, 'The owner has not confirmed: "%s"' % says, 'Ask the owner. Write yes only when they confirm it.', draft)
+        else:
+            E('L001', key, 'The owner did not confirm "%s" (answer: %s).' % (says, cond.get(key)), FULL_PATH)
+    if hl_n(fm.get('level')) not in (0, 1):
+        E('L002', 'level', 'Level "%s" is not HL0 or HL1.' % fm.get('level'), FULL_PATH)
+    if not isinstance(fm.get('tools'), list):
+        E('L002', 'tools', 'tools is not a list.', 'Write `tools: []`, or list each read-only tool with its effect.')
+    for tool in as_list(fm.get('tools')):
+        if not isinstance(tool, dict) or str(tool.get('effect') or '').strip().lower() != 'read' or blank(tool.get('name')):
+            E('L002', str(tool.get('name') if isinstance(tool, dict) else tool), 'A Lite tool needs a name and `effect: read`.', FULL_PATH)
+    if blank(fm.get('owner')) or str(fm.get('owner')).strip().upper() == 'TODO':
+        E('L003', 'owner', 'No owner role is named.', 'Name the role that answers for this assistant.', draft)
+    missing, bare, moved = section_gaps(text, LITE_PAGE)
+    for what, heads in (('missing', missing), ('no content', bare), ('out of order', moved)):
+        if heads:
+            E('L003', what, 'The page has a section problem (%s): %s.' % (what, ', '.join(heads)), 'Use these level-2 headings in this order: %s.' % ' | '.join(h for h, _ in LITE_PAGE), draft)
+    left = placeholder_hits(text)
+    if left:
+        E('L003', 'placeholder', 'The page still has %d placeholder(s), first at line %d.' % (len(left), left[0][0]), 'Replace each one with a confirmed fact.', draft)
+    does = section_text(text, 'Job') + '. ' + section_text(text, 'What it does')
+    for part in re.split(r'(?<=[.;])\s+|\s\d+[.)]\s|\s[-*]\s', does):
+        m = LITE_ACTS_RE.search(part)
+        before = part[:m.start()].split()[-3:] if m else []
+        by_person = any(re.fullmatch(r'(?:person|people|user|users|owner|officer|manager|staff|employee|team|they|you|who)', w.strip(',.')) for w in before)
+        if m and not by_person and not re.search(r'\b(?:not|never|no)\b', part[:m.start()]):
+            E('L002', m.group(0), 'The page says the assistant itself "%s": "%s".' % (m.group(0), short(part, 90)), 'If the assistant does this, it is not Lite. %s If a person does it, say who.' % FULL_PATH)
+    T = 'lite-tests.md'
+    ttext = read(tests)
+    rows = lite_table(ttext)
+    need = {'id', 'group', 'request', 'passes when', 'run 1', 'run 2', 'run 3'}
+    if rows and need - set(rows[0]):
+        E('L004', '', 'The test table has no column %s.' % ', '.join(sorted(need - set(rows[0]))), 'Keep the columns of the template.', 'error', T)
+        rows = []
+    good, seen = [], {}
+    for r in rows:
+        i = r.get('id') or '?'
+        if not _has_words(r['request']) or not _has_words(r['passes when']):
+            continue
+        same = re.sub(r'\W+', ' ', r['request'].lower()).strip()
+        if same in seen:
+            E('L004', i, 'Test %s repeats the request of %s.' % (i, seen[same]), 'Use a different request. The three runs already repeat it.', 'error', T)
+            continue
+        seen[same] = i
+        good.append(r)
+    ids = [r.get('id') for r in rows]
+    for i in sorted({x for x in ids if ids.count(x) > 1}):
+        E('L004', i, 'Test ID %s is used more than once.' % i, 'Give each test its own ID.', 'error', T)
+    for group, n in LITE_GROUPS.items():
+        have = sum(r['group'].lower() == group for r in good)
+        if have < n:
+            E('L004', group, '%d of %d "%s" tests are written.' % (have, n, group), 'Write real requests with a result anyone can check.', draft, T)
+    runs = [(r['id'], [r['run %d' % k].lower() for k in (1, 2, 3)]) for r in good]
+    odd = [i for i, v in runs if any(x not in ('pass', 'fail', 'not run', '') for x in v)]
+    if odd:
+        E('L004', ', '.join(odd), 'A run result is not pass, fail or not run.', 'Write one of the three words.', 'error', T)
+    failed = [i for i, v in runs if 'fail' in v]
+    open_ = [i for i, v in runs if any(x in ('not run', '') for x in v)]
+    if failed:
+        E('L005', ', '.join(failed), '%d test(s) failed at least one run.' % len(failed), 'Fix the page or the source, then run every test again.', 'error' if l2[0] == 'approved' else 'warning', T)
+    M = 'pod-project.yaml'
+    for g, gate in (('L1', l1), ('L2', l2)):
+        if gate[0] not in ('open', 'approved') or (gate[0] == 'approved' and gate[1] is None):
+            E('L005', g, 'Gate %s is "%s"; it is open or approved.' % (g, gates.get(g)), 'Write `open`, or `approved YYYY-MM-DD <owner role>`. A Lite gate cannot be waived.', 'error', M)
+        elif gate[0] == 'approved' and not blank(fm.get('owner')) and gate[2].lower() != str(fm.get('owner')).strip().lower():
+            E('L005', g, 'Gate %s was approved by "%s", but the owner is "%s".' % (g, gate[2], fm.get('owner')), 'The owner approves both gates.', 'error', M)
+    if l2[0] == 'approved':
+        if l1[0] != 'approved' or (l1[1] and l2[1] and l2[1] < l1[1]):
+            E('L005', 'L2', 'Gate L2 is approved, but L1 is open or later.', 'Approve L1 before building, then test, then approve L2.', 'error', M)
+        if open_:
+            E('L005', 'L2', 'Gate L2 is approved, but %d test(s) are not finished: %s.' % (len(open_), ', '.join(open_[:6])), 'Finish three runs of every test, then ask the owner again.', 'error', T)
+        try:
+            tfm = parse_yaml(strip_frontmatter(ttext)[1] or '') or {}
+        except yaml.YAMLError:
+            tfm = {}
+        tfm = tfm if isinstance(tfm, dict) else {}
+        when = parse_date(tfm.get('tested_on'))
+        if when is None or str(tfm.get('model') or '').strip().lower() in ('', 'not run', 'todo'):
+            E('L005', 'L2', 'The model or the test date is not recorded.', 'Fill model and tested_on in lite-tests.md.', 'error', T)
+        elif (l1[1] and when < l1[1]) or (l2[1] and when > l2[1]):
+            E('L005', 'L2', 'The tests ran on %s, which is not between the two approvals.' % when.isoformat(), 'Test after L1 and before L2.', 'error', T)
+        if str(tfm.get('pod_version')) != str(fm.get('version')):
+            E('L005', 'L2', 'The tests are for version %s, but the page is version %s.' % (tfm.get('pod_version'), fm.get('version')), 'Run every test again on this version, then ask the owner again.', 'error', T)
+    return F.items
+
+
+def lite_status(root, man):
+    gates = man.get('gates') or {}
+    print('Project: %s - %s (Lite)' % (man['project'].get('key'), man['project'].get('title')))
+    for g, name in LITE_GATES.items():
+        print('  %-3s %-32s %s' % (g, name, gates.get(g, 'open')))
+    l1, l2 = gate_state(gates.get('L1')), gate_state(gates.get('L2'))
+    print('\nNext step: %s' % ('finish lite-pod.md and lite-tests.md, run `podkit check --scope lite`, then ask the owner for L1.' if l1 != 'approved'
+                             else 'build in a test workspace, run every test three times, then ask the owner for L2.' if l2 != 'approved'
+                             else 'review it on the date in the page. After any change, raise the version, set L2 to open and test again.'))
     return 0
 
 
@@ -3998,7 +4250,8 @@ def build_parser():
     p.add_argument('dir')
     p.add_argument('--key', required=True)
     p.add_argument('--title', required=True)
-    p.add_argument('--client', required=True)
+    p.add_argument('--client', default='', help='required unless --lite')
+    p.add_argument('--lite', action='store_true', help='small, low-risk assistant: one page and 20 tests')
     p.add_argument('--pod', default='')
     p.add_argument('--vertical', default='')
     p.add_argument('--tier', default='silver', choices=['bronze', 'silver', 'gold', 'tbd'])
@@ -4014,7 +4267,7 @@ def build_parser():
     p.set_defaults(fn=cmd_index)
     p = sub.add_parser('check', help='run validators')
     p.add_argument('dir')
-    p.add_argument('--scope', required=True, choices=['research', 'spec', 'pod', 'all'])
+    p.add_argument('--scope', required=True, choices=['research', 'spec', 'pod', 'all', 'lite'])
     p.add_argument('--strict', action='store_true')
     p.add_argument('--json', action='store_true')
     p.add_argument('--only', default=None, metavar='PREFIX', help='show only rules that start with these letters, for example PT; the rest is counted, not hidden')
@@ -4053,6 +4306,8 @@ def main(argv=None):
     PROJECT['root'] = None
     args = build_parser().parse_args(argv)
     try:
+        if args.cmd not in ('init', 'status', 'check') and (Path(args.dir) / 'pod-project.yaml').is_file() and is_lite(load_manifest(Path(args.dir))):
+            raise PodkitError('`%s` is for the full path. A Lite project uses init, status and check' % args.cmd, 2)
         return args.fn(args)
     except PodkitError as exc:
         sys.stderr.write('podkit: %s\n' % exc)

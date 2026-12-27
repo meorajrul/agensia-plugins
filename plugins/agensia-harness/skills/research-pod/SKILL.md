@@ -33,7 +33,7 @@ Business material is identified by purpose, title and owner, not by a required p
 
 ## How to run this step
 
-The three steps are research (`research-pod`), agreement on the rules (`spec-pod`) and design (`make-pod`). Start at the step that fits the information you have.
+Small and low risk? Try make-pod Lite. The three steps are research (`research-pod`), agreement on the rules (`spec-pod`) and design (`make-pod`). Start at the step that fits the information you have.
 
 The chain is **recommended, not mandatory**: spec-pod and make-pod also run on their own. Use this skill when the Pod serves an external client, when the request is vague, or when the builder is not the process owner. The lifecycle, its layers and its steering loop are in `references/harness-lifecycle.md`.
 

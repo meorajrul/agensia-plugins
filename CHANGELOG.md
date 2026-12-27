@@ -2,6 +2,17 @@
 
 What changes for people who use the skills. Newest first.
 
+## 2.4.0
+
+**Added**
+- The Lite path for small, low-risk assistants: one page, 20 tests and two approvals (`podkit init --lite`, `check --scope lite`).
+
+**Changed: your checks may report more**
+- Restricted data is closed to every role by default. No access level opens it. Give one role read-only access with `duty_reason`, `approved_by` and `expires`, or record your approved access matrix (A009).
+- `make-pod` loads faster. Each stage now has its own file, so a long conversation can reload just the part it needs. The rules did not change.
+
+**Upgrade:** for each A009 finding, set the rights to `-` or complete the three fields.
+
 ## 2.3.0
 
 **Added**

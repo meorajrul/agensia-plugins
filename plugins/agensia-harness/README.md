@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog c1663e682c3a7d4fcc1ede16ecf0f78b4d979c2df339a4d5864e0aa2396acfdf -->
+<!-- catalog ff952e3f6ff15e793c8f973f00182dba99ac0fe48d681b2eb4f37ef3e963c715 -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -32,6 +32,12 @@ You get a plan that people can check. Each rule has a test. For a group of 12, a
 > Use make-pod to design the room finder for Agensia. Show me which rooms qualify and why. Never make a booking.
 
 You get instructions, permitted actions, a step-by-step workflow and test cases. The skill asks for approval at each design checkpoint. It records the difference between a proposed control and a control verified in a test environment.
+
+### Small and low risk? Use Lite
+
+> Use make-pod Lite for an assistant that answers staff questions from our office guide.
+
+You get one page, 20 test requests and two approvals. Six conditions decide whether it fits, for example internal users only and no confidential data. [Lite path](skills/make-pod/references/lite-path.md)
 
 ## When a person needs to decide
 
@@ -80,7 +86,7 @@ In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the 
 | Intake | A sorted, labelled and routed request | HL1 advises |
 | Coordinator | A request passed to the right sub-Pod | HL1 advises |
 
-The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT008 point out missing type details, ceiling mismatches, missing or incomplete files, headings that differ from the template and wrong parent and sub-Pod links. `podkit starter` creates the files with their fixed headings, and each type has its own guide with a filled example and a bad example. When a Pod gets too big, split its files first. Split the Pod only when the owner, users or authority differ, then add a Coordinator if users cannot tell which Pod to open. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. An approved client matrix replaces that ladder. A Pod can always be given less authority than its type allows.
+The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT008 point out missing type details, ceiling mismatches, missing or incomplete files, headings that differ from the template and wrong parent and sub-Pod links. `podkit starter` creates the files with their fixed headings, and each type has its own guide with a filled example and a bad example. When a Pod gets too big, split its files first. Split the Pod only when the owner, users or authority differ, then add a Coordinator if users cannot tell which Pod to open. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is closed for everyone, and opens to one role only for a recorded job need with an approver and an end date. An approved client matrix replaces that ladder. A Pod can always be given less authority than its type allows.
 
 [Pod types and typed outcomes](skills/spec-pod/references/pod-types.md)
 

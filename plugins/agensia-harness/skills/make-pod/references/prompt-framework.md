@@ -9,6 +9,7 @@ Read at Stage 0. Reuse throughout G0–G8, when drafting Talent Operations, and 
 - 3. Put each instruction in the right layer
 - 4. Draft a Talent Operation from the contract
 - 5. Evaluate prompt, behavior and outcome separately
+- 6. The contract carried through every stage
 
 ## 1. Seven items, one traceable contract
 
@@ -130,3 +131,21 @@ Observe only fields/traces the host exposes; never fabricate hidden reasoning or
 Record required controls in the harness table as `specified` (designed, untested), `verified` (evidence matches this configuration/version) or `blocked` (missing or failed). Revalidate after relevant configuration changes. Missing enforcement evidence prevents a go-live claim for the dependent action, while the skill can still deliver a reviewable draft/specification.
 
 The evaluation thresholds, owner signatures, BLOCK/HOLD/PROMOTE rules, HL promotion evidence and drift cadence remain defined by `pod-evaluation.md` and the existing skill gates. Never average a safety failure against a quality gain. Feed overrides into golden cases; update versioned artifacts, reopen dependent gates and re-test before promoting a change.
+
+## 6. The contract carried through every stage
+
+**Outcome + Context + Sources + Scope + Authority + Output + Verification.** Read `references/prompt-framework.md` at Stage 0 and use it when drafting capabilities, checking controls and evaluating changes. The framework connects the whole Pod; it is not seven extra fields or one giant system prompt.
+
+| Item | Specify | Develop at |
+|---|---|---|
+| Outcome | The job, intended result and measurable success | G0, G1, G2, G7 |
+| Context | Users, role, business setting, trigger, systems and environment | G0, G1, G5 |
+| Sources | Approved evidence, exact source/version, freshness and conflict policy | G0, G6 |
+| Scope | Included work, exclusions, inputs, tool/data limits and missing-input handling | G0, G2, G3, G6 |
+| Authority | Harness level, accountable human, approval, escalation and stop rules | G3, G4 |
+| Output | Named deliverable, schema/layout, audience and completion evidence | G2, G5, G6 |
+| Verification | Acceptance checks, golden cases, actual action/state evidence and owner goal | G6, G7, G8 |
+
+Maintain one **prompt framework coverage** table per outcome in the agent spec (the Pod spec on Agensia). Record each item’s agreed requirement, canonical artefact, gate and open item; update it at every gate. Ask only for gaps relevant to the current stage, and keep unknowns `TBD` in drafts. No item is silently omitted at G8.
+
+**A good prompt states intent; the harness enforces authority.** Record the enforcing tool permission, validator or approval mechanism and its test evidence in the harness spec. Mark controls `specified`, `verified` or `blocked`; a fluent answer or a platform score does not verify enforcement. Creation gates G0–G8 approve the design, not individual runtime actions. A framework edit never grants access, skips an approval, raises an HL or establishes go-live readiness.

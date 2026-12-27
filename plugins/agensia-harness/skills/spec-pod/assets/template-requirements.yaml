@@ -46,8 +46,8 @@ pack:
   # access_matrix: {status: approved, source: SRC-DOC-004, approved_by: ROLE-001}
 
 # --- Roles: who acts. kind = human | agent | system. Lanes, RACI and permissions use these IDs.
-#     Human roles may add access_level: 1-8 (synthetic access ladder; restricted data is read-only at levels 6-8 only:
-#     Head, Director, Superadmin). When no user matrix or permissions are supplied, podkit generate shows the fallback ladder.
+#     Human roles may add access_level: 1-8 (proposed ladder for public, internal and confidential data). No level
+#     opens restricted data: that needs a recorded job need on the permission row. When no user matrix or permissions are supplied, podkit generate shows the fallback ladder.
 roles: []
   # - {id: ROLE-001, name: Process owner, kind: human, org: client, description: Owns the process and signs off scope}
   # - {id: ROLE-002, name: Intake Agent, kind: agent, talent: Intake Agent}    # becomes a capability in make-pod (a Talent on Agensia)
@@ -146,7 +146,8 @@ raci: []
 
 # --- Permissions: role x object (DR id). rights is a subset of C R U D A X; name the enforcing control.
 #     When no rows are supplied, the user matrix falls back to a synthetic 8-level access-right ladder (proposed - confirm
-#     with the owner; restricted data is read-only at levels 6-8 only: Head, Director, Superadmin) and A009 notes it. Use "-" for no access.
+#     with the owner) and A009 notes it. Restricted data is closed to every role by default. To open it for one role, use
+#     rights: R plus duty_reason, approved_by (another human role) and expires. Use "-" for no access.
 permissions: []
   # - {role: ROLE-002, object: DR-001, rights: R, enforced_by: connector scope is read-only}
 

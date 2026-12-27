@@ -67,6 +67,27 @@ class ExampleTests(unittest.TestCase):
             self.assertNotRegex(doc, r'(?i)majority verdict', path)
 
 
+class MakePodLayoutTests(unittest.TestCase):
+    HOME = SKILLS / 'make-pod'
+
+    def test_entrypoint_stays_short_and_complete(self):
+        text = (self.HOME / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertLess(len(text), 22000)  # about 5,000 tokens: what Claude Code keeps of a skill after a long chat is compacted
+        for must in ('## Strict production prohibition', '## Operating rules', '## Approval gates', '## Harness levels', '## Choose the path first', 'never above HL2', 'is **not** approval'):
+            self.assertIn(must, text)
+        for n in range(9):
+            self.assertRegex(text, r'\| G%d \|' % n)
+        self.assertEqual(len(re.findall(r'^\d+\. ', text.split('## Operating rules', 1)[1].split('\n## ', 1)[0], re.M)), 14)
+
+    def test_each_stage_has_one_file_with_its_gate(self):
+        text = (self.HOME / 'SKILL.md').read_text(encoding='utf-8')
+        for n in range(9):
+            files = list((self.HOME / 'references').glob('stage-%d-*.md' % n))
+            self.assertEqual(len(files), 1)
+            self.assertIn('](references/%s)' % files[0].name, text)
+            self.assertIn('→ Gate G%d — ' % n, files[0].read_text(encoding='utf-8'))
+
+
 class PublicRepoTests(unittest.TestCase):
     def test_marketplace_source_works_in_every_host(self):
         market = json.loads(text('.claude-plugin/marketplace.json'))
