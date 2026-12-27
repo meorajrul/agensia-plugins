@@ -12,8 +12,10 @@ What changes for people who use the skills. Newest first.
 
 **Changed: your checks may report more**
 - P008 now runs on every platform. A write or irreversible tool must name a real `HC-###` checkpoint, an irreversible tool stays at HL2 or lower, and a Workflow may not target production.
+- An empty pack, a key written twice or a file that is not UTF-8 now stops the check with exit code 2.
+- A misspelt or unknown safety value is an error. It used to switch the rule off without a word.
 - P002 skips a write only when `irreversible` and `consequential` are both `false`.
-- PT007 warns when a type file differs from its template. The warning blocks `--strict`.
+- PT007 warns when a type file differs from its template or still has placeholders. The warning blocks `--strict`.
 - A case passes only if all three runs pass. Earlier text also allowed a majority.
 - The limit is seven capabilities for each Pod in every step. `spec-pod` used to say nine.
 
@@ -21,6 +23,13 @@ What changes for people who use the skills. Newest first.
 - The handover page no longer runs script or loads images that are hidden in a document. Its two libraries are pinned.
 - `podkit` refuses links that lead outside the project, and `handover --out` no longer overwrites project files.
 - `diff` and `baseline --finalise` stop when a saved baseline no longer matches its receipt.
+
+**Fixed: `podkit`**
+- `diff` reports changes to scope, exclusions, Pod types and the access matrix.
+- `baseline` keeps the comments and the approval status in your files.
+- Values that the tool recommends, such as `pii_class: none` and `R (logged)`, are accepted.
+- Research items with a slightly wrong heading are reported, not skipped.
+- Output works when it is captured on Windows.
 
 **Fixed: content**
 - The invoice example had impossible test scores. The supplier example could change its answer when a weaker supplier was added.

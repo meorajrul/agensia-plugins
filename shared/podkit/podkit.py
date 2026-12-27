@@ -45,6 +45,7 @@ import argparse
 import base64
 import copy
 import datetime as dt
+import difflib
 import hashlib
 import html
 import json
@@ -129,9 +130,30 @@ def write(path, text):
 MAX_YAML_NODES = 500000
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that refuses a key written twice; plain YAML keeps the last one and drops the first in silence."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value if isinstance(node, yaml.MappingNode) else []:
+            if key_node.tag == 'tag:yaml.org,2002:merge' or not isinstance(key_node, yaml.ScalarNode):
+                continue
+            if key_node.value in seen:
+                raise yaml.constructor.ConstructorError(None, None, 'the key "%s" is written twice' % key_node.value, key_node.start_mark)
+            seen.add(key_node.value)
+        return super().construct_mapping(node, deep)
+
+
+def yaml_reason(exc):
+    """One line that says what is wrong and where."""
+    mark = getattr(exc, 'problem_mark', None)
+    text = getattr(exc, 'problem', None) or str(exc).splitlines()[0]
+    return '%s%s' % (text, ' (line %d)' % (mark.line + 1) if mark else '')
+
+
 def parse_yaml(text):
     """safe_load, but references that expand without limit (or refer to themselves) are an error, not a crash."""
-    data = yaml.safe_load(text)
+    data = yaml.load(text, Loader=UniqueKeyLoader)  # a SafeLoader: plain data only
     sizes, busy = {}, set()
 
     def size(v):
@@ -179,7 +201,7 @@ def load_yaml(path, what=None):
     try:
         data = parse_yaml(read(path))
     except yaml.YAMLError as exc:
-        raise PodkitError('%s is not valid YAML: %s' % (what or path.name, str(exc).splitlines()[0]), 2)
+        raise PodkitError('%s is not valid YAML: %s' % (what or path.name, yaml_reason(exc)), 2)
     return data
 
 
@@ -216,6 +238,9 @@ def load_manifest(root):
     data = load_yaml(root / 'pod-project.yaml', 'pod-project.yaml')
     if not isinstance(data, dict) or not isinstance(data.get('project'), dict):
         raise PodkitError('pod-project.yaml has no project mapping', 2)
+    for k in ('gates', 'baselines', 'lifecycle'):
+        if data.get(k) is not None and not isinstance(data[k], dict):
+            raise PodkitError('pod-project.yaml: "%s" must be a mapping of `name: value` lines' % k, 2)
     return data
 
 
@@ -391,7 +416,7 @@ class Research:
         self.root = Path(root)
         self.base = self.root / RESEARCH
         self.present = self.base.is_dir()
-        self.blocks = []
+        self.blocks, self.misread = [], []
         if self.present:
             for path in sorted(self.base.rglob('*.md')):
                 parts = path.relative_to(self.base).parts
@@ -399,6 +424,10 @@ class Research:
                     continue
                 text = read(path)
                 found = parse_blocks(text, rel(path, self.root))
+                for n, line in enumerate(mask(text).split('\n'), 1):
+                    m = re.match(r'\s{0,3}(#{1,6})\s*([A-Za-z]+(?:-[A-Za-z0-9]+)*-\d{2,})\b(.*)', line)
+                    if m and id_type(m.group(2)) in RES_ID and not HEAD_RE.match(line):
+                        self.misread.append((m.group(2), rel(path, self.root), n))
                 if not found and parts[0] == 'benchmark' and len(parts) > 1 and parts[1] == 'items':
                     fm = strip_frontmatter(text)[1]
                     try:
@@ -1103,6 +1132,8 @@ def check_research(root, strict):
     F = Findings()
     add = F.add
     sev_strict = 'error' if strict else 'warning'
+    for ident, file, n in res.misread:
+        add('R001', 'error', ident, file, 'The heading at line %d starts with %s but is not in the form `## %s: title`, so the item is not read.' % (n, ident, ident), 'Write it as `## %s: title`.' % ident)
     # R001 format and uniqueness
     for b in res.blocks:
         if not re.fullmatch(RES_ID[b['type']], b['id']):
@@ -1348,7 +1379,7 @@ POD_TYPE_FORMAT = {
                 ('Missing values', 'what happens for each class when a value is missing'),
                 ('Weights and scale', 'the weights, the scale and the tie rule'),
                 ('Changing a value', 'who may change a value, and what must be tested again')])],
-        'topics': [('decision question', ['decision question']), ('options', ['option']), ('parameters', ['parameter']),
+        'topics': [('decision question', ['decision question', 'front sheet']), ('options', ['option']), ('parameters', ['parameter']),
                    ('required checks', ['required check', 'gate']), ('ranking rule', ['ranking rule', 'criteria', 'formula']), ('approver', ['approver', 'authority']),
                    ('after the choice', ['after the choice', 'after choice', 'from result to one action']), ('decision record', ['decision record'])],
     },
@@ -1530,6 +1561,7 @@ def _words(text):
 
 def _has_words(line, ignore=frozenset()):
     """True when the line says something beyond filler words, a placeholder and the ignored words."""
+    line = re.sub(r'\[NEEDS CLARIFICATION[^\]]*\]?', ' ', re.sub(r'<[^<>\n]{2,120}>', ' ', line), flags=re.I)
     return not PLACEHOLDER_RE.search(line) and any(w not in FILLER and w not in ignore for w in _words(line))
 
 
@@ -1600,6 +1632,18 @@ def file_sections(text):
         if out and _has_words(line):
             out[-1][1] = True
     return out
+
+
+def section_text(text, heading):
+    """The words under one level-2 heading, normalised like a heading."""
+    out, on = [], False
+    for line in re.sub(r'<!--.*?-->', '', text, flags=re.S).splitlines():
+        m = re.match(r'\s{0,3}#{1,2}\s+(.*)', line)
+        if m:
+            on = heading_key(m.group(1)) == heading_key(heading)
+        elif on and line.strip():
+            out.append(line.strip())
+    return heading_key(re.sub(r'^TODO:?\s*', '', ' '.join(out)))
 
 
 def section_gaps(text, sections):
@@ -1717,6 +1761,16 @@ def placeholder_hits(text):
     return hits
 
 
+DIRECTIONS = ('read', 'write', 'both')
+PII_CLASSES = ('none', 'internal', 'confidential', 'restricted')
+SAFETY_KEYS = ('irreversible', 'consequential', 'direction', 'pii_class', 'autonomy', 'approver', 'on_timeout', 'on_reject')
+
+
+def blank(v):
+    """Really empty. Unlike empty(), the word "none" is a value here."""
+    return v is None or str(v).strip() == ''
+
+
 NON_WAIVABLE = {'A001', 'A002', 'A006', 'A008', 'T010'}
 
 
@@ -1812,11 +1866,13 @@ def check_spec(root, strict):
     links = tc_links(data)
     rstatus = research_status_map(root)
     have_research = bool(rstatus)
-    if not reqs and not roles:
-        note = {'code': 'S001', 'severity': 'info', 'id': '', 'file': REQF, 'message': 'requirements.yaml has no roles or requirements yet: nothing to assess.', 'fix': 'Fill the pack (roles, needs, process, requirements) and run the check again.'}
-        if isinstance(data.get('pack'), dict) and any(data['pack'].get(k) for k in ('pod_type', 'pods', 'main_outcome')):
-            note.update(severity='error', message='requirements.yaml has no roles or requirements yet, so the Pod types and type files were not checked.', fix='Add the roles first (at least the owner and the agent), then run the check again.')
-        return [note]
+    if not reqs and not roles and all(isinstance(data.get(k), list) for k in ('roles', 'requirements')):
+        raise PodkitError('requirements.yaml has no roles or requirements yet, so there is nothing to assess. Fill the pack (roles, needs, process, requirements) and run the check again', 2)
+    nameless = [(sec, n) for sec in list(SECTION_ID) + ['requirements'] for n, it in enumerate(dl(data, sec), 1) if blank(it.get('id'))]
+    if nameless:  # later rules look items up by id, so report these first and stop
+        for sec, n in nameless:
+            E('S002', '%s[%d]' % (sec, n), 'Entry %d of "%s" has no id.' % (n, sec), 'Give it an id. The other rules run after every entry has one.')
+        return F.items
 
     # ---- S001 schema keys and enums
     if data.get('schema') != 'agensia-requirements/1':
@@ -1877,8 +1933,24 @@ def check_spec(root, strict):
     for k in dl(data, 'kpis'):
         if not empty(k.get('kind')) and k['kind'] not in ENUM['kpi_kind']:
             E('S001', k.get('id'), 'KPI kind "%s" is not primary, secondary or guardrail.' % k['kind'], 'Set a valid kind.')
+    for r in reqs:
+        i, kind = r.get('id'), r.get('type')
+        if kind == 'integration' and r.get('direction') not in DIRECTIONS:
+            E('S001', i, 'direction "%s" is not read, write or both. Until it is, the integration counts as a write.' % (r.get('direction') or ''), 'Set direction to read, write or both, in lower case.')
+        if kind == 'data' and not blank(r.get('pii_class')) and str(r['pii_class']) not in PII_CLASSES:
+            E('S001', i, 'pii_class "%s" is not none, internal, confidential or restricted. Until it is, the data counts as restricted.' % r['pii_class'], 'Use one of the four values, in lower case.')
+        if kind == 'agent':
+            miss = [k for k in ('irreversible', 'consequential') if blank(r.get(k))]
+            if miss:
+                E('S001', i, 'Agent requirement does not say whether the action is %s.' % ' or '.join(miss), 'Write `irreversible: true|false` and `consequential: true|false`.', 'warning')
+        for k in r:
+            near = difflib.get_close_matches(str(k), SAFETY_KEYS, 1, 0.8)
+            if near and str(k) not in SAFETY_KEYS:
+                E('S001', i, 'Unknown field "%s"; did you mean "%s"? A misspelt field switches its check off.' % (k, near[0]), 'Rename it to %s.' % near[0])
     for pm in dl(data, 'permissions'):
-        rights = str(pm.get('rights', ''))
+        rights = re.sub(r'\(.*?\)', '', str(pm.get('rights') if pm.get('rights') is not None else '')).strip()
+        if rights and rights.upper() in NO_ACCESS:
+            continue
         if not rights or not set(re.findall(r'[A-Za-z]', rights)) <= set('CRUDAX'):
             E('S001', '%s/%s' % (pm.get('role'), pm.get('object')), 'rights "%s" must use only C R U D A X.' % rights, 'Use letters from CRUDAX.')
 
@@ -1929,7 +2001,10 @@ def check_spec(root, strict):
                     old_items[str(it.get('id'))] = sec
             for r in dl(old, 'requirements'):
                 old_items[str(r.get('id'))] = 'requirements:%s' % r.get('type')
-            now_items = {}
+            for o in as_list((old.get('scope') or {}).get('out') if isinstance(old.get('scope'), dict) else None):
+                if isinstance(o, dict):
+                    old_items[str(o.get('id'))] = 'scope.out'
+            now_items = {str(o.get('id')): 'scope.out' for o in as_list((data.get('scope') or {}).get('out') if isinstance(data.get('scope'), dict) else None) if isinstance(o, dict)}
             for sec in SECTION_ID:
                 for it in dl(data, sec):
                     now_items[str(it.get('id'))] = sec
@@ -2089,14 +2164,18 @@ def check_spec(root, strict):
                 E('Q003', i, 'Statement uses a conditional keyword but ears is "ubiquitous".', 'Set ears to the matching pattern.', 'warning')
         if actor and str(actor.get('name', '')).lower() not in st.lower():
             E('Q003', i, 'Actor %s (%s) is not named in the statement.' % (r.get('actor'), actor.get('name')), 'Name the actor in the statement, for example "the %s shall ...".' % actor.get('name'), 'warning')
+        plain = st  # role names and the month of May are not weak wording
+        for name in sorted((str(x.get('name')) for x in roles.values() if x.get('name')), key=len, reverse=True):
+            plain = re.sub(re.escape(name), ' ', plain, flags=re.I)
+        plain = re.sub(r'(?<=[a-z0-9,] )May\b', ' ', plain)
         for w, rx in VAGUE_ERROR_RE:
-            if w != 'and/or' and rx.search(st):
+            if w != 'and/or' and rx.search(plain):
                 E('Q004', i, 'Vague word "%s" in the statement.' % w, 'Replace "%s" with a number, threshold, named rule, eval set or explicit behaviour.' % w)
         for w, rx in VAGUE_WARN_RE:
-            if rx.search(st):
+            if rx.search(plain):
                 E('Q004', i, 'Weak word "%s" in the statement.' % w, 'Say exactly what the actor does; replace "%s" with a measurable verb or number.' % w, 'warning')
         for w, rx in MODAL_RE:
-            if rx.search(st):
+            if rx.search(plain):
                 E('Q004', i, 'Weak modal "%s" in the statement.' % w, 'Use "shall" for the one obligation; move options and predictions to rationale or open questions.')
         for ac in acs:
             ac_text = ' '.join(str(x) for x in as_list(ac.get('given')) + [ac.get('when'), ac.get('then')] if x)
@@ -2205,6 +2284,9 @@ def check_spec(root, strict):
     for sec in ('risks', 'assumptions', 'open_questions'):
         used |= {str(it.get('owner')) for it in dl(data, sec)}
     used.add(str(pack.get('owner_role')))
+    for pod in as_list(pack.get('pods')):
+        if isinstance(pod, dict):
+            used |= {str(x) for k in ('agent_role', 'owner_role', 'audience_roles') for x in as_list(pod.get(k))}
     for rid in sorted(role_ids, key=natkey):
         if rid not in used:
             E('T006', rid, 'Role is not used anywhere.', 'Use it as an actor, lane, owner or approver, or remove it.', 'warning')
@@ -2285,7 +2367,7 @@ def check_spec(root, strict):
             if m in live and m not in hc_steps and m not in bypass:
                 bypass.add(m)
                 stack.append(m)
-    writers = {r['id'] for r in active if (r.get('type') == 'integration' and r.get('direction') in ('write', 'both')) or r['id'] in ag_irrev}
+    writers = {r['id'] for r in active if (r.get('type') == 'integration' and str(r.get('direction') or '').strip().lower() != 'read') or r['id'] in ag_irrev}
     for wid in sorted(writers, key=natkey):
         steps = [p['id'] for p in procs.values() if wid in as_list(p.get('requirements'))]
         if not steps:
@@ -2312,7 +2394,7 @@ def check_spec(root, strict):
             if miss:
                 E('A004', i, 'Checkpoint is missing %s.' % ', '.join(miss), 'Fill %s.' % ', '.join(miss))
         if r.get('type') == 'data':
-            miss = [k for k in ('pii_class', 'retention', 'residency') if empty(r.get(k))]
+            miss = [k for k in ('pii_class', 'retention', 'residency') if blank(r.get(k))]
             if miss:
                 E('A005', r.get('id'), 'Data requirement is missing %s.' % ', '.join(miss), 'Fill %s (pii_class: none|internal|confidential|restricted).' % ', '.join(miss))
     seen_raci = defaultdict(int)
@@ -2358,7 +2440,7 @@ def check_spec(root, strict):
     for pm in perms if not matrix_ok else []:
         obj = req_map.get(str(pm.get('object')))
         role = roles.get(str(pm.get('role')))
-        if not obj or obj.get('type') != 'data' or obj.get('pii_class') != 'restricted' or not role or role.get('kind') != 'human':
+        if not obj or obj.get('type') != 'data' or str(obj.get('pii_class') or '').strip().lower() in ('none', 'internal', 'confidential') or not role or role.get('kind') != 'human':
             continue
         rights = re.sub(r'\(.*?\)', '', str(pm.get('rights') or '')).strip().upper()  # a note such as R (logged) is allowed
         if rights in NO_ACCESS:
@@ -2585,13 +2667,19 @@ def check_spec(root, strict):
                 text = read(fp)
                 sections = next((s for s in (template_for(fp.name.lower(), POD_TYPE_FORMAT[t]) for t in sorted(types_needed)) if s), None)
                 if sections:
-                    missing, blank, moved = section_gaps(text, sections)
-                    notes = [w + ': ' + ', '.join(v) for w, v in (('missing', missing), ('no content', blank), ('out of order', moved)) if v]
+                    missing, bare, moved = section_gaps(text, sections)
+                    notes = [w + ': ' + ', '.join(v) for w, v in (('missing', missing), ('no content', bare), ('out of order', moved)) if v]
                     if re.search(r'\bTODO\b', re.sub(r'<!--.*?-->', '', text, flags=re.S)):
                         notes.append('TODO left in the file')
+                    hints = [h for h, hint in sections if heading_key(hint) and section_text(text, h) == heading_key(hint)]
+                    if hints:
+                        notes.append('starter hint not replaced: ' + ', '.join(hints))
                     if notes:
                         E('PT007', slug, '%s does not follow its template (%s).' % (fp.name, '; '.join(notes)),
                           'Use these level-2 headings in this order, each with content: %s.' % ' | '.join(h for h, _ in sections), 'warning', where)
+                left = [(n, w) for n, w in placeholder_hits(text) if not (sections and re.search(r'\bTODO\b', text.splitlines()[n - 1] if n <= len(text.splitlines()) else ''))]
+                if left:
+                    E('PT007', slug, '%s still has %d placeholder(s), first at line %d: %s.' % (fp.name, len(left), left[0][0], left[0][1]), 'Replace each one with the real content, or move the gap to an open question (OQ-###).', 'warning', where)
                 if len(text.splitlines()) > LONG_FILE_LINES:
                     E('PT007', slug, '%s has more than %d lines.' % (fp.name, LONG_FILE_LINES), 'Review it: keep the fixed headings here and move detail to extra files, one topic each.', 'info', where)
 
@@ -2624,7 +2712,7 @@ def _load_pod_yaml(root, name, add, code):
     try:
         data = parse_yaml(read(path))
     except yaml.YAMLError as exc:
-        add(code, 'error', name, '%s/%s' % (POD, name), '%s is not valid YAML: %s' % (name, str(exc).splitlines()[0]), 'Fix the YAML syntax.')
+        add(code, 'error', name, '%s/%s' % (POD, name), '%s is not valid YAML: %s' % (name, yaml_reason(exc)), 'Fix the YAML syntax.')
         return None, False
     return data, True
 
@@ -2880,7 +2968,14 @@ def run_check(root, scope, strict):
             raise PodkitError('could not assess scope %s (%s: %s)' % (sc, type(exc).__name__, exc), 2)
         if na:
             not_assessed_any = True
-        s = write_report(root, phase, sc, strict, findings, na) if (root / phase).is_dir() else {'errors': 0, 'warnings': 0, 'info': 0}
+        try:
+            s = write_report(root, phase, sc, strict, findings, na) if (root / phase).is_dir() else None
+        except OSError as exc:
+            sys.stderr.write('podkit: the report file could not be saved (%s); the findings are shown here\n' % exc.strerror)
+            s = None
+        if s is None:
+            s = {'errors': sum(f['severity'] == 'error' for f in findings), 'warnings': sum(f['severity'] == 'warning' for f in findings), 'info': sum(f['severity'] == 'info' for f in findings)}
+        s = s or {'errors': 0, 'warnings': 0, 'info': 0}
         results[sc] = {'findings': findings, 'not_assessed': na, 'summary': s}
         if s['errors'] or (strict and s['warnings']):
             failed = True
@@ -3327,6 +3422,10 @@ def cmd_generate(args):
     root = project_root(args.dir)
     load_manifest(root)
     data = load_requirements(root)
+    for sec in list(SECTION_ID) + ['requirements']:
+        for n, it in enumerate(dl(data, sec), 1):
+            if blank(it.get('id')):
+                raise PodkitError('requirements.yaml: entry %d of "%s" has no id; nothing was generated' % (n, sec), 2)
     rendered = render_all(root, data)
     changed, missing = [], []
     for fname, blocks in rendered.items():
@@ -3424,16 +3523,18 @@ def normalised_hash(text):
 
 def set_pack_fields(text, values):
     """Edit scalar lines inside the top-level `pack:` mapping without disturbing comments elsewhere."""
-    lines, in_pack, done = text.split('\n'), False, set()
+    lines, in_pack, done, indent = text.split('\n'), False, set(), None
     for n, line in enumerate(lines):
-        if re.match(r'^pack:\s*$', line):
+        if re.match(r'^pack:\s*(?:#.*)?$', line):
             in_pack = True
             continue
         if in_pack and re.match(r'^\S', line):
             in_pack = False
         if in_pack:
             m = re.match(r'^(\s+)(\w+):', line)
-            if m and m.group(2) in values:
+            if m and indent is None:
+                indent = m.group(1)
+            if m and m.group(1) == indent and m.group(2) in values:  # direct fields only, never access_matrix.status
                 lines[n] = '%s%s: %s' % (m.group(1), m.group(2), values[m.group(2)])
                 done.add(m.group(2))
     missing = set(values) - done
@@ -3443,7 +3544,7 @@ def set_pack_fields(text, values):
 
 
 def set_manifest_baseline(text, key, value):
-    new, n = re.subn(r'^(\s+%s:)\s*[^#\n]*' % re.escape(key), lambda m: '%s %s' % (m.group(1), value), text, count=1, flags=re.M)
+    new, n = re.subn(r'^([ \t]+%s:)[ \t]*.*?([ \t]+#.*)?$' % re.escape(key), lambda m: '%s %s%s' % (m.group(1), value, m.group(2) or ''), text, count=1, flags=re.M)
     if not n:
         raise PodkitError('pod-project.yaml has no baselines.%s line' % key, 2)
     return new
@@ -3549,6 +3650,20 @@ def flat_items(data):
                 out[str(it['id'])] = d
     for r, ac in all_acs(data):
         out[str(ac.get('id'))] = dict(ac, _section='acceptance', _parent=r.get('id'))
+    scope = data.get('scope') if isinstance(data.get('scope'), dict) else {}
+    for o in as_list(scope.get('out')):
+        if isinstance(o, dict) and o.get('id'):
+            out[str(o['id'])] = dict(o, _section='scope.out')
+    if scope:
+        out['SCOPE'] = dict({k: v for k, v in scope.items() if k != 'out'}, _section='scope')
+    pack = data.get('pack') if isinstance(data.get('pack'), dict) else {}
+    out['PACK'] = dict({k: v for k, v in pack.items() if k not in ('pods', 'status', 'version', 'baseline')}, _section='pack')
+    for pod in as_list(pack.get('pods')):
+        if isinstance(pod, dict) and pod.get('slug'):
+            out['POD:%s' % pod['slug']] = dict(pod, _section='pods')
+    for n, w in enumerate(as_list(data.get('waivers')), 1):
+        if isinstance(w, dict):
+            out['WAIVER:%s:%s' % (w.get('code') or w.get('rule') or n, w.get('id') or w.get('item') or n)] = dict(w, _section='waivers')
     for rc in dl(data, 'raci'):
         out['RACI:%s' % rc.get('activity')] = dict(rc, _section='raci')
     for p in dl(data, 'permissions'):
@@ -3556,7 +3671,7 @@ def flat_items(data):
     return out
 
 
-MAJOR_FIELDS = {'priority', 'autonomy', 'hl', 'direction', 'irreversible', 'consequential', 'approver', 'tools', 'data'}
+MAJOR_FIELDS = {'pod_type', 'hl_cap', 'access_matrix', 'pii_class', 'rights', 'in', 'priority', 'autonomy', 'hl', 'direction', 'irreversible', 'consequential', 'approver', 'tools', 'data'}
 
 
 def impact_of(data, ident, wfs):
@@ -3584,6 +3699,7 @@ def compute_diff(old, new, wfs):
         if ch:
             modified[i] = ch
     major = {i: sorted(set(ch) & MAJOR_FIELDS) for i, ch in modified.items() if set(ch) & MAJOR_FIELDS}
+    major.update({i: ['scope boundary moved'] for i in added + removed if i.startswith('OOS-')})
     impact = {}
     for i in sorted(set(added) | set(withdrawn) | set(modified), key=natkey):
         src = old if i in removed else new
@@ -3599,7 +3715,7 @@ def load_wfs(root):
         d = parse_yaml(read(p)) if p.is_file() else None
     except yaml.YAMLError:
         d = None
-    return [w for w in (d or {}).get('workflows', []) if isinstance(w, dict)] if isinstance(d, dict) else []
+    return [w for w in as_list(d.get('workflows')) if isinstance(w, dict)] if isinstance(d, dict) else []
 
 
 def cmd_diff(args):
@@ -3769,7 +3885,7 @@ def cmd_handover(args):
     if out.exists() and 'Generated by podkit' not in read(out):
         raise PodkitError('refusing to overwrite %s: podkit did not create it' % rel(out, root.resolve()), 1)
     write(out, out_text)
-    print('Wrote %s (%d documents: %s)' % (rel(out, root), len(docs), ', '.join(d['id'] for d in docs)))
+    print('Wrote %s (%d documents: %s)' % (rel(out, root.resolve()), len(docs), ', '.join(d['id'] for d in docs)))
     for n in sorted(set(notes)):
         print('note: %s' % n)
     return 0
@@ -3831,6 +3947,10 @@ def build_parser():
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):  # captured output on Windows is not UTF-8 by default
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
+    PROJECT['root'] = None
     args = build_parser().parse_args(argv)
     try:
         return args.fn(args)
@@ -3838,7 +3958,10 @@ def main(argv=None):
         sys.stderr.write('podkit: %s\n' % exc)
         return exc.code
     except OSError as exc:
-        sys.stderr.write('podkit: file error: %s\n' % exc.strerror)
+        sys.stderr.write('podkit: file error: %s%s\n' % (exc.strerror, ' (%s)' % exc.filename if exc.filename else ''))
+        return 2
+    except Exception as exc:  # content of an unexpected shape: say so, never show a traceback as an answer
+        sys.stderr.write('podkit: could not read the project files as expected (%s: %s). Run `podkit check --scope all` to find the entry. If the check is clean, please report this as a bug.\n' % (type(exc).__name__, exc))
         return 2
 
 

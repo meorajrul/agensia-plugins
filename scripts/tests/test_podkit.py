@@ -99,9 +99,10 @@ class InitTests(Base):
         self.assertIn('| D0 | Intake | open |', (root / 'README.md').read_text(encoding='utf-8'))
         code, found = self.codes(root, 'research')
         self.assertEqual(code, 0, found)
-        code, found = self.codes(root, 'spec')
-        self.assertEqual(code, 0)
-        self.assertEqual([f['severity'] for f in found['S001']], ['info'])
+        code, out = run('check', root, '--scope', 'spec', '--strict')
+        self.assertEqual(code, 2)  # nothing to assess is never a clean result
+        self.assertIn('nothing to assess', out)
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 2)
 
     def test_bad_key_rejected(self):
         self.assertEqual(run('init', self.tmp / 'x', '--key', 'Bad Key', '--title', 'T', '--client', 'C')[0], 2)
@@ -445,9 +446,7 @@ class RealTemplateTests(Base):
             text = (q / dst).read_text(encoding='utf-8')
             for name in re.findall(r'BEGIN GENERATED:([\w-]+)', text):
                 self.assertTrue(pk.get_block(text, name), '%s:%s empty after generate' % (dst, name))
-        code, found = self.codes(root, 'spec')
-        self.assertIn(code, (0, 1))  # must not crash; an empty pack is reported as info
-        self.assertEqual([f['severity'] for f in found['S001']], ['info'])
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 2)  # an empty pack cannot be assessed
 
 
 class PodTypeTests(Base):
@@ -681,7 +680,7 @@ class PodGuideTests(Base):
         path = self.req(root)
         d = yaml.safe_load(path.read_text(encoding='utf-8'))
         d['pack'].update(pod_type='workflow', companions=['setup', 'uat'], main_outcome='OUT-01', pods=[])
-        d['roles'] += [{'id': r, 'name': '%s Agent' % t, 'kind': 'agent', 'talent': '%s Agent' % t} for t, r in self.AGENTS.items()]
+        d['roles'] += [{'id': r, 'name': '%s Agent' % t, 'kind': 'agent', 'talent': '%s Agent' % t} for t, r in self.AGENTS.items() if t != 'workflow']
         for t in sorted(pk.POD_TYPE_FORMAT):
             out = 'OUT-01' if t == 'workflow' else self.OUTS[t]
             if t == 'workflow':
@@ -721,6 +720,30 @@ class PodGuideTests(Base):
 
     def test_guide_examples_pass_every_pod_type_rule(self):
         self.assertEqual(self.pt(self.family()), {})
+
+    def test_typed_pack_passes_strict_from_end_to_end(self):
+        root = self.family()
+        code, found = self.codes(root, 'spec', strict=True)
+        self.assertEqual(code, 0, {c: [f['message'] for f in fs] for c, fs in found.items()})
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+
+    def test_unfilled_type_files_never_pass_strict(self):
+        sop = (self.SPEC.parents[1] / 'make-pod/assets/template-decision-sop.md').read_text(encoding='utf-8')
+        root = self.family()
+        base = root / '1-requirements/pod-type-artefacts'
+        (base / 'decision-pod/decision-sop-supplier-selection.md').write_text(sop, encoding='utf-8')
+        self.assertIn('placeholder', self.pt(root, 'PT007'))
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 1)
+        bare = self.family(files=False)
+        run('starter', bare)
+        for path in (bare / '1-requirements/pod-type-artefacts').rglob('*.md'):
+            path.write_text(re.sub(r'TODO:? ?', '', path.read_text(encoding='utf-8')), encoding='utf-8')
+        hits = self.codes(bare, 'spec')[1]['PT007']
+        self.assertEqual(sum('starter hint not replaced' in f['message'] for f in hits), sum(len(f['files']) for f in pk.POD_TYPE_FORMAT.values()))
+        for filler in ('<fill this in>', '[NEEDS CLARIFICATION: ask owner]'):
+            path = root / '1-requirements/pod-type-artefacts/workflow-pod/workflow-01-quotation-comparison.md'
+            path.write_text('# W\n\n' + ''.join('## %s\n\n%s\n\n' % (h, filler) for h, _ in pk.POD_TYPE_FORMAT['workflow']['files'][0][3]), encoding='utf-8')
+            self.assertIn('no content: Named output', self.pt(root, 'PT007'))
 
     def test_guide_bad_examples_are_caught(self):
         for kind, fmt in pk.POD_TYPE_FORMAT.items():
@@ -1154,6 +1177,142 @@ class YamlFallbackTests(unittest.TestCase):
                 dst = SKILLS / skill / 'scripts/_vendor' / f.relative_to(PODKIT.parent / '_vendor')
                 self.assertEqual(dst.read_bytes(), f.read_bytes())
             self.assertTrue((SKILLS / skill / 'scripts/_vendor/PyYAML-LICENSE').is_file())
+
+
+class StrictGateTests(Base):
+    """A strict check must not go quiet because of a typo, an empty template or a shape it did not expect."""
+
+    def change(self, fn, root=None):
+        import yaml
+        root = root or self.project()
+        d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
+        fn(d)
+        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False, allow_unicode=True), encoding='utf-8', newline='\n')
+        run('generate', root)
+        return root
+
+    def item(self, d, ident):
+        return next(r for r in d['requirements'] if r['id'] == ident)
+
+    def test_a_typo_never_switches_off_the_write_checkpoint(self):
+        def bypass(d):
+            for r in d['requirements']:
+                if r['type'] == 'agent':
+                    r['irreversible'] = r['consequential'] = False
+            for p in d['process']:
+                p['next'] = [str(n).replace('PS-004: match', 'PS-006: match') for n in p.get('next') or []]
+        for value in ('write', 'Write', ' WRITE', 'wrte', None):
+            with self.subTest(value=value):
+                def fn(d):
+                    bypass(d)
+                    self.item(d, 'IR-001')['direction'] = value
+                code, found = self.codes(self.change(fn), 'spec', strict=True)
+                self.assertEqual(code, 1)
+                self.assertIn('A002', found)
+
+    def test_misspelt_safety_field_is_an_error(self):
+        def fn(d):
+            ag = next(r for r in d['requirements'] if r['type'] == 'agent')
+            ag['irreversable'] = ag.pop('irreversible', True)
+        found = self.codes(self.change(fn), 'spec')[1]
+        self.assertTrue(any('did you mean "irreversible"' in f['message'] for f in found['S001']))
+
+    def test_restricted_data_in_any_spelling(self):
+        for value, bad in (('Restricted', True), ('top secret', True), ('restricted', True), ('internal', False), ('none', False)):
+            with self.subTest(value=value):
+                def fn(d):
+                    self.item(d, 'DR-001')['pii_class'] = value
+                    next(r for r in d['roles'] if r['id'] == 'ROLE-004')['access_level'] = 1
+                    d['permissions'].append({'role': 'ROLE-004', 'object': 'DR-001', 'rights': 'CRUDAX', 'enforced_by': 'scope'})
+                found = self.codes(self.change(fn), 'spec')[1]
+                self.assertEqual(any(f['id'].startswith('PERM:ROLE-004') for f in found.get('A009', [])), bad)
+                self.assertNotIn('A005', found)
+
+    def test_rights_the_tool_recommends_are_accepted(self):
+        for rights in ('R (limited, need-to-know, logged)', 'none', 'No access', 'n/a', '-'):
+            with self.subTest(rights):
+                found = self.codes(self.change(lambda d: d['permissions'].append({'role': 'ROLE-004', 'object': 'DR-001', 'rights': rights, 'enforced_by': 'scope'})), 'spec')[1]
+                self.assertNotIn('S001', found)
+
+    def test_wrong_shapes_and_missing_ids_are_named(self):
+        root = self.change(lambda d: d.update(requirements={'FR-001': {}}, roles={}))
+        self.assertIn('S001', self.codes(root, 'spec')[1])
+        root = self.change(lambda d: d['stories'][0].pop('id'))
+        found = self.codes(root, 'spec')[1]
+        self.assertIn('Entry 1 of "stories"', found['S002'][0]['message'])
+        code, out = run('generate', root)
+        self.assertEqual(code, 2)
+        self.assertIn('stories', out)
+        root = self.project()
+        edit(root / 'pod-project.yaml', 'gates:', 'gates: []\nold_gates:')
+        self.assertEqual(run('status', root)[0], 2)
+
+    def test_duplicate_key_is_an_error_with_a_line(self):
+        root = self.project()
+        path = self.req(root)
+        path.write_text(path.read_text(encoding='utf-8') + '\nrisks: []\n', encoding='utf-8')
+        code, out = run('check', root, '--scope', 'spec')
+        self.assertEqual(code, 2)
+        self.assertRegex(out, r'"risks" is written twice \(line \d+\)')
+
+    def test_baseline_keeps_comments_and_nested_status(self):
+        root = self.change(lambda d: d['pack'].update(access_matrix={'status': 'approved', 'source': 'SRC-DOC-004', 'approved_by': 'ROLE-001'}))
+        import yaml
+        man = root / 'pod-project.yaml'
+        man.write_text(re.sub(r'^(\s+B1:).*$', r'\1 null            # requirements, e.g. v1.0.0', man.read_text(encoding='utf-8'), flags=re.M), encoding='utf-8')
+        self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 0)
+        self.assertEqual(yaml.safe_load(man.read_text(encoding='utf-8'))['baselines']['B1'], 'v1.0.0 (pending-signature)')
+        self.assertEqual(yaml.safe_load(self.req(root).read_text(encoding='utf-8'))['pack']['access_matrix']['status'], 'approved')
+
+    def test_finalise_refuses_a_changed_document(self):
+        root = self.project()
+        run('baseline', root, '--version', '1.0.0')
+        snap = root / '1-requirements/_versions/v1.0.0/prd.md'
+        snap.write_text(snap.read_text(encoding='utf-8') + '\nThe price is doubled.\n', encoding='utf-8')
+        edit(self.req(root), 'signoff: []', 'signoff:\n  - {role: ROLE-001, name: A. Owner, org: client, date: 2026-02-01, method: email, evidence: message id 123}')
+        code, out = run('baseline', root, '--version', '1.0.0', '--finalise')
+        self.assertEqual(code, 1)
+        self.assertIn('prd.md', out)
+
+    def test_diff_sees_scope_and_pack_changes(self):
+        root = self.project()
+        run('baseline', root, '--version', '1.0.0')
+
+        def fn(d):
+            d['scope']['out'] = d['scope']['out'][1:]
+            d['scope']['in'] = ['Pay suppliers']
+            d['pack']['main_outcome'] = 'OUT-09'
+        code, out = run('diff', self.change(fn, root), '--from', '1.0.0')
+        self.assertEqual(code, 0)
+        for text in ('OOS-001', 'SCOPE', 'PACK', 'MAJOR'):
+            self.assertIn(text, out)
+
+    def test_windows_code_page_output(self):
+        root = self.tmp / 'ag'
+        run('init', root, '--key', 'demo', '--title', 'Demo', '--client', 'Example', '--platform', 'agensia')
+        code = ('import sys,io,runpy;sys.stdout=io.TextIOWrapper(sys.stdout.buffer,encoding="cp1252");sys.argv=["podkit","status",%r];runpy.run_path(%r,run_name="__main__")' % (str(root), str(PODKIT)))
+        res = subprocess.run([sys.executable, '-c', code], capture_output=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn('\u2192', res.stdout.decode('utf-8'))
+
+    def test_research_heading_that_would_be_ignored(self):
+        root = self.project()
+        path = next((root / '0-research').rglob('claims.md'))
+        for head in ('## CLM-090 - Clerks bypass approval', '### CLM-091: Deep'):
+            with self.subTest(head):
+                keep = path.read_text(encoding='utf-8')
+                path.write_text(keep + '\n' + head + '\n', encoding='utf-8')
+                self.assertTrue(any('is not read' in f['message'] for f in self.codes(root, 'research')[1]['R001']))
+                path.write_text(keep, encoding='utf-8')
+
+    def test_role_names_and_may_are_not_weak_words(self):
+        def fn(d):
+            for r in d['roles']:
+                if r['id'] == 'ROLE-002':
+                    old, r['name'] = r['name'], 'Customer Support Agent'
+            for q in d['requirements']:
+                q['statement'] = q['statement'].replace(old, 'Customer Support Agent')
+        self.assertNotIn('Q004', self.codes(self.change(fn), 'spec')[1])
 
 
 class FileSafetyTests(Base):

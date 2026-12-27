@@ -163,7 +163,7 @@ All run from the workspace as `python3 -I <skill-dir>/scripts/podkit.py <command
 | `diff <project> --from 1.0.0` | ID-level semantic diff with an impact list; report in `_build/diff-<from>..<to>.md` |
 | `handover <project>` | Build the single-file HTML handover (see `references/handover-documents.md`) |
 
-Exit codes: 0 no errors, 1 errors, 2 could not assess. The tool never prints "pass": a clean check is not approval. Every finding carries `code, severity, id, file, message, fix`.
+Exit codes: 0 no errors, 1 errors, 2 could not assess (for example an empty pack, broken YAML or a key written twice). The tool never prints "pass": a clean check is not approval. Every finding carries `code, severity, id, file, message, fix`.
 
 ## 10. Rule codes
 
@@ -171,8 +171,8 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess. The tool never prints "pa
 
 | Code | Meaning | How to fix |
 |---|---|---|
-| S001 | Required keys or enum values are wrong in `requirements.yaml` | Match the template's keys and allowed values |
-| S002 | An ID has the wrong format, is duplicated, or its prefix does not match `type` | Rename the new item; never reuse an existing ID |
+| S001 | Required keys or allowed values are wrong in `requirements.yaml`, or a safety field is misspelt or missing (`direction`, `pii_class`, `irreversible`, `consequential`). An unknown `direction` counts as write and an unknown `pii_class` counts as restricted, so a typo never switches a safety rule off | Match the template's keys and allowed values |
+| S002 | An ID is missing (the other rules wait until every entry has one), has the wrong format, is duplicated, or its prefix does not match `type` | Rename the new item; never reuse an existing ID |
 | S003 | An ID from the last baseline vanished or changed type | Restore it and set `status: withdrawn` instead of deleting |
 | S004 | A reference does not resolve (actor, lane, source, need, story, output, decision, test, RACI or permission role) | Correct the ID or add the missing item |
 | S005 | A required section heading is missing from the PRD, FDS or user matrix | Restore the heading from the template |
@@ -235,7 +235,7 @@ Active when the pack declares `pack.pod_type`, `pack.companions`, `pack.main_out
 | PT004 | A Pod `hl_cap` exceeds its type ceiling, or an agent's `autonomy` exceeds its Pod cap | Keep `hl_cap` at or below the main type ceiling (lower is allowed); lower autonomy |
 | PT005 | Required files for a Pod's type are missing from `1-requirements/pod-type-artefacts/<pod-slug>/` | Run `podkit starter`, then fill the files with the guide for that type (`references/pod-type-<type>.md`) |
 | PT006 | A required format section is missing, empty or a placeholder | Add the named sections with content to the Pod's type files |
-| PT007 | Warning: a type file does not follow its template (heading missing, empty or out of order, or `TODO` left). Information: a type file has more than 500 lines | Use the fixed headings in order, each with content. Split long files by topic |
+| PT007 | Warning: a type file does not follow its template (heading missing, empty or out of order, a starter hint, `TODO`, `TBD`, `<placeholder>` or `[NEEDS CLARIFICATION]` left). Information: a type file has more than 500 lines | Use the fixed headings in order, each with content. Split long files by topic |
 | PT008 | The Pod family is wrong: the parent is not a Coordinator, more than one Coordinator or fewer than two sub-Pods, a Setup, UAT or Coordinator Pod has a parent, or the Coordinator owns other outcomes, shares an agent role, holds more than R or performs a write step | Follow `references/pod-types.md` section 8 |
 
 ### Visual (V)
