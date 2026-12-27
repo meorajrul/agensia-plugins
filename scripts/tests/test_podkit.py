@@ -872,6 +872,9 @@ class BaselineDiffTests(Base):
         self.assertIn('baseline: 1.0.0', self.req(root).read_text(encoding='utf-8'))
         self.assertIn('B1: v1.0.0', (root / 'pod-project.yaml').read_text(encoding='utf-8'))
         self.assertIn('status: baselined', (snap / 'receipt.sha256').read_text(encoding='utf-8'))
+        self.assertEqual(run('diff', root, '--from', '1.0.0')[0], 0)
+        (snap / 'prd.md').write_text('changed later\n', encoding='utf-8')
+        self.assertEqual(run('diff', root, '--from', '1.0.0')[0], 1)  # the snapshot no longer matches its receipt
         self.assertIn('message id 123', (snap / 'requirements.yaml').read_text(encoding='utf-8'))
 
     def test_baseline_signed_directly_and_refused_when_not_clean(self):
@@ -934,7 +937,8 @@ class PodTests(Base):
     def test_valid_pod_scope(self):
         root = self.project()
         code, found = self.codes(root, 'pod', strict=True)
-        self.assertEqual((code, found), (0, {}))
+        self.assertEqual(code, 0)
+        self.assertEqual([(c, f['severity']) for c, fs in found.items() for f in fs], [('P008', 'info')])  # no tools register: said, not hidden
 
     def test_p002_p003_p006_and_p001(self):
         root = self.project()
@@ -1071,7 +1075,11 @@ class PlatformTests(Base):
         res = self.p008("tools:\n  - {name: post, effect: write, hl: HL3, approval: null, environment: sandbox}\n")
         self.assertEqual([f['id'] for f in res], ['post'])
         self.assertIn('approval gate', res[0]['message'])
-        self.assertEqual(self.p008("tools:\n  - {name: draft, effect: irreversible, hl: HL2, approval: null, environment: sandbox}\n"), [])
+        for tool, word in (('effect: irreversible, hl: HL2, approval: null', 'names no approval gate'), ('effect: write, hl: HL2, approval: not needed', 'not an HC-###'),
+                           ('effect: irreversible, hl: HL4, approval: HC-001', 'HL2 or lower'), ('effect: irreversible, approval: HC-001', 'HL2 or lower')):
+            with self.subTest(tool):
+                res = self.p008('tools:\n  - {name: pay, %s, environment: sandbox}\n' % tool)
+                self.assertTrue(any(word in f['message'] for f in res), res)
         self.assertTrue(self.p008("tools:\n  - {name: x, effect: delete, environment: sandbox}\n"))
 
     def test_p008_environment_rules(self):
@@ -1081,6 +1089,34 @@ class PlatformTests(Base):
             self.assertEqual(len(res), 1, env)
             self.assertEqual(res[0]['severity'], 'error')
             self.assertIn(word, res[0]['message'])
+
+    def test_p008_approval_must_be_a_real_checkpoint(self):
+        root = self.project()
+        (root / '2-pod/environments.yaml').write_text(ENV_OK, encoding='utf-8')
+        for ref, bad in (('HC-001', False), ('HC-999', True)):
+            (root / '2-pod/tools-and-permissions.yaml').write_text('tools:\n  - {name: post, effect: write, hl: HL2, approval: %s, environment: sandbox}\n' % ref, encoding='utf-8')
+            self.assertEqual('P008' in self.codes(root, 'pod')[1], bad)
+
+    def test_p008_runs_for_every_platform_and_checks_workflow_targets(self):
+        root = self.init('agensia')
+        (root / '2-pod/tools-and-permissions.yaml').write_text('tools:\n  - {name: pay, effect: irreversible, hl: HL4, approval: "not needed", environment: live}\n', encoding='utf-8')
+        (root / '2-pod/environments.yaml').write_text(ENV_OK, encoding='utf-8')
+        self.assertEqual(len(self.codes(root, 'pod')[1]['P008']), 3)
+        wf = root / '2-pod/workflows/workflows.yaml'
+        for env, status, bad in (('live', 'specified', True), ('ghost', 'verified', True), ('unverified', 'verified', True), ('unverified', 'specified', False), ('sandbox', 'verified', False)):
+            with self.subTest(env=env, status=status):
+                wf.write_text('schema: agensia-workflows/1\nworkflows:\n  - {id: WF-001, environment: %s, status: %s, tasks: []}\n' % (env, status), encoding='utf-8')
+                hits = [f for f in self.codes(root, 'pod')[1].get('P008', []) if f['id'] == 'WF-001']
+                self.assertEqual(bool(hits), bad)
+
+    def test_p002_needs_both_statements_and_reads_write_contracts(self):
+        root = self.init('generic')
+        wf = root / '2-pod/workflows/workflows.yaml'
+        for task, bad in (('kind: erp_action, irreversible: false', True), ('kind: erp_action, irreversible: false, consequential: false', False),
+                          ('kind: analysis, write_contract: {operation: delete}', True), ('kind: analysis', False)):
+            with self.subTest(task):
+                wf.write_text('schema: agensia-workflows/1\nworkflows:\n  - id: WF-001\n    tasks:\n      - {id: WF-001-T1, %s}\n' % task, encoding='utf-8')
+                self.assertEqual('P002' in self.codes(root, 'pod')[1], bad)
 
     def test_p008_bad_yaml_is_a_finding(self):
         res = self.p008('tools: [\n')
@@ -1118,6 +1154,73 @@ class YamlFallbackTests(unittest.TestCase):
                 dst = SKILLS / skill / 'scripts/_vendor' / f.relative_to(PODKIT.parent / '_vendor')
                 self.assertEqual(dst.read_bytes(), f.read_bytes())
             self.assertTrue((SKILLS / skill / 'scripts/_vendor/PyYAML-LICENSE').is_file())
+
+
+class FileSafetyTests(Base):
+    def linked(self, inside, outside, folder=False):
+        shutil.rmtree(inside) if inside.is_dir() else inside.unlink(missing_ok=True)
+        try:
+            inside.symlink_to(outside, target_is_directory=folder)
+        except (OSError, NotImplementedError):
+            self.skipTest('links are not available')
+
+    def test_links_out_of_the_project_are_refused(self):
+        root = self.project()
+        secret = self.tmp / 'secret.txt'
+        secret.write_text('# private\n', encoding='utf-8')
+        run('check', root, '--scope', 'spec')
+        (root / 'README.md').write_text('# Demo\n', encoding='utf-8')
+        for inside, argv in (('1-requirements/prd.md', ('handover',)), ('1-requirements/_build/check-spec.json', ('check', '--scope', 'spec')), ('README.md', ('status', '--write'))):
+            with self.subTest(inside):
+                keep = (root / inside).read_bytes()
+                self.linked(root / inside, secret)
+                self.assertEqual(run(argv[0], root, *argv[1:])[0], 2)
+                self.assertEqual(secret.read_text(encoding='utf-8'), '# private\n')
+                (root / inside).unlink()
+                (root / inside).write_bytes(keep)
+        self.assertFalse((root / 'handover/handover.html').exists())
+
+    def test_yaml_alias_expansion_is_an_error_not_a_crash(self):
+        root = self.project()
+        bomb = 'a0: &a0 [x, x]\n' + ''.join('a%d: &a%d [%s]\n' % (n, n, ', '.join(['*a%d' % (n - 1)] * 9)) for n in range(1, 9))
+        for text in (bomb, 'a: &a [*a]\n'):
+            (root / 'pod-project.yaml').write_text(text, encoding='utf-8')
+            self.assertEqual(run('status', root)[0], 2)
+
+    def test_bom_and_wrong_encoding(self):
+        root = self.project()
+        path = self.req(root)
+        path.write_bytes(b'\xef\xbb\xbf' + path.read_bytes())
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 0)
+        path.write_bytes('pack: {title: caf\u00e9}'.encode('latin-1'))
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 2)
+
+    def test_handover_out_never_replaces_project_files(self):
+        root = self.project()
+        for name in ('1-requirements/requirements.yaml', 'pod-project.yaml', '1-requirements/prd.md'):
+            keep = (root / name).read_bytes()
+            self.assertEqual(run('handover', root, '--out', name)[0], 2)
+            self.assertEqual((root / name).read_bytes(), keep)
+        mine = root / 'mine.html'
+        mine.write_text('my page', encoding='utf-8')
+        self.assertEqual(run('handover', root, '--out', 'mine.html')[0], 1)
+        self.assertEqual(run('handover', root)[0], 0)
+        self.assertEqual(run('handover', root)[0], 0)  # its own page may be rebuilt
+
+    def test_handover_page_policy(self):
+        root = self.project()
+        pages = []
+        for _ in range(2):
+            run('handover', root)
+            pages.append((root / 'handover/handover.html').read_text(encoding='utf-8'))
+        page = pages[0]
+        nonce = re.search(r"script-src 'nonce-([^']+)'", page).group(1)
+        self.assertGreaterEqual(len(nonce), 20)
+        self.assertNotIn(nonce, pages[1])
+        self.assertIn("default-src 'none'", page)
+        for tag in re.findall(r'<script\b[^>]*>', page):
+            with self.subTest(tag[:90]):
+                self.assertTrue('nonce="%s"' % nonce in tag or 'application/json' in tag or re.search(r'@\d+\.\d+\.\d+/.*integrity="sha384-', tag))
 
 
 class HandoverTests(Base):

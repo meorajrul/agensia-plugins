@@ -49,7 +49,9 @@ import hashlib
 import html
 import json
 import mimetypes
+import os
 import re
+import secrets
 import shutil
 import sys
 from collections import defaultdict
@@ -86,16 +88,69 @@ class PodkitError(Exception):
 
 
 # --------------------------------------------------------------------------- helpers
+PROJECT = {'root': None}  # set by project_root(); read() and write() keep project files inside it
+
+
+def guard(path):
+    """Refuse a project path that a link takes outside the project folder."""
+    path, root = Path(path), PROJECT['root']
+    if root is not None:
+        try:
+            Path(os.path.abspath(path)).relative_to(os.path.abspath(root))
+        except ValueError:
+            return path  # not a project path, for example the bundled template
+        real = root.resolve()
+        if path.resolve() != real and real not in path.resolve().parents:
+            raise PodkitError('%s is linked to a place outside the project; replace the link with the real file or folder' % rel(path, root), 2)
+    return path
+
+
 def read(path):
-    with open(path, encoding='utf-8') as fh:
-        return fh.read()
+    try:
+        with open(guard(path), encoding='utf-8-sig') as fh:
+            return fh.read()
+    except UnicodeDecodeError:
+        raise PodkitError('%s is not UTF-8 text; save it as UTF-8 and try again' % Path(path).name, 2)
 
 
 def write(path, text):
-    path = Path(path)
+    path = guard(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(text)
+    tmp = path.with_name(path.name + '.podkit-tmp')
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
+        os.replace(tmp, path)  # a failed write never leaves a half-written file
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+MAX_YAML_NODES = 500000
+
+
+def parse_yaml(text):
+    """safe_load, but references that expand without limit (or refer to themselves) are an error, not a crash."""
+    data = yaml.safe_load(text)
+    sizes, busy = {}, set()
+
+    def size(v):
+        if not isinstance(v, (dict, list)):
+            return 1
+        if id(v) in busy:
+            raise yaml.YAMLError('a YAML alias refers to itself')
+        if id(v) not in sizes:
+            busy.add(id(v))
+            sizes[id(v)] = 1 + sum(size(x) for x in (v.values() if isinstance(v, dict) else v))
+            busy.discard(id(v))
+            if sizes[id(v)] > MAX_YAML_NODES:
+                raise yaml.YAMLError('the YAML aliases expand to too much data')
+        return sizes[id(v)]
+    try:
+        size(data)
+    except RecursionError:
+        raise yaml.YAMLError('the YAML is nested too deeply')
+    return data
 
 
 def rel(path, root):
@@ -122,7 +177,7 @@ def load_yaml(path, what=None):
     if not path.is_file():
         raise PodkitError('%s not found' % (what or path.name), 2)
     try:
-        data = yaml.safe_load(read(path))
+        data = parse_yaml(read(path))
     except yaml.YAMLError as exc:
         raise PodkitError('%s is not valid YAML: %s' % (what or path.name, str(exc).splitlines()[0]), 2)
     return data
@@ -153,6 +208,7 @@ def project_root(arg):
     root = Path(arg)
     if not root.is_dir():
         raise PodkitError('project folder not found: %s' % arg, 2)
+    PROJECT['root'] = root
     return root
 
 
@@ -346,7 +402,7 @@ class Research:
                 if not found and parts[0] == 'benchmark' and len(parts) > 1 and parts[1] == 'items':
                     fm = strip_frontmatter(text)[1]
                     try:
-                        meta = yaml.safe_load(fm) if fm else None
+                        meta = parse_yaml(fm) if fm else None
                     except yaml.YAMLError:
                         meta = None
                     if isinstance(meta, dict) and meta.get('id'):
@@ -456,7 +512,7 @@ def research_status_map(root):
         idx = Path(root) / RESEARCH / 'handoff' / 'research-index.yaml'
         if idx.is_file():
             try:
-                d = yaml.safe_load(read(idx)) or {}
+                d = parse_yaml(read(idx)) or {}
                 for it in d.get('items', []):
                     out[str(it.get('id'))] = (str(it.get('status', '')), str(it.get('commitment', '')), str(it.get('tag', '')))
             except yaml.YAMLError:
@@ -743,6 +799,7 @@ def cmd_init(args):
         files['%s/adapters/%s/README.md' % (POD, platform)] = '# %s\n\n%s\n' % (platform, ADAPTER_NOTE % platform)
     created, skipped = [], []
     root.mkdir(parents=True, exist_ok=True)
+    PROJECT['root'] = root
     for relp in sorted(files):
         target = root / relp
         if target.exists():
@@ -785,7 +842,7 @@ def id_counts(root):
     req = Path(root) / REQS / REQ_FILE
     if req.is_file():
         try:
-            data = yaml.safe_load(read(req)) or {}
+            data = parse_yaml(read(req)) or {}
             if isinstance(data, dict):
                 for k, v in req_counts(data).items():
                     counts[k] = counts.get(k, 0) + v
@@ -962,7 +1019,7 @@ def benchmark_fields(root):
     if not path.is_file():
         return [], None
     try:
-        data = yaml.safe_load(read(path))
+        data = parse_yaml(read(path))
     except yaml.YAMLError as exc:
         return [], str(exc).splitlines()[0]
     raw = data.get('fields') if isinstance(data, dict) else data
@@ -1756,7 +1813,10 @@ def check_spec(root, strict):
     rstatus = research_status_map(root)
     have_research = bool(rstatus)
     if not reqs and not roles:
-        return [{'code': 'S001', 'severity': 'info', 'id': '', 'file': REQF, 'message': 'requirements.yaml has no roles or requirements yet: nothing to assess.', 'fix': 'Fill the pack (roles, needs, process, requirements) and run the check again.'}]
+        note = {'code': 'S001', 'severity': 'info', 'id': '', 'file': REQF, 'message': 'requirements.yaml has no roles or requirements yet: nothing to assess.', 'fix': 'Fill the pack (roles, needs, process, requirements) and run the check again.'}
+        if isinstance(data.get('pack'), dict) and any(data['pack'].get(k) for k in ('pod_type', 'pods', 'main_outcome')):
+            note.update(severity='error', message='requirements.yaml has no roles or requirements yet, so the Pod types and type files were not checked.', fix='Add the roles first (at least the owner and the agent), then run the check again.')
+        return [note]
 
     # ---- S001 schema keys and enums
     if data.get('schema') != 'agensia-requirements/1':
@@ -1860,7 +1920,7 @@ def check_spec(root, strict):
               'Restore the baseline snapshot or correct pack.baseline.', 'warning')
         else:
             try:
-                old = yaml.safe_load(read(old_path)) or {}
+                old = parse_yaml(read(old_path)) or {}
             except yaml.YAMLError:
                 old = {}
             old_items = {}
@@ -2562,26 +2622,54 @@ def _load_pod_yaml(root, name, add, code):
     if not path.is_file():
         return None, False
     try:
-        data = yaml.safe_load(read(path))
+        data = parse_yaml(read(path))
     except yaml.YAMLError as exc:
         add(code, 'error', name, '%s/%s' % (POD, name), '%s is not valid YAML: %s' % (name, str(exc).splitlines()[0]), 'Fix the YAML syntax.')
         return None, False
     return data, True
 
 
-def check_tools(root, add):
-    """P008: write and irreversible tools need an approval gate or HL2 or lower; every tool needs a verified non-production environment."""
+def load_environments(root, add):
+    data, _ = _load_pod_yaml(root, 'environments.yaml', add, 'P008')
+    return {str(e['id']): e for e in as_list(data.get('environments') if isinstance(data, dict) else None) if isinstance(e, dict) and not empty(e.get('id'))}
+
+
+def environment_problem(env_id, envs):
+    """Why this environment may not be used, as (message, fix, file), or None when it is verified non-production."""
     TP, ENV = '%s/tools-and-permissions.yaml' % POD, '%s/environments.yaml' % POD
+    env = envs.get(str(env_id)) if not empty(env_id) else None
+    if env is None:
+        return ('environment "%s", which is unknown (not in environments.yaml)' % (env_id if not empty(env_id) else ''),
+                'Add the environment to environments.yaml with its kind and verification evidence, or use a verified non-production one.', TP)
+    if str(env.get('kind') or '').strip().lower() != 'non-production':
+        return ('environment %s, which is %s' % (env_id, env.get('kind') or 'of unknown kind'),
+                'Production is never a target. Use a verified non-production environment.', TP)
+    if not truthy(env.get('verified')) or empty(env.get('evidence')):
+        return ('environment %s, which is not verified as non-production (verified: true with evidence is required)' % env_id,
+                'Verify the environment and record how in its evidence field; until then treat it as unknown.', ENV)
+    return None
+
+
+def approval_problem(ref, checkpoints):
+    """Why this approval is not a human checkpoint, or None. checkpoints is None when requirements are not available."""
+    refs = [str(x).strip() for x in as_list(ref) if not empty(x)]
+    if not refs:
+        return 'names no approval gate'
+    for x in refs:
+        if not re.fullmatch(r'HC-\d{3,}', x):
+            return 'has approval "%s", which is not an HC-### checkpoint' % x
+        if checkpoints is not None and x not in checkpoints:
+            return 'names %s, which is not a checkpoint with a human approver in requirements.yaml' % x
+    return None
+
+
+def check_tools(root, add, envs, checkpoints):
+    """P008: a write or irreversible tool needs a human checkpoint; irreversible stays at HL2 or lower; every tool needs a verified non-production environment."""
+    TP = '%s/tools-and-permissions.yaml' % POD
     tdata, ok = _load_pod_yaml(root, 'tools-and-permissions.yaml', add, 'P008')
     if not ok:
         return
-    tools = (tdata.get('tools') if isinstance(tdata, dict) else None) or []
-    envs = {}
-    edata, _ = _load_pod_yaml(root, 'environments.yaml', add, 'P008')
-    for e in (edata.get('environments') if isinstance(edata, dict) else None) or []:
-        if isinstance(e, dict) and not empty(e.get('id')):
-            envs[str(e['id'])] = e
-    for t in tools:
+    for t in as_list(tdata.get('tools') if isinstance(tdata, dict) else None):
         if not isinstance(t, dict):
             add('P008', 'error', '', TP, 'A tools entry is not a mapping.', 'Write each tool as {name, effect, hl, approval, environment}.')
             continue
@@ -2592,20 +2680,28 @@ def check_tools(root, add):
                 'Set effect to read, write or irreversible (use irreversible when in doubt).')
         elif effect != 'read':
             hl = hl_n(t.get('hl'))
-            if empty(t.get('approval')) and (hl is None or hl > 2):
-                add('P008', 'error', name, TP, 'Tool %s has effect %s but names no approval gate and is not limited to HL2 or lower.' % (name, effect),
-                    'Name the approval gate (approval: HC-###) that releases the call, or set hl to HL2 or lower.')
-        env_id = t.get('environment')
-        env = envs.get(str(env_id)) if not empty(env_id) else None
-        if env is None:
-            add('P008', 'error', name, TP, 'Tool %s targets environment "%s", which is unknown (not in environments.yaml).' % (name, env_id if not empty(env_id) else ''),
-                'Add the environment to environments.yaml with its kind and verification evidence, or point the tool at a verified non-production one.')
-        elif str(env.get('kind') or '').strip().lower() != 'non-production':
-            add('P008', 'error', name, TP, 'Tool %s targets environment %s, which is %s.' % (name, env_id, str(env.get('kind') or 'of unknown kind')),
-                'Production is never a target. Use a verified non-production environment or remove the tool.')
-        elif not truthy(env.get('verified')) or empty(env.get('evidence')):
-            add('P008', 'error', name, ENV, 'Environment %s is not verified as non-production (verified: true with evidence is required).' % env_id,
-                'Verify the environment and record how in its evidence field; until then treat it as unknown.')
+            if effect == 'irreversible' and (hl is None or hl > 2):
+                add('P008', 'error', name, TP, 'Tool %s is irreversible but its level is "%s"; it must be HL2 or lower.' % (name, t.get('hl') or ''),
+                    'Set hl to HL2 or lower: a person approves each irreversible action.')
+            problem = approval_problem(t.get('approval'), checkpoints)
+            if problem:
+                add('P008', 'error', name, TP, 'Tool %s has effect %s but %s.' % (name, effect, problem),
+                    'Set approval to the HC-### checkpoint whose human approver releases the call.')
+        problem = environment_problem(t.get('environment'), envs)
+        if problem:
+            add('P008', 'error', name, problem[2], 'Tool %s targets %s.' % (name, problem[0]), problem[1])
+
+
+def check_workflow_environments(flows, envs, add, WF):
+    """P008: a saved or verified Workflow runs only in a verified non-production environment."""
+    for w in flows:
+        env_id = w.get('environment')
+        planned = empty(env_id) or str(env_id).strip().lower() in ('unverified', 'unknown', 'tbd')
+        if planned and str(w.get('status') or 'specified').strip().lower() in ('specified', 'blocked'):
+            continue  # a design that has not chosen its target yet
+        problem = environment_problem(None if planned else env_id, envs)
+        if problem:
+            add('P008', 'error', w.get('id'), WF, 'Workflow %s targets %s.' % (w.get('id'), problem[0]), problem[1])
 
 
 def check_pod(root, strict):
@@ -2620,7 +2716,7 @@ def check_pod(root, strict):
     data = None
     if req_path.is_file():
         try:
-            data = yaml.safe_load(read(req_path))
+            data = parse_yaml(read(req_path))
         except yaml.YAMLError:
             data = None
     data = data if isinstance(data, dict) else None
@@ -2643,11 +2739,13 @@ def check_pod(root, strict):
     for w in flows:
         tasks = [t for t in (w.get('tasks') or []) if isinstance(t, dict)]
         for n, t in enumerate(tasks):
-            if t.get('kind') not in WRITE_KINDS:
+            if t.get('kind') not in WRITE_KINDS and empty(t.get('write_contract')):
                 continue
             irrev, cons = t.get('irreversible'), t.get('consequential')
-            if irrev is not None or cons is not None:
-                risky = truthy(irrev) or truthy(cons)
+            if truthy(irrev) or truthy(cons):
+                risky = True
+            elif irrev is not None and cons is not None:
+                risky = False  # both must be stated: one `false` alone does not switch the check off
             else:
                 ags = [reqm[str(r)] for r in as_list(t.get('requirements')) if data is not None and str(r) in reqm and reqm[str(r)].get('type') == 'agent']
                 risky = any(truthy(a.get('irreversible')) or truthy(a.get('consequential')) for a in ags) if ags else True
@@ -2723,7 +2821,17 @@ def check_pod(root, strict):
             if not (root / POD / name).is_file():
                 add('P007', 'warning', name, '%s/%s' % (POD, name), 'The %s (%s) is not present yet.' % (what, name),
                     'Write it from the make-pod template (make-pod assets) and keep it in %s/.' % POD)
-        check_tools(root, add)
+    envs = load_environments(root, add)
+    checkpoints = None  # without requirements the HC-### cannot be looked up; its format is still checked
+    if data is not None and dl(data, 'requirements'):
+        human = {str(r.get('id')) for r in dl(data, 'roles') if r.get('kind') == 'human'}
+        checkpoints = {str(r.get('id')) for r in dl(data, 'requirements') if r.get('type') == 'checkpoint' and str(r.get('approver')) in human}
+    if (root / POD / 'tools-and-permissions.yaml').is_file():
+        check_tools(root, add, envs, checkpoints)
+    else:
+        add('P008', 'info', '', '%s/tools-and-permissions.yaml' % POD, 'Not assessed: there is no tools and permissions register, so tool approvals and targets were not checked.',
+            'Add %s/tools-and-permissions.yaml and environments.yaml (make-pod templates) before relying on a clean check.' % POD)
+    check_workflow_environments(flows, envs, add, WF)
     # P006
     gates = man.get('gates') or {}
     for chain in (['D0', 'D1', 'D2', 'D3'], ['R0', 'R1', 'R2', 'R3'], ['G%d' % i for i in range(9)]):
@@ -3306,7 +3414,7 @@ SNAPSHOT_SKIP = {'_versions', '_build'}
 def normalised_hash(text):
     """Hash of requirements content. Signoff and the pack status/version/baseline fields are excluded,
     because recording signature changes exactly those."""
-    data = copy.deepcopy(yaml.safe_load(text)) or {}
+    data = copy.deepcopy(parse_yaml(text)) or {}
     data.pop('signoff', None)
     if isinstance(data.get('pack'), dict):
         for k in ('status', 'version', 'baseline'):
@@ -3347,7 +3455,7 @@ def signoff_complete(data):
 
 
 def snapshot_files(src):
-    return sorted(p for p in src.rglob('*') if p.is_file() and not (set(p.relative_to(src).parts) & SNAPSHOT_SKIP))
+    return sorted(guard(p) for p in src.rglob('*') if p.is_file() and not (set(p.relative_to(src).parts) & SNAPSHOT_SKIP))
 
 
 def write_receipt(dest, version, status, text_yaml):
@@ -3356,6 +3464,18 @@ def write_receipt(dest, version, status, text_yaml):
     for p in sorted(q for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256'):
         lines.append('%s  %s' % (sha256_bytes(p.read_bytes()), p.relative_to(dest).as_posix()))
     write(dest / 'receipt.sha256', '\n'.join(lines) + '\n')
+
+
+def check_receipt(dest, version):
+    """A baseline that no longer matches its receipt is not evidence of what was agreed."""
+    path = dest / 'receipt.sha256'
+    if not path.is_file():
+        raise PodkitError('baseline v%s has no receipt.sha256, so it cannot be verified' % version, 1)
+    listed = dict(reversed(ln.split('  ', 1)) for ln in read(path).splitlines() if ln and not ln.startswith('#') and '  ' in ln)
+    now = {q.relative_to(dest).as_posix(): sha256_bytes(guard(q).read_bytes()) for q in dest.rglob('*') if q.is_file() and q.name != 'receipt.sha256'}
+    bad = sorted(k for k in set(listed) | set(now) if listed.get(k) != now.get(k))
+    if bad:
+        raise PodkitError('baseline v%s changed after it was written: %s. Restore it from your signed copy' % (version, ', '.join(bad)), 1)
 
 
 def cmd_baseline(args):
@@ -3371,6 +3491,7 @@ def cmd_baseline(args):
         rc = dest / 'receipt.sha256'
         if not rc.is_file() or 'status: pending-signature' not in read(rc):
             raise PodkitError('nothing to finalise: v%s has no pending-signature receipt' % version, 1)
+        check_receipt(dest, version)
         data = load_requirements(root)
         if not signoff_complete(data):
             raise PodkitError('signoff is still incomplete (name, date and evidence for every entry)', 1)
@@ -3475,7 +3596,7 @@ def compute_diff(old, new, wfs):
 def load_wfs(root):
     p = root / POD / 'workflows' / WF_FILE
     try:
-        d = yaml.safe_load(read(p)) if p.is_file() else None
+        d = parse_yaml(read(p)) if p.is_file() else None
     except yaml.YAMLError:
         d = None
     return [w for w in (d or {}).get('workflows', []) if isinstance(w, dict)] if isinstance(d, dict) else []
@@ -3490,11 +3611,13 @@ def cmd_diff(args):
     if args.to != 'current' and not SEMVER.fullmatch(args.to.lstrip('v')):
         raise PodkitError('--to must be a version like 1.0.0 or "current"', 2)
     old = load_yaml(root / REQS / '_versions' / ('v%s' % frm) / REQ_FILE, 'baseline v%s' % frm)
+    check_receipt(root / REQS / '_versions' / ('v%s' % frm), frm)
     if args.to == 'current':
         new, label = load_requirements(root), 'current'
     else:
         label = args.to.lstrip('v')
         new = load_yaml(root / REQS / '_versions' / ('v%s' % label) / REQ_FILE, 'version v%s' % label)
+        check_receipt(root / REQS / '_versions' / ('v%s' % label), label)
     d = compute_diff(old or {}, new or {}, load_wfs(root))
     lines = ['# Requirements diff: v%s to %s' % (frm, label), '',
              '%d added, %d withdrawn, %d modified, %d MAJOR.' % (len(d['added']), len(d['withdrawn']), len(d['modified']), len(d['major'])), '']
@@ -3573,7 +3696,7 @@ def embed_images(md, doc_dir, root, notes):
 def doc_title(text, fallback):
     body, fm = strip_frontmatter(text)
     try:
-        meta = yaml.safe_load(fm) if fm else None
+        meta = parse_yaml(fm) if fm else None
     except yaml.YAMLError:
         meta = None
     if isinstance(meta, dict) and meta.get('title'):
@@ -3631,7 +3754,8 @@ def cmd_handover(args):
                ''.join('<div class="stat"><div class="v">%s</div><div class="k">%s</div></div>' % (esc(str(n)), esc(k)) for k, n in shown)))
     generated = now_iso()
     values = {'TITLE': esc(title), 'SUBTITLE': esc(subtitle), 'NAV': nav, 'HERO': hero, 'DOCS_JSON': json_for_script(docs), 'GENERATED': generated}
-    out_text = re.sub(r'\{\{(TITLE|SUBTITLE|NAV|HERO|DOCS_JSON|GENERATED)\}\}', lambda m: values[m.group(1)], tpl)
+    values['NONCE'] = secrets.token_urlsafe(18)
+    out_text = re.sub(r'\{\{(TITLE|SUBTITLE|NAV|HERO|DOCS_JSON|GENERATED|NONCE)\}\}', lambda m: values[m.group(1)], tpl)
     out_arg = Path(args.out or 'handover/handover.html')
     out = (root / out_arg).resolve()
     try:
@@ -3640,6 +3764,10 @@ def cmd_handover(args):
         out.relative_to(root.resolve())
     except ValueError:
         raise PodkitError('--out must be a relative path inside the project folder', 2)
+    if out.suffix.lower() not in ('.html', '.htm'):
+        raise PodkitError('--out must end in .html', 2)
+    if out.exists() and 'Generated by podkit' not in read(out):
+        raise PodkitError('refusing to overwrite %s: podkit did not create it' % rel(out, root.resolve()), 1)
     write(out, out_text)
     print('Wrote %s (%d documents: %s)' % (rel(out, root), len(docs), ', '.join(d['id'] for d in docs)))
     for n in sorted(set(notes)):

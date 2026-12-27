@@ -12,7 +12,7 @@ Agensia Harness helps you answer both questions before you connect an assistant 
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog e178e6f2466a6faf068e5cb70f30e18b98c521c723d24519b683bd9ebe06a390 -->
+<!-- catalog b47a1d83f944c3e10cd143d5866ff9668da93e6ac6a2d160b1bd6e6d0e440245 -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information. [Install the plugin or one skill](docs/INSTALL.md), then describe one example in your own words.

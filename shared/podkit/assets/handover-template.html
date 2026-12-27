@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{NONCE}}' https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>{{TITLE}}</title>
 <!--
   Agensia Pod handover template (single file, no build step).
-  podkit replaces six double-brace placeholders: TITLE, SUBTITLE, NAV, HERO, DOCS_JSON, GENERATED (never write them in comments). GENERATED is a timestamp string.
+  podkit replaces seven double-brace placeholders: TITLE, SUBTITLE, NAV, HERO, DOCS_JSON, GENERATED, NONCE (never write them in comments). NONCE is new in every build:
+  only the two scripts of this page and the two pinned libraries may run, and nothing is requested from another site. GENERATED is a timestamp string.
 
   HTML-escape TITLE, SUBTITLE and GENERATED. In DOCS_JSON replace "<" with "<" so no "</script>" can occur.
   DOCS_JSON = [{"id": "...", "title": "...", "markdown": "..."}]. Each section gets id = doc id (an extra
@@ -35,9 +38,10 @@
   Draw checkpoints as diamonds: HC1{"HC-001 approve"}:::checkpoint
 
   Libraries (the only external dependencies, loaded from the CDN at the end of the body):
-  marked and mermaid. Without them the page still works and shows the Markdown source.
+  marked and mermaid, pinned to one version with an integrity hash. When you change a version, change the hash
+  and the Content-Security-Policy together. Without them the page still works and shows the Markdown source.
 -->
-<script>
+<script nonce="{{NONCE}}">
 try { var t = localStorage.getItem('agensia-handover-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
 </script>
 <style>
@@ -242,9 +246,9 @@ p.figcap { text-align:center; }
 </main>
 
 <script type="application/json" id="docs-data">{{DOCS_JSON}}</script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
-<script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js" integrity="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F" crossorigin="anonymous"></script>
+<script nonce="{{NONCE}}">
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -394,6 +398,19 @@ p.figcap { text-align:center; }
 
   /* ---------- document rendering ---------- */
   var LEG = /(human lane|agent lane|system lane|human checkpoint)/gi;
+  function clean(node) {
+    $$('script,object,embed,link,meta,base,form', node).forEach(function (e) { e.remove(); });
+    $$('*', node).forEach(function (e) {
+      Array.prototype.slice.call(e.attributes).forEach(function (a) { if (/^on/i.test(a.name)) e.removeAttribute(a.name); });
+    });
+    $$('img', node).forEach(function (im) {
+      var s = (im.getAttribute('src') || '').trim();
+      if (/^data:image\//i.test(s)) return;
+      var sp = document.createElement('span'); sp.className = 'chip';
+      sp.textContent = (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(s) ? 'image blocked: ' : 'image not embedded: ') + (im.alt || s || 'external');
+      im.replaceWith(sp);
+    });
+  }
   function postProcess(body, doc) {
     var first = body.firstElementChild;
     if (first && first.tagName === 'H1' && first.textContent.trim().toLowerCase() === String(doc.title || '').trim().toLowerCase()) first.remove();
@@ -428,14 +445,10 @@ p.figcap { text-align:center; }
     });
     $$('a[href]', body).forEach(function (a) {
       var h = a.getAttribute('href').trim();
-      if (/^(https?:|mailto:)/i.test(h)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      else if (/^[a-z][a-z0-9+.-]*:/i.test(h)) a.removeAttribute('href');
-    });
-    $$('img', body).forEach(function (im) {
-      var s = (im.getAttribute('src') || '').trim();
-      if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^data:image\//i.test(s)) {
-        var sp = document.createElement('span'); sp.className = 'chip'; sp.textContent = 'image blocked: ' + (im.alt || 'external'); im.replaceWith(sp);
-      } else if (!/^data:/i.test(s)) im.title = im.title || 'File not embedded: ' + s;
+      if (/^#/.test(h)) return;
+      // a.protocol is what the browser will really open, whatever tabs or entities the source text hides
+      if (/^(https?|mailto):$/.test(a.protocol) && /^(https?:|mailto:)/i.test(h)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      else a.removeAttribute('href');
     });
     $$('pre > code', body).forEach(function (c) {
       var pre = c.parentNode;
@@ -484,7 +497,13 @@ p.figcap { text-align:center; }
     sec.innerHTML = h + '<div class="doc-body"></div>';
     var body = $('.doc-body', sec);
     if (hasMarked) {
-      try { body.innerHTML = window.marked.parse(p.body, { gfm: true }); postProcess(body, doc); }
+      try {
+        // build in an inert document: images are not requested and handlers do not run until the content is cleaned
+        var inert = new DOMParser().parseFromString('<body>' + window.marked.parse(p.body, { gfm: true }) + '</body>', 'text/html').body;
+        clean(inert);
+        while (inert.firstChild) body.appendChild(document.adoptNode(inert.firstChild));
+        postProcess(body, doc);
+      }
       catch (e) { hasMarked = false; }
     }
     if (!hasMarked) {
