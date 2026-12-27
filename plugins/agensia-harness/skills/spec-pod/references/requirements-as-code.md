@@ -65,7 +65,7 @@ Requirement ID prefix follows `type`: functional FR · agent AG · checkpoint HC
 | `kpis` | id, name, kind (primary / secondary / guardrail), baseline, target, floor, unit, timeframe, method, needs | Exactly one primary, at least one guardrail |
 | `scope` | `in`, `out` (OOS items with reason and optional revisit), `unchanged` | Exclusions protect scope more than inclusions |
 | `epics`, `stories` | Grouping and the story record | The story card is `stories/st-###.md` |
-| `outputs` | Named outputs with audience, `binding` and `variable` elements, spec anchor; with the Pod type framework: `outcome_type` (knowledge, decision, workflow, setup, uat, drafting, monitoring, intake) and `pod` (owning Pod name) | Binding = contractual structure; variable = normal variation |
+| `outputs` | Named outputs with audience, `binding` and `variable` elements, spec anchor; with the Pod type framework: `outcome_type` (knowledge, decision, workflow, setup, uat, drafting, monitoring, intake, coordinator) and `pod` (owning Pod name) | Binding = contractual structure; variable = normal variation |
 | `process` | To-be steps (and as-is steps with `asis: true`) | Lane is a ROLE ID; `hl_status` is always `proposed`; gateways have two or more `next` entries |
 | `requirements` | Statement, type, EARS pattern, actor, priority, provenance, verification, status, acceptance criteria | Extra fields by type below |
 | `raci` | activity (PS id), R, A, C, I | One human A per row |
@@ -179,6 +179,7 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess (for example an empty pack
 | S006 | A GENERATED block differs from a fresh rebuild | Run `generate`; edit the YAML rather than the block |
 | S007 | A placeholder (`TBD`, `TODO`, `<…>`, `[NEEDS CLARIFICATION`) is outside the open questions | Resolve it or move it to `open_questions` |
 | S008 | A waiver names a non-waivable rule (A001, A002, A006, A008, T010); the waiver is ignored — error at `--strict` | Remove the waiver and fix the finding |
+| S009 | A question marked `blocking: true` is still open. Warning in a draft, error with `--strict`, so it stops the baseline | Record the owner's answer and set `status: answered` |
 
 ### Requirement quality (Q)
 

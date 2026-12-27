@@ -200,6 +200,8 @@ What is wrong:
 - Everything is created without a yes from the administrator.
 - Nothing is read back, so mistakes appear only in daily use.
 
+**Nothing to list?** If the Pack has no saved workflow or schedule, keep the heading and write why, for example "None in this Pack: the officer starts each comparison by hand."
+
 ## Tests
 
 | Test | Pass when |

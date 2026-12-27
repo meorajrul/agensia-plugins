@@ -70,7 +70,7 @@ Each phase has explicit artefacts and exit criteria. The chain is recommended, n
 
 - Treat requirements as source code: one canonical `requirements.yaml`, generated human views, stable IDs, one testable "shall" per requirement, tests for every acceptance criterion, a lint gate and a frozen, fingerprinted baseline.
 - Decide each layer of the harness on paper before building: roles and lanes, process steps, checkpoints, data and integrations, proposed authority, outputs and tests. Requirements describe the need, not a platform: do not name platform features in them.
-- Give every outcome a **Pod type** at R0 (knowledge, decision, workflow, setup, uat, drafting, monitoring, intake or coordinator), name each Pod after its main outcome and record the Pack main type, its Setup and UAT companions and the typed Pod list in `requirements.yaml`. Create each Pod's type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/` in that type's lint format; `podkit check --scope spec` rules PT001-PT006 flag violations (section 4).
+- Give every outcome a **Pod type** at R0 (knowledge, decision, workflow, setup, uat, drafting, monitoring, intake or coordinator), name each Pod after its main outcome and record the Pack main type, its Setup and UAT companions and the typed Pod list in `requirements.yaml`. Create each Pod's type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/` in that type's lint format; `podkit check --scope spec` rules PT001-PT008 flag violations (section 4).
 - Budget the trade-off: richer context, stronger verification and safer environments improve reliability but cost time, tokens and effort. More tools and autonomy raise coverage and also the blast radius.
 
 ### Phase 2 — Build (make-pod G0–G6)

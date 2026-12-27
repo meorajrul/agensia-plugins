@@ -6,7 +6,7 @@ What changes for people who use the skills. Newest first.
 
 **Added**
 - One guide for each Pod type, with fixed headings, a filled example and a bad example.
-- `podkit starter` creates the files for a Pod type.
+- `podkit starter` creates the files for a Pod type, and `check --only PT` checks a partial draft.
 - The Coordinator type, which routes to sub-Pods (PT008).
 - Credits, a security policy and automatic tests.
 
@@ -14,6 +14,7 @@ What changes for people who use the skills. Newest first.
 - P008 now runs on every platform. A write or irreversible tool must name a real `HC-###` checkpoint, an irreversible tool stays at HL2 or lower, and a Workflow may not target production.
 - An empty pack, a key written twice or a file that is not UTF-8 now stops the check with exit code 2.
 - A misspelt or unknown safety value is an error. It used to switch the rule off without a word.
+- S009 is new: a question marked `blocking: true` now stops a baseline while it is open.
 - P002 skips a write only when `irreversible` and `consequential` are both `false`.
 - PT007 warns when a type file differs from its template or still has placeholders. The warning blocks `--strict`.
 - A case passes only if all three runs pass. Earlier text also allowed a majority.

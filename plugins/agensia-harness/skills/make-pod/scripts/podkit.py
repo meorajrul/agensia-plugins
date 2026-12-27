@@ -17,7 +17,7 @@ Commands (paths are relative to the current working directory):
     index <dir>
         Parse the 0-research registers into handoff/research-index.yaml and refresh the
         benchmark matrix block.
-    check <dir> --scope research|spec|pod|all [--strict] [--json]
+    check <dir> --scope research|spec|pod|all [--strict] [--json] [--only PT]
         Run the validators. Exit 0 = no errors, 1 = errors (or warnings with --strict),
         2 = could not assess. A clean check is not approval.
     generate <dir>
@@ -955,6 +955,9 @@ def cmd_status(args):
     for s in summ or ['(none yet - run `podkit check`)']:
         print('  ' + s)
     nxt = next((g for g in GATE_ORDER if gate_state(gates.get(g, 'open')) == 'open'), None)
+    if nxt == 'D0' and counts.get('ROLE'):  # requirements exist, so the work started at spec-pod
+        print('\nResearch gates D0-D3 are open. If you skipped research-pod, waive them with a reason in pod-project.yaml.')
+        nxt = next((g for g in GATE_ORDER if g.startswith('R') and gate_state(gates.get(g, 'open')) == 'open'), nxt)
     print('\nNext step: %s' % ('Gate %s %s: %s' % (nxt, gate_name(nxt, platform), next_step(nxt, platform)) if nxt else 'all gates are closed'))
     if args.write:
         readme = root / 'README.md'
@@ -1365,7 +1368,7 @@ POD_TYPE_FORMAT = {
                 ('Inputs', 'each input with unit, source, maximum age and what to do if it is missing'),
                 ('Gates', 'the required checks: what blocks an option, and what evidence clears it'),
                 ('Criteria and calculation', 'the ranking rule: criteria, scale, weights, formula and rounding'),
-                ('From result to one action', 'after the choice: one action for a clear winner, a tie, a value on the limit and no eligible option'),
+                ('From result to one action', 'once the scores are known: one action for a clear winner, a tie, one eligible option, a value on the limit, a missing preference and no eligible option'),
                 ('Parameters', 'the version of the decision-parameters file that holds every value'),
                 ('Authority', 'who may run, commit and agree, their limits, and cover for absence'),
                 ('Procedure', 'one instruction per step; a person makes and records the choice'),
@@ -1423,7 +1426,7 @@ POD_TYPE_FORMAT = {
             ('exact', 'starter-prompts.md', 'starter-prompts.md', [
                 ('Suggested prompts', 'three to five prompts that match tested scenarios'),
                 ('What to expect', 'the result each prompt gives')]),
-            ('prefix', 'sample-data-', 'sample-data-{slug}.md', [
+            ('prefix', 'sample-data-', 'sample-data-first-run.md', [
                 ('Sample records', 'invented records only, never real customer or personal data'),
                 ('Expected result', 'what the first run on this data must return')])],
         'topics': [('ready checklist', ['ready checklist', 'checklist']), ('settings card', ['settings']), ('workflow list', ['workflow list']),
@@ -1431,7 +1434,7 @@ POD_TYPE_FORMAT = {
     },
     'uat': {
         'files': [
-            ('prefix', 'scenario-', 'scenario-01-{slug}.md', [
+            ('prefix', 'scenario-', 'scenario-01-normal-request.md', [
                 ('What this tests', 'the outcome and the user role'),
                 ('Starter prompt', 'the words the user types'),
                 ('Required inputs', 'what the user must supply'),
@@ -2131,6 +2134,11 @@ def check_spec(root, strict):
                 E('S006', '%s:%s' % (fname, name), 'GENERATED block "%s" is out of date.' % name,
                   'Run `podkit generate`. Never edit inside the markers; change requirements.yaml instead.', file='%s/%s' % (REQS, fname))
 
+    # ---- S009 blocking questions
+    for q in dl(data, 'open_questions'):
+        if truthy(q.get('blocking')) and str(q.get('status') or 'open').strip().lower() not in ('closed', 'answered', 'resolved', 'withdrawn'):
+            E('S009', q.get('id'), 'Blocking question is still open: %s' % short(q.get('question') or '', 120), 'Get the answer from the owner, record it, and set status: answered. If it no longer blocks, set blocking: false with the reason.', sev_strict)
+
     # ---- S007 placeholders
     docs = [p for p in sorted((root / REQS).glob('*.md')) if p.name not in ('README.md', 'CHANGELOG.md', 'open-questions.md')]
     docs += sorted((root / REQS / 'stories').glob('st-*.md')) if (root / REQS / 'stories').is_dir() else []
@@ -2168,6 +2176,7 @@ def check_spec(root, strict):
         for name in sorted((str(x.get('name')) for x in roles.values() if x.get('name')), key=len, reverse=True):
             plain = re.sub(re.escape(name), ' ', plain, flags=re.I)
         plain = re.sub(r'(?<=[a-z0-9,] )May\b', ' ', plain)
+        plain = re.sub(r'\bat most(?=\s+\S*\d)', ' ', plain, flags=re.I)  # "at most RM6,000" is a limit, not a vague word
         for w, rx in VAGUE_ERROR_RE:
             if w != 'and/or' and rx.search(plain):
                 E('Q004', i, 'Vague word "%s" in the statement.' % w, 'Replace "%s" with a number, threshold, named rule, eval set or explicit behaviour.' % w)
@@ -2986,9 +2995,18 @@ def cmd_check(args):
     root = project_root(args.dir)
     load_manifest(root)
     results, code = run_check(root, args.scope, args.strict)
+    hidden = 0
+    if args.only:  # a partial draft: the saved report stays complete, and the rest is counted below
+        for r in results.values():
+            keep = [f for f in r['findings'] if f['code'].startswith(args.only.upper())]
+            hidden += len(r['findings']) - len(keep)
+            r['findings'] = keep
+            r['summary'] = {k + s: sum(f['severity'] == k for f in keep) for k, s in (('error', 's'), ('warning', 's'), ('info', ''))}
+        bad = [f for r in results.values() for f in r['findings'] if f['severity'] == 'error' or (args.strict and f['severity'] == 'warning')]
+        code = 1 if bad else (2 if code == 2 else 0)
     if args.json:
         print(json.dumps({'scope': args.scope, 'strict': args.strict, 'exit': code,
-                          'results': {k: {'summary': v['summary'], 'not_assessed': v['not_assessed'], 'findings': v['findings']} for k, v in results.items()}},
+                          'only': args.only, 'not_shown': hidden, 'results': {k: {'summary': v['summary'], 'not_assessed': v['not_assessed'], 'findings': v['findings']} for k, v in results.items()}},
                          indent=2, ensure_ascii=False))
         return code
     total = defaultdict(int)
@@ -3001,7 +3019,9 @@ def cmd_check(args):
         for n in r['not_assessed']:
             print('NOT ASSESSED (%s): %s' % (sc, n))
     print('\nscope %s%s: %d errors, %d warnings, %d info' % (args.scope, ' (strict)' if args.strict else '', total['error'], total['warning'], total['info']))
-    if code == 0:
+    if args.only:
+        print('only %s rules are shown; %d other finding(s) are in the saved report' % (args.only.upper(), hidden))
+    if code == 0 and not args.only:
         print('no blocking findings — a clean check is not approval')
     return code
 
@@ -3918,6 +3938,7 @@ def build_parser():
     p.add_argument('--scope', required=True, choices=['research', 'spec', 'pod', 'all'])
     p.add_argument('--strict', action='store_true')
     p.add_argument('--json', action='store_true')
+    p.add_argument('--only', default=None, metavar='PREFIX', help='show only rules that start with these letters, for example PT; the rest is counted, not hidden')
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser('generate', help='rewrite GENERATED blocks')
     p.add_argument('dir')

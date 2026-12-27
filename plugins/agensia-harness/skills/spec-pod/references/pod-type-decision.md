@@ -36,7 +36,7 @@ Create these with `podkit starter <project-root>` ([how to run podkit](pod-types
 | Inputs | Each input with unit, source, maximum age and what to do if it is missing |
 | Gates | The required checks: what blocks an option, and what evidence clears it |
 | Criteria and calculation | The ranking rule: criteria, scale, weights, formula and rounding |
-| From result to one action | After the choice: one action for a clear winner, a tie, a value on the limit and no eligible option |
+| From result to one action | Once the scores are known: one action for a clear winner, a tie, one eligible option, a value on the limit, a missing preference and no eligible option |
 | Parameters | The version of the decision-parameters file that holds every value |
 | Authority | Who may run, commit and agree, their limits, and cover for absence |
 | Procedure | One instruction per step; a person makes and records the choice |
@@ -128,13 +128,15 @@ These are the required checks. A blocked option is always shown with its reason.
 
 ## 8. From result to one action
 
-After the choice is ready to make:
+Once the scores are known:
 
 | Case | Action |
 |---|---|
 | Highest score leads by more than P-11 | Suggest it and ask the Purchasing Manager |
 | The lead is P-11 or less, or a tie | Show both as too close to call; suggest neither |
 | A value exactly on the limit | It passes |
+| Only one eligible option | Show it with its score and say it is the only one. The Purchasing Manager may still defer |
+| A preference value is missing | Show the gap. Rank the options that have every value and suggest none until the gap is filled |
 | No eligible option | Offer defer or new quotations |
 
 What would change the answer: always show the smallest change in a weight or value that would put another option first.
@@ -228,7 +230,7 @@ Version: 1.0 | Status: draft | Owner: Purchasing Manager
 | Class | If the value is missing |
 |---|---|
 | Requirement | Hold the option |
-| Preference | Show the gap and leave that ranking open |
+| Preference | Show the gap, do not score that option and suggest none until it is filled |
 | Risk | Show it as unknown |
 | Context | Leave it blank; it is never scored |
 
@@ -267,6 +269,10 @@ What is wrong:
 - There is no safe way out such as defer.
 - The Pod approves its own suggestion. A named person must choose.
 - Thirteen of the 16 sections are missing, including gates, exceptions and the decision record.
+
+**When you do not know who covers for the approver**, do not invent a role. Write "No agreed cover: the choice waits" and add a blocking open question.
+
+**Saving the result.** The Pod may save the comparison and the recorded choice only after the person has chosen. Any other action belongs to a Workflow Pod.
 
 ## Tests
 

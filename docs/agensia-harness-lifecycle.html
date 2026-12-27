@@ -118,7 +118,9 @@ pre.source { white-space:pre-wrap; overflow-wrap:anywhere; }
 .table-wrap { overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:var(--r-sm); margin:0 0 18px; background:var(--surface); }
 .table-wrap table { margin:0; }
 table { border-collapse:separate; border-spacing:0; width:100%; font-size:14px; }
-@media (max-width:600px) { .table-wrap { max-height:none; } .table-wrap th, .table-wrap td { padding:6px 7px; font-size:13px; min-width:0; overflow-wrap:anywhere; } }
+@media (max-width:600px) { .table-wrap { max-height:none; } .table-wrap th, .table-wrap td { padding:6px 5px; font-size:12.5px; min-width:0; overflow-wrap:break-word; }
+  table.stack thead { position:absolute; left:-9999px; } table.stack tr { display:block; padding:10px 12px; border-bottom:1px solid var(--line-soft); }
+  .table-wrap table.stack td { display:block; padding:1px 0; border:0; font-size:14px; white-space:normal; } }
 th, td { text-align:left; vertical-align:top; padding:8px 12px; border-bottom:1px solid var(--line-soft); }
 th { position:sticky; top:0; z-index:2; background:var(--ink); color:var(--paper); font-size:12px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
 tbody tr:nth-child(even) td { background:color-mix(in srgb, var(--paper) 55%, var(--surface)); }
@@ -499,7 +501,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <h2>Pod types and typed outcomes</h2>
   <p class="sub-lede">Every outcome carries one <strong>Pod type</strong>, set with the owner at spec-pod gate R0, and the Pod is named after its main outcome's type. A Pack ships one <strong>Setup</strong> Pod and one <strong>UAT</strong> Pod alongside the work Pods. Type caps proposed authority and prescribes the artefacts each Pod must carry; it never raises an HL.</p>
   <div class="table-wrap">
-    <table>
+    <table class="stack">
       <thead><tr><th>Type</th><th>Ends with</th><th>Highest authority</th><th>When it runs</th></tr></thead>
       <tbody>
         <tr><td><strong>Knowledge</strong></td><td>A cited answer, or &ldquo;not in the sources&rdquo;</td><td>HL0 read only</td><td>Whenever someone asks; answers from approved sources and changes nothing</td></tr>

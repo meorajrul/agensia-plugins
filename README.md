@@ -29,7 +29,7 @@ Then say what you need in your own words:
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 3bb7c8a1135af216178bdabdb8ba1b74a00719e9f812bb501e6d99662701d477 -->
+<!-- catalog 3ddf9cc2e678208f065a4a1d40e2d924ad7866b1c7ee50d61f0216498bb9c0ab -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information. A small, low-risk task can stay small: ask for the Bronze tier and a draft first.
@@ -65,7 +65,8 @@ There are nine kinds of Pod. One answers questions, one compares options, one dr
 | Item | Status |
 |---|---|
 | `podkit` checks and packaging | Automated tests run on every change |
-| Installing the plugin | Checked in Claude Code, Codex and Gemini CLI. Other apps: see the [install guide](docs/INSTALL.md) |
+| Installing the plugin | Checked in Claude Code, Codex, Gemini CLI and GitHub Copilot CLI. Other apps: see the [install guide](docs/INSTALL.md) |
+| Same brief, three separate AI agents | All 47 required headings, the Pod types and the authority limits matched. One brief, one AI model, December 2026 |
 | Evaluation scenarios for the skills | Written, not yet run and published |
 | One Pod handing work to another | Not tested on any platform |
 

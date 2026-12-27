@@ -1315,6 +1315,35 @@ class StrictGateTests(Base):
         self.assertNotIn('Q004', self.codes(self.change(fn), 'spec')[1])
 
 
+class DraftTests(Base):
+    def test_blocking_question_stops_strict_and_baseline(self):
+        root = self.project()
+        row = 'open_questions:\n  - {id: OQ-090, question: Who covers, owner: ROLE-001, due: 2026-03-01, blocking: true, status: %s}'
+        req = self.req(root).read_text(encoding='utf-8')
+        self.assertRegex(req, r'(?m)^open_questions:')
+        head = re.sub(r'(?ms)^open_questions:.*?(?=^\S)', '', req)
+        for status, sev in (('open', 'warning'), ('answered', None)):
+            self.req(root).write_text(head + '\n' + row % status + '\n', encoding='utf-8')
+            run('generate', root)
+            self.assertEqual([f['severity'] for f in self.codes(root, 'spec')[1].get('S009', [])], [sev] if sev else [])
+            self.assertEqual(run('baseline', root, '--version', '1.0.0')[0], 1 if sev else 0)
+
+    def test_only_shows_one_group_and_counts_the_rest(self):
+        root = self.project()
+        (root / '1-requirements/fds.md').unlink()
+        self.assertEqual(run('check', root, '--scope', 'spec')[0], 1)
+        code, out = run('check', root, '--scope', 'spec', '--only', 'PT')
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r'only PT rules are shown; [1-9]\d* other finding')
+        self.assertNotIn('a clean check is not approval', out)
+
+    def test_at_most_with_a_number_is_a_limit(self):
+        root = self.project()
+        old = re.search(r'statement: "(When an invoice[^"]*)\."', self.req(root).read_text(encoding='utf-8')).group(1)
+        edit(self.req(root), old, old + ' in at most 30 seconds')
+        self.assertFalse([f for f in self.codes(root, 'spec')[1].get('Q004', []) if 'most' in f['message']])
+
+
 class FileSafetyTests(Base):
     def linked(self, inside, outside, folder=False):
         shutil.rmtree(inside) if inside.is_dir() else inside.unlink(missing_ok=True)

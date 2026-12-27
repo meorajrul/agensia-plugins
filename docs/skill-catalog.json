@@ -6,7 +6,7 @@
     "description": "Finds out what an AI agent or assistant (a “Pod”) should help with, using interviews, notes and approved research. Use when someone has a problem or an idea for an AI agent and needs discovery, scoping, a comparison of approaches, or a review of discovery meeting transcripts. The owner confirms the findings before requirements start. Not for general web research or ordinary meeting minutes.",
     "task": "Understand a problem",
     "result": "A summary of the evidence, open questions and possible approaches",
-    "sha256": "be600dc38689007aaf930230d1905687425669053f264bdf06e0bcfe6611d676",
+    "sha256": "59c994bf2f7311edead6e275c5f51dfd466251bdcf163aecc7d15a4dc5afa1d2",
     "shared_scripts_sha256": null
   },
   {
@@ -16,7 +16,7 @@
     "description": "Turns confirmed needs into testable requirements for an AI agent or assistant (a “Pod”): PRD, functional design, Pod types, roles, decision criteria, acceptance tests, sign-off and later change requests. Use when someone needs requirements, a specification or an approval matrix for an AI agent. Not for early discovery (use research-pod) or for designing the agent itself (use make-pod).",
     "task": "Agree on the rules",
     "result": "A list of requirements, who approves each choice and how to test it",
-    "sha256": "ace9042421098a9625c5790286fa1e38e25048d2feefae5817f905f3d597cdd2",
+    "sha256": "d9118932399c8bb6ccfaecc9b4c3c54bf006e9304870830bbeda1794021f359d",
     "shared_scripts_sha256": null
   },
   {
@@ -26,7 +26,7 @@
     "description": "Designs or reviews an AI agent, assistant, chatbot or custom GPT with one job (a “Pod”): instructions, knowledge, permissions, human approvals, workflows, decision SOPs, Decision Desk comparisons and tests. Use when someone wants to build, specify, review or audit an AI agent, or automate a process with one. Not for early discovery (use research-pod), requirement documents (use spec-pod) or Kubernetes pods. Drafts locally and refuses production changes.",
     "task": "Design or review an assistant",
     "result": "Instructions, permissions, approval steps and test cases",
-    "sha256": "354a0485207c7dfb93156a68ed432d4d3a6bb3d05647aebce6210b4d781125b2",
+    "sha256": "d658bc73c01e5b5379dba41eb1fa0a4e8a4d2e971dd5861bc6e963685cf721d9",
     "shared_scripts_sha256": null
   }
 ]

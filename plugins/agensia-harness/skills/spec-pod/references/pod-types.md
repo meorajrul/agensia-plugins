@@ -59,7 +59,7 @@ Ask these questions about each outcome, in order. The first "yes" sets the type.
 | Turn meeting notes into the standard minutes | `workflow` | Same steps, same sections |
 | Refund a customer without a person | None | A payment always needs a person: redesign it as a `workflow` with a checkpoint |
 
-**Stop for legal review first** if the result could affect someone's job, pay, credit, education, health, benefits, legal rights or safety. This includes shortlisting people. Record who reviewed it before R1. The skills do not give legal advice.
+**Stop for legal review first** if the result could affect someone's job, pay, credit, education, health, benefits, legal rights or safety. This includes shortlisting people and choosing who gets training. You may draft while you wait: add a blocking open question, and do not pass R1 until it is answered. The skills do not give legal advice.
 
 A **Talent** is one skill inside a Pod: a trigger ("Use when…") with its own steps. A **Pack** is several Pods delivered together.
 
@@ -120,7 +120,7 @@ Each type has its own guide with fixed headings, what to write under each one, a
 1. Fill the type fields in `requirements.yaml` (section 3).
 2. Run `podkit starter <project-root>`. It creates the missing files in `1-requirements/pod-type-artefacts/<pod-slug>/` with the fixed headings, and never overwrites a file. Add `--pod <slug>` for one Pod or `--dry-run` to list the files first.
 3. Replace every `TODO` using the guide. Ask the owner for missing facts; do not invent them.
-4. Run `podkit check <project-root> --scope spec`.
+4. Run `podkit check <project-root> --scope spec`. For a draft without the other volumes, add `--only PT` to see just the Pod type rules.
 
 `podkit` is short for `python3 -I <skill-dir>/scripts/podkit.py`, where `<skill-dir>` is the installed `spec-pod` folder. Without Python, copy the headings from the guide by hand.
 
