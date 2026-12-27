@@ -2,6 +2,18 @@
 
 What changes for people who use the skills. Newest first.
 
+## 2.5.0
+
+**Added:** lessons from a live rehearsal of an approved write.
+- The write relay guide now covers seven more points: close the direct route to the records, name the exact approval control, treat a refusal as a normal result, refuse out-of-date items, keep one record per case, mark missing numbers, and tell the approver that an item is waiting.
+- Workflow tasks use fixed words for found, not found and read failed. A human choice has an explicit way to refuse an option.
+- The Agensia profile lists what we saw in the Workflow editor.
+
+**Changed**
+- PT007 gives information, not a warning, for a file written before the templates when its topics are covered and nothing is left to fill in. It no longer blocks `--strict` for those projects.
+
+**Upgrade:** for each write relay, check who can still change the target records directly.
+
 ## 2.4.0
 
 **Added**

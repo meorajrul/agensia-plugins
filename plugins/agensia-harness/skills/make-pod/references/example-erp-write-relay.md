@@ -27,6 +27,8 @@ This is an **ERP implementation example** of the generic [write relay pattern](w
 
 - Create one dedicated project or list in the target tenant, for example `Write Relay (rehearsal)`. Do not reuse a shared operational list whose tasks already mean something else.
 - Add states `Awaiting approval` (default landing state), `Approved`, `Processed` and `Failed`. Only the approver group may move a task to `Approved`; only the rule may set `Processed` or `Failed`. Keep `Processed` and `Failed` folded or archived so only exceptions need attention.
+- Add a state `Not approved` for refusals. Tell approvers to use the row of states at the top of the task. Many ERPs also show a small status button that says "Approved"; it must not trigger the rule.
+- Give normal users read-only access to the custom records. Keep edit rights for a named admin group and delete rights for nobody.
 - Allow only the connector's service identity to create tasks in this container. Lock the description once the task is `Approved`.
 - The automation rule runs in this container only, when a task moves to `Approved` and its description contains the marker `RELAY_WRITE`. This is the approval-on-the-item route in the [main reference](write-relay-pattern.md). If approvals are stored as separate ERP records, the rule may run on creation and look up `APPROVAL_REF` instead.
 
@@ -79,8 +81,9 @@ Defensive parser outline (adapt to ERP scripting limits; many runtimes restrict 
 5. Read known headers before `DATA:` and `field: value` lines after it. Fail the task on any other non-blank line, a repeated header or field, an empty or `null` value, or a field name that is not a safe identifier on the allowlist.
 6. Build a values map and cast by target field type: integer, decimal, boolean, date, date-time, reference id, selection, text.
 7. Validate target and field allowlist, required fields, tenant and mode before writing.
-8. Apply one write: create the target record for `create`, or browse by `RECORD_ID`, confirm it belongs to the tenant and write only the fields in `DATA:` and `CLEAR:` for `update`.
-9. Catch errors, set the task state to `Processed` or `Failed`, and write `RELAY RESULT: OK - updated record id 1042` or `RELAY RESULT: FAILED - <reason>` in the receipt field. Never delete the task.
+8. Refuse a `create` when the business key already has a record, and refuse an `update` when the record changed after the task was created. Set the "given or missing" field beside each number.
+9. Apply one write: create the target record for `create`, or browse by `RECORD_ID`, confirm it belongs to the tenant and write only the fields in `DATA:` and `CLEAR:` for `update`.
+10. Catch errors, set the task state to `Processed` or `Failed`, and write `RELAY RESULT: OK - updated record id 1042` or `RELAY RESULT: FAILED - <reason>` in the receipt field. Never delete the task.
 
 Safety rules built into the action:
 
@@ -94,7 +97,7 @@ Safety rules built into the action:
 
 ## 5. Workflow read-back
 
-The workflow waits until the relay task is `Processed` or `Failed`; if approval does not arrive by the deadline, the write is reported as not done. Its next task then reads the target record through the connector (reads usually work on the custom record type) and compares every confirmed field with the operator-confirmed values: field-by-field match or mismatch, fields left out unchanged, write receipt present, and the record's stage unchanged if the workflow was not authorised to change it. A relay task in `Processed` state alone is not acceptance.
+The workflow waits until the relay task is `Processed`, `Failed` or `Not approved`; if approval does not arrive by the deadline, the write is reported as not done. Its next task then reads the target record through the connector (reads usually work on the custom record type) and compares every confirmed field with the operator-confirmed values: field-by-field match or mismatch, fields left out unchanged, write receipt present, and the record's stage unchanged if the workflow was not authorised to change it. A relay task in `Processed` state alone is not acceptance.
 
 ## 6. Example acceptance set
 
@@ -103,6 +106,10 @@ The workflow waits until the relay task is `Processed` or `Failed`; if approval 
 | Create | `OP: create` with all required fields | Task `Processed`, receipt has new id, read-back equals payload |
 | Update | `OP: update`, `RECORD_ID` of an existing non-production record, one stored field left out | Task `Processed`, only named fields changed, the field left out keeps its value, read-back equals payload |
 | Not approved | Valid payload, task still `Awaiting approval` | Nothing changed |
+| Refused | Approver moves the task to `Not approved` | Nothing changed; the workflow reports NOT SAVED |
+| Wrong control | Approver uses the status button, not the state | Nothing changed; the task still waits |
+| Second record | `OP: create` for a key that already has a record | Task `Failed`, receipt names the existing record |
+| Record changed while waiting | Target record edited after the task was created | Approval refused, newer data kept |
 | Wrong creator | Valid payload created by a person or another integration | Task `Failed`, nothing changed |
 | Self-approval | Creator moves the task to `Approved` | Move refused or task `Failed`, nothing changed |
 | Edited after approval | Description changed after `Approved` | Edit refused or task `Failed`, nothing changed |

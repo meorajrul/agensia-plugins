@@ -2765,6 +2765,7 @@ def check_spec(root, strict):
             files = [fp for fp in sorted(folder.iterdir()) if fp.is_file() and fp.name.lower() != 'desktop.ini' and fp.suffix.lower() in ('.md', '.txt', '.yaml', '.yml')]
             names = [fp.name.lower() for fp in files]
             docs = [(fp.stem, read(fp)) for fp in files]
+            uncovered = set()
             for t in sorted(types_needed):
                 fmt = POD_TYPE_FORMAT[t]
                 miss_files = []
@@ -2779,12 +2780,13 @@ def check_spec(root, strict):
                       'Run `podkit starter` to add %s under %s/, then fill every section of the %s guide.' % (', '.join(miss_files), relf, t), file=relf)
                 miss_topics = [label for label, alts in fmt['topics'] if not covers_topic(docs, alts, format_vocabulary(fmt))]
                 if miss_topics:
+                    uncovered.add(t)
                     E('PT006', slug, 'Pod %s (%s) %s artefacts do not cover the required format section(s): %s.' % (pname, slug, t, ', '.join(miss_topics)),
                       'Add each section to the %s files under %s/ with real content; empty headings, TODO or TBD, and "no <section>" do not count.' % (t, relf), file=relf)
             for fp in files:
                 where = '%s/%s' % (relf, fp.name)
                 text = read(fp)
-                sections = next((s for s in (template_for(fp.name.lower(), POD_TYPE_FORMAT[t]) for t in sorted(types_needed)) if s), None)
+                ftype, sections = next(((t, s) for t, s in ((t, template_for(fp.name.lower(), POD_TYPE_FORMAT[t])) for t in sorted(types_needed)) if s), (None, None))
                 if sections:
                     missing, bare, moved = section_gaps(text, sections)
                     notes = [w + ': ' + ', '.join(v) for w, v in (('missing', missing), ('no content', bare), ('out of order', moved)) if v]
@@ -2793,7 +2795,12 @@ def check_spec(root, strict):
                     hints = [h for h, hint in sections if heading_key(hint) and section_text(text, h) == heading_key(hint)]
                     if hints:
                         notes.append('starter hint not replaced: ' + ', '.join(hints))
-                    if notes:
+                    # Written before the templates: no template heading at all, every topic covered, nothing left to fill in.
+                    older = len(missing) == len(sections) and len(notes) == 1 and ftype not in uncovered and not placeholder_hits(text)
+                    if older:
+                        E('PT007', slug, '%s uses an older layout without the template headings; its topics are covered.' % fp.name,
+                          'No action needed now. Use these headings when you next change the file: %s.' % ' | '.join(h for h, _ in sections), 'info', where)
+                    elif notes:
                         E('PT007', slug, '%s does not follow its template (%s).' % (fp.name, '; '.join(notes)),
                           'Use these level-2 headings in this order, each with content: %s.' % ' | '.join(h for h, _ in sections), 'warning', where)
                 left = [(n, w) for n, w in placeholder_hits(text) if not (sections and re.search(r'\bTODO\b', text.splitlines()[n - 1] if n <= len(text.splitlines()) else ''))]

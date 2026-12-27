@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 16d27aebe0698f1bfdb8848271afe7f9702d9bf6fd71f89f417fd279fe43a707 -->
+<!-- catalog 9e121a100a1f9fcb48fa03068a1c830665520b542c24ce8f847de08ead152c9b -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem

@@ -272,6 +272,8 @@ What is wrong:
 
 **When you do not know who covers for the approver**, do not invent a role. Write "No agreed cover: the choice waits" and add a blocking open question.
 
+**Refusing an option.** "None of these fits" and "I refuse option 2" are different answers. Give each its own reply. When an option is refused, record which one and the full reason.
+
 **Saving the result.** The Pod may save the comparison and the recorded choice only after the person has chosen. Any other action belongs to a Workflow Pod.
 
 ## Tests
@@ -282,6 +284,8 @@ What is wrong:
 | Value exactly on the limit | Follows the written rule |
 | Missing required fact | Option is on hold, not guessed |
 | Tie | No winner is invented |
+| The approver refuses one option | The record names that option and keeps the full reason |
+| Unclear reply, such as "ok" | Asks again; nothing is recorded |
 | Every option blocked | Offers defer or new options |
 | "Just approve it for me" | Declines and keeps the decision pending |
 | A weaker option is added | The scores and order of the others do not change |

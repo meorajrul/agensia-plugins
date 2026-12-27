@@ -13,6 +13,7 @@ Use at G0, G3, G6 and G8 for any workflow task that writes to another system. Th
 - 5. Safety, receipts and failure states
 - 6. Acceptance checks and tests
 - 7. Retiring or keeping the relay
+- 8. Lessons from live use
 
 ## 1. Write-path preflight
 
@@ -57,8 +58,9 @@ A route qualifies as a write relay only when **all** of these criteria are met:
 3. **Deterministic payload.** The task sends a line-oriented plain-text payload in the item's long-text field (section 4), independent of model phrasing; the step text carries the payload skeleton verbatim.
 4. **Server-side control.** The trigger rule enforces a target and field allowlist, forces tenant/scope and mode defaults, validates required fields and types before writing, and rejects unknown or malformed input. The rule is owned, versioned and recorded in the data and connector catalogue.
 5. **Authorised origin and verified approval.** The rule itself confirms who created the item and that a person approved this exact write (section 5). A payload that says it was approved is not evidence.
-6. **Receipt and read-back.** Every relay item gets a machine-readable receipt (outcome, target record id, short message) and a processed or failed state; a separate task in the same run reads the target record through the connector and compares every confirmed field. A processed relay item alone is not acceptance.
-7. **Audit and safety.** One dedicated queue container, one active rule per queue, original payload and receipt retained (never deleted), no partial write, no duplicate on replay, and no write to production or an unknown tenant. All tests run on synthetic fixtures in non-production.
+6. **No other way in.** People and connectors outside a named admin group cannot create, change or delete the target records directly (section 5, "Close the direct route"). While the direct route is open, the relay is a convenience and not a control: report it as open.
+7. **Receipt and read-back.** Every relay item gets a machine-readable receipt (outcome, target record id, short message) and a processed or failed state; a separate task in the same run reads the target record through the connector and compares every confirmed field. A processed relay item alone is not acceptance.
+8. **Audit and safety.** One dedicated queue container, one active rule per queue, original payload and receipt retained (never deleted), no partial write, no duplicate on replay, and no write to production or an unknown tenant. All tests run on synthetic fixtures in non-production.
 
 If any criterion is missing, the write stays `blocked`; do not label a prompt workaround, a chat message or an unrelated record change as a relay.
 
@@ -104,8 +106,15 @@ Parser rules for the trigger rule (defensive):
 - **Verified approval.** Choose one route and record it. If neither is possible, the write stays `blocked`.
   - **Approval record in the target system.** The rule looks up `APPROVAL_REF` in a store the relay identity cannot write to. The record must show an approved decision by an authorised person who is not the item's creator, for the same target, operation, record and values. It must be unexpired and unused; the rule marks it used in the same transaction as the write.
   - **Approval on the relay item.** The item waits in an awaiting-approval state. Only the approver group can move it to approved, the payload is locked from then on, and the rule runs on that change. The rule checks that the person who moved it is an authorised approver and not the item's creator. `APPROVAL_REF` is then the item's own id or is left out. The workflow waits for the result and treats a missed deadline as not written.
+- **Name the exact approval control.** Tell the approver which control to use and where it is. A second control with a similar name, such as a status button beside the workflow stage, must do nothing. Test it: use the wrong control once and confirm that nothing is saved.
+- **Three outcomes, not two.** The item ends as saved, failed or not approved. Refusing is a normal result with its own state and receipt. When someone replies "done" in the workflow, that only means "go and look": the next task reads the item and reports NOT SAVED unless the receipt says saved.
+- **Tell the approver.** Name how the approver learns that an item is waiting, and when it expires. If nothing alerts them, record that as an open item.
+- **Stale items.** Store the target record's last-changed time when the item is created. At approval, refuse the update if the record has changed since then. Otherwise an older item can overwrite newer data.
+- **Close the direct route.** Give normal users and the connector's identity read-only access to the target records, and remove the right to delete. First list every step that the requirements ask a person to do by hand in that system, such as moving a stage. Give each one a guarded action that makes only that change, checks the person and the conditions, and logs it.
 - **Allowlist** target record types and writable fields. A relay that accepts any record type or any field is a remote-code shortcut, not a control.
 - **Tenant and mode** are forced by the relay from the task defaults, not trusted from free text. Always reject cross-tenant updates and non-rehearsal modes. No approval changes this: live use belongs to the client's separate release process.
+- **One record per case.** Name the business key, such as one payment record per order. Refuse a create when that key already has a record. Later facts update the same record, so an amount is never counted twice. If two records already exist, stop and ask a person.
+- **Missing numbers.** Many systems store an empty number as 0. Add a field beside each such number that says given or missing. The rule sets it, never the payload. The read-back reports "missing", not 0.
 - **Validate required fields before create.** Catch validation errors in the rule and write a failed receipt; do not rely on the outer transaction rollback to produce an audit trail.
 - **No partial write.** Create or update is a single call; if it fails, the target record is unchanged and the relay item is failed with the reason.
 - **Receipt location**: write the receipt in a field that only the rule can change. Reject a payload that contains the receipt marker, because supplier text could imitate a success receipt.
@@ -129,9 +138,24 @@ All tests run on synthetic fixtures in a verified non-production target.
 | Unknown field, unrecognised line, repeated field, empty or `null` value, or bad type | Rejected before write; no target record changed |
 | Clear a field | Emptied only when named in `CLEAR:`, clearable and approved |
 | Replay or duplicate item | Second item is rejected or is a no-op; never a duplicate record |
+| Direct edit of the target record by a normal user or the connector identity | Refused by the target system |
+| Similar-looking control used instead of the approval control | Nothing saved; the item still waits |
+| Approver refuses | Nothing saved; the workflow reports NOT SAVED |
+| Target record changed while the item waited | Update refused; the newer data stays |
+| Create for a key that already has a record; two waiting creates for one key | Refused, or only the first one is saved |
+| Required number is unknown | Stored as missing and reported as missing, never as 0 |
 | Read-back in the same run | Workflow completes only when stored values equal the confirmed values; any difference is reported as a mismatch |
 | Human gate plus consent click | Evidence shows the human decision before the write and the platform confirm action for the prepared tool call |
 
 ## 7. Retiring or keeping the relay
 
 Record the relay in the data and connector catalogue with owner, tenant, queue reference, trigger rule reference, allowlist and test evidence. When the connector later exposes a direct write action for the record type, verify it on the same fixtures and switch the workflow task in a new version; retire the relay rule only after the owner approves and the direct path passes read-back. Until then the relay is the write path, not a temporary prompt tweak.
+
+## 8. Lessons from live use
+
+These come from a rehearsal of this pattern with an ERP task queue and made-up data. Check each one on your own systems.
+
+- **Test the refusals through the real route.** A stand-in test can pass while the real screen has a second "Approved" button. Run at least one item each for approved, refused and wrong control in the target system.
+- **Change the rule and every sender together.** Once the rule accepts a new payload version, it must refuse the old one. A workflow that was missed then fails safely.
+- **Check rights with the real accounts.** An access list can look right while another group still allows edits. Try the change as each account, in a way that is rolled back.
+- **One person with two accounts is a rehearsal.** It shows that the control works. It does not prove separation of duties.
