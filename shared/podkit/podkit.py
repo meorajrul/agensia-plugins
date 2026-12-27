@@ -1232,6 +1232,153 @@ ENUM = {
 LIST_SECTIONS = ['roles', 'needs', 'kpis', 'epics', 'stories', 'outputs', 'process', 'requirements', 'raci', 'permissions', 'decisions',
                  'tests', 'risks', 'assumptions', 'decisions_log', 'open_questions', 'waivers', 'signoff']
 GENERIC_ACTORS = {'user', 'users', 'the user', 'system', 'the system', 'application', 'app', 'tool', 'software'}
+# Pod type framework: five core types, three add-on types now, and two reserved for later.
+POD_TYPE_CORE = ('knowledge', 'decision', 'workflow', 'setup', 'uat')
+POD_TYPE_MAX_HL = {'knowledge': 'HL0', 'monitoring': 'HL0', 'intake': 'HL1', 'drafting': 'HL1', 'uat': 'HL1',
+                   'workflow': 'HL2', 'decision': 'HL2', 'setup': 'HL2'}
+# Required lint format per outcome type: files under 1-requirements/pod-type-artefacts/<pod-slug>/ and the sections they cover.
+POD_TYPE_FORMAT = {
+    'knowledge': {
+        'files': [('exact', 'knowledge-scope.md'), ('exact', 'source-register.md'), ('exact', 'glossary.md'), ('exact', 'answer-format.md')],
+        'topics': [('scope', ['scope']), ('source list', ['source list', 'source register']), ('key questions', ['key question']),
+                   ('glossary', ['glossary']), ('answer format', ['answer format']), ('missing or conflicting sources', ['missing', 'conflict']),
+                   ('refresh rule', ['refresh'])],
+    },
+    'decision': {
+        'files': [('prefix', 'decision-sop'), ('prefix', 'decision-parameters')],
+        'topics': [('decision question', ['decision question']), ('options', ['option']), ('parameters', ['parameter']),
+                   ('required checks', ['required check']), ('ranking rule', ['ranking rule']), ('approver', ['approver']),
+                   ('after the choice', ['after the choice', 'after choice']), ('decision record', ['decision record'])],
+    },
+    'workflow': {
+        'files': [('prefix', 'workflow-'), ('prefix', 'template-'), ('prefix', 'rules-')],
+        'topics': [('named output', ['output:', 'named output']), ('trigger', ['start when', 'trigger']), ('required inputs', ['required input']),
+                   ('steps', ['step 1', 'steps']), ('checkpoints', ['ask a person', 'checkpoint', 'approves']),
+                   ('changes and read-back', ['one change', 'other systems', 'read-back', 'read back']),
+                   ('failure and restart', ['if an input is missing', 'no reply', 'failure']), ('finish line', ['finished when', 'finish'])],
+    },
+    'setup': {
+        'files': [('exact', 'setup-00-checklist.md'), ('exact', 'setup-01-settings.md'), ('exact', 'starter-prompts.md'), ('prefix', 'sample-data-')],
+        'topics': [('ready checklist', ['ready checklist', 'checklist']), ('settings card', ['settings']), ('workflow list', ['workflow list']),
+                   ('schedule list', ['schedule list']), ('first success', ['first success']), ('suggested prompts', ['prompt']), ('setup record', ['setup record'])],
+    },
+    'uat': {
+        'files': [('prefix', 'scenario-'), ('exact', 'test-set-plan.md')],
+        'topics': [('scenario cards', ['scenario']), ('test set', ['test set']), ('scoring rules', ['scoring']),
+                   ('pass mark', ['pass mark', 'pass criteria', 'consistent']), ('version record', ['version']), ('acceptance', ['acceptance']),
+                   ('expected result', ['expected']), ('must not', ['must not']), ('three runs', ['three runs', 'three times', '3 runs'])],
+    },
+    'drafting': {
+        'files': [('exact', 'approved-facts.md'), ('exact', 'brief-template.md'), ('exact', 'samples.md'), ('exact', 'style-guide.md')],
+        'topics': [('audience', ['audience']), ('purpose', ['purpose']), ('allowed facts', ['approved fact', 'allowed fact']), ('tone', ['tone']),
+                   ('required sections', ['section']), ('banned claims', ['banned', 'must not']), ('samples', ['sample']), ('reviewer', ['reviewer'])],
+    },
+    'monitoring': {
+        'files': [('exact', 'watch-list.md'), ('exact', 'thresholds.md'), ('exact', 'alert-format.md'), ('prefix', 'schedule-')],
+        'topics': [('what to watch', ['watch']), ('thresholds', ['threshold', 'limit']), ('frequency', ['frequency', 'schedule']), ('time zone', ['time zone']),
+                   ('recipient', ['recipient']), ('repeat rule', ['repeat']), ('quiet result', ['quiet', 'nothing to report']), ('owner', ['owner']),
+                   ('end date', ['end date', 'ends'])],
+    },
+    'intake': {
+        'files': [('exact', 'labels.md'), ('exact', 'required-fields.md'), ('exact', 'routing-table.md'), ('exact', 'urgent-rules.md')],
+        'topics': [('channels', ['channel']), ('allowed labels', ['label']), ('required fields', ['required field']), ('routing table', ['routing']),
+                   ('urgent signals', ['urgent']), ('unsure queue', ['unsure']), ('owner', ['owner'])],
+    },
+}
+SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+KEY_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*')
+NO_ACCESS = {'', '-', '\u2013', '\u2014', 'NONE', 'NO ACCESS', 'N/A'}
+PLACEHOLDER_RE = re.compile(r'\b(?:todo|tbd|tbc|fixme|lorem ipsum)\b', re.I)
+FILLER = set('a an and are be confirmed decided defined is not or pending placeholder the there this to yet'.split())
+NEGATION_RE = re.compile(r'\b(?:no|not|without|lacks?)\s+(?:an?\s+|any\s+|the\s+)?$')
+
+
+def text_value(v):
+    """A field that should hold one text value; anything else becomes its text form so checks report it and never crash."""
+    return v if v is None or isinstance(v, str) else str(v)
+
+
+def access_level(role):
+    """The role's ladder level 1-8, or None when missing or invalid."""
+    v = str(role.get('access_level') if role.get('access_level') is not None else '').strip()
+    return int(v) if re.fullmatch(r'[1-8]', v) else None
+
+
+def _words(text):
+    return re.findall(r'[^\W_]+', text.lower())
+
+
+def _has_words(line, ignore=frozenset()):
+    """True when the line says something beyond filler words, a placeholder and the ignored words."""
+    return not PLACEHOLDER_RE.search(line) and any(w not in FILLER and w not in ignore for w in _words(line))
+
+
+def format_vocabulary(fmt):
+    """The words of a type's section names: repeating them is a label, not content."""
+    return {w for label, alts in fmt['topics'] for s in [label] + alts for v in _words(s) for w in (v, v + 's')}
+
+
+def covers_topic(docs, alts, vocab=frozenset()):
+    """True when a section is present with content. This is a presence check, not a quality review.
+
+    docs is a list of (file stem, text). A file named after the topic counts when it has content.
+    """
+    for stem, text in docs:
+        lines = re.sub(r'<!--.*?-->', '', text, flags=re.S).lower().splitlines()
+        heads = [len(m.group(1)) if (m := re.match(r'\s{0,3}(#{1,6})\s', ln)) else 0 for ln in lines]
+        name = re.sub(r'[-_]+', ' ', stem.lower())
+        if any(a in name for a in alts) and any(not h and _has_words(ln) for h, ln in zip(heads, lines)):
+            return True
+        for i, line in enumerate(lines):
+            if PLACEHOLDER_RE.search(line):
+                continue
+            for a in alts:
+                for m in re.finditer(r'(?<![^\W_])' + re.escape(a), line):
+                    if NEGATION_RE.search(line[:m.start()]):
+                        continue
+                    if heads[i]:
+                        for j in range(i + 1, len(lines)):
+                            if heads[j] and heads[j] <= heads[i]:
+                                break
+                            if not heads[j] and _has_words(lines[j]):
+                                return True
+                        continue
+                    if line.lstrip().startswith('|') and i + 1 < len(lines) and re.fullmatch(r'[\s|:-]+', lines[i + 1]) and '-' in lines[i + 1]:
+                        if i + 2 < len(lines) and lines[i + 2].lstrip().startswith('|') and _has_words(lines[i + 2]):
+                            return True
+                        continue
+                    label, colon, value = line[m.start():].partition(':')
+                    if colon and _has_words(value):  # "Trigger: approved invoice"
+                        return True
+                    if not colon and _has_words(line, vocab):  # a sentence, not a list of section names
+                        return True
+                    after = next((ln for ln in lines[i + 1:] if ln.strip()), '')
+                    opens = colon or re.match(r'\s*(?:\*\*|__)', line) or re.match(r'\s*(?:[-*+|>]|\d+[.)])\s*\S', after)
+                    if opens and not re.match(r'\s{0,3}#{1,6}\s', after) and _has_words(after, vocab):
+                        return True
+    return False
+
+
+# Synthetic access-right-to-role ladder (used when no user matrix or permission rows were supplied).
+SYNTHETIC_ACCESS_LADDER = [
+    ['1', 'Associate / viewer', 'R', '-', '-', '-'],
+    ['2', 'Operator', 'CRU', 'R', '-', '-'],
+    ['3', 'Senior operator', 'CRU', 'CRU', 'R', '-'],
+    ['4', 'Team lead / supervisor', 'CRUD', 'CRU', 'R', '-'],
+    ['5', 'Manager', 'CRUD', 'CRUD', 'CRU (approval-gated)', '-'],
+    ['6', 'Head of function', 'CRUD', 'CRUD', 'CRUA', 'R (limited, need-to-know, logged)'],
+    ['7', 'Director', 'CRUD', 'CRUD', 'CRUDA', 'R (limited, need-to-know, logged)'],
+    ['8', 'Superadmin / owner', 'CRUDAX', 'CRUDAX', 'CRUDAX', 'R (limited, break-glass, logged)'],
+]
+
+
+def synthetic_access_matrix():
+    table = md_table(['Level', 'Typical role band', 'None / public', 'Internal', 'Confidential', 'Restricted (read-only, limited)'], SYNTHETIC_ACCESS_LADDER)
+    note = ('**Synthetic access-right ladder (fallback - proposed, confirm with the owner).** No role-permission rows or user matrix were supplied. '
+            'Use these eight levels, map each human role to one level in `roles[].access_level`, and confirm with the owner. '
+            'Restricted information is read-only (R) for levels 6-8 only (Head, Director, Superadmin): limited view, need-to-know, access logged; '
+            'no create, update, delete, approve or execute on restricted data by default.')
+    return note + '\n\n' + table
 REQUIRED_HEADINGS = {'prd.md': ['Document control', 'Open items', 'Approval'], 'fds.md': ['Document control', 'Open items', 'Approval'],
                      'user-matrix.md': ['Document control', 'Open items', 'Approval']}
 HTML_TAGS = set('a abbr b blockquote br code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i iframe img ins kbd li ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr u ul'.split())
@@ -1903,6 +2050,223 @@ def check_spec(root, strict):
         elif str(a[0]) in roles and roles[str(a[0])].get('kind') != 'human':
             E('A006', i, 'Accountable role %s is %s; accountability stays with a human.' % (a[0], roles[str(a[0])].get('kind')), 'Move A to a human ROLE; the agent can be R.')
 
+    has_pod_types = bool(pack.get('pod_type') or pack.get('pods') or pack.get('main_outcome') or pack.get('companions')
+                         or any(isinstance(o, dict) and o.get('outcome_type') for o in dl(data, 'outputs')))
+
+    # ---- A009 access ladder and restricted data
+    human_roles = [r for r in roles.values() if r.get('kind') == 'human']
+    perms = dl(data, 'permissions')
+    matrix = pack.get('access_matrix')
+    matrix_ok = False
+    if not empty(matrix):
+        am = matrix if isinstance(matrix, dict) else {}
+        ap = roles.get(str(am.get('approved_by')))
+        matrix_ok = str(am.get('status') or '').strip().lower() == 'approved' and not empty(am.get('source')) and bool(ap) and ap.get('kind') == 'human'
+        if not matrix_ok:
+            E('A009', 'pack', 'pack.access_matrix is not an approved client matrix; the access ladder still applies.',
+              'Set status: approved, source (evidence reference) and approved_by (a human ROLE), or remove access_matrix.')
+    if human_roles and not perms:
+        E('A009', '', 'No role-permission rows: the proposed eight-level access ladder is shown in the user matrix.',
+          'Add the client permission rows, or assign each human role an access_level 1-8 and confirm the ladder with the owner.', 'info')
+    for r in roles.values():
+        if r.get('access_level') not in (None, '') and access_level(r) is None:
+            E('A009', r.get('id'), 'access_level "%s" must be an integer from 1 to 8.' % r.get('access_level'), 'Set access_level to a level from 1 to 8.')
+    # Projects that use neither Pod types nor access levels predate the ladder: a missing level is information for them.
+    ladder_used = has_pod_types or any(r.get('access_level') not in (None, '') for r in roles.values())
+    for pm in perms if not matrix_ok else []:
+        obj = req_map.get(str(pm.get('object')))
+        role = roles.get(str(pm.get('role')))
+        if not obj or obj.get('type') != 'data' or obj.get('pii_class') != 'restricted' or not role or role.get('kind') != 'human':
+            continue
+        rights = re.sub(r'\(.*?\)', '', str(pm.get('rights') or '')).strip().upper()  # a note such as R (logged) is allowed
+        if rights in NO_ACCESS:
+            continue
+        pid = 'PERM:%s:%s' % (pm.get('role'), pm.get('object'))
+        lvl = access_level(role)
+        if role.get('access_level') in (None, ''):
+            E('A009', pid, 'Human role %s holds "%s" on restricted data %s but has no access_level.' % (pm.get('role'), rights, pm.get('object')),
+              'Set access_level 1-8, set rights to "-" for no access, or record the approved client matrix in pack.access_matrix.', 'error' if ladder_used else 'info')
+        elif lvl is not None and (lvl < 6 or set(re.sub(r'[\s,/]', '', rights)) != {'R'}):
+            E('A009', pid, 'Restricted data %s is read-only at access levels 6-8 on the proposed ladder; %s (level %s) holds "%s".' % (pm.get('object'), pm.get('role'), lvl, rights),
+              'Limit the row to R at levels 6-8, set "-" for no access, or record the approved client matrix in pack.access_matrix.')
+
+    # ---- PT rules: Pod type framework (active when the pack declares Pod types)
+    if has_pod_types:
+        otype = {oid: text_value(o.get('outcome_type')) for oid, o in outputs.items()}
+        ptype = text_value(pack.get('pod_type'))
+        if ptype not in POD_TYPE_CORE:
+            E('PT001', 'pack', 'pack.pod_type "%s" is not one of the five core types: %s.' % (ptype or '', ', '.join(POD_TYPE_CORE)),
+              'Set pack.pod_type to knowledge, decision, workflow, setup or uat.')
+        comp = pack.get('companions')
+        if not isinstance(comp, list) or sorted(str(x) for x in comp) != ['setup', 'uat']:
+            E('PT001', 'pack', 'pack.companions must be [setup, uat]: one Setup Pod and one UAT Pod per Pack; found %s.' % (comp,),
+              'Set companions: [setup, uat].')
+        mo = str(pack.get('main_outcome') or '')
+        if not mo or mo not in outputs:
+            E('PT001', 'pack', 'pack.main_outcome "%s" is not a defined OUT id.' % mo, 'Set pack.main_outcome to the lead output OUT-##.')
+        elif ptype in POD_TYPE_CORE and otype[mo] != ptype:
+            E('PT001', mo, 'pack.main_outcome %s has outcome_type "%s" but pack.pod_type is "%s".' % (mo, otype[mo], ptype),
+              'Make the lead outcome and pack.pod_type agree.')
+        for o in sorted(outputs.values(), key=lambda x: natkey(str(x.get('id') or ''))):
+            ot = text_value(o.get('outcome_type'))
+            if ot not in POD_TYPE_MAX_HL:
+                E('PT002', o.get('id') or '', 'Output %s outcome_type "%s" is not a current Pod outcome type (%s).' % (o.get('id'), ot or '', ', '.join(sorted(POD_TYPE_MAX_HL))),
+                  'Set outcome_type to one of the eight current types: knowledge, decision, workflow, setup, uat, drafting, monitoring, intake.')
+        raw_pods = pack.get('pods')
+        pod_list = []
+        if raw_pods not in (None, []):
+            if not isinstance(raw_pods, list):
+                E('PT003', 'pack.pods', 'pack.pods must be a list of typed Pods.', 'Write each Pod as a mapping with slug, name, pod_type, main_outcome, outcomes, hl_cap and agent_role.')
+            else:
+                covered, slugs, names = {}, set(), set()
+                for p in raw_pods:
+                    if not isinstance(p, dict):
+                        E('PT003', 'pack.pods', 'A pack.pods entry is not a mapping.', 'Write each Pod as a mapping.')
+                        continue
+                    slug = str(p.get('slug') or '?')
+                    bad = [k for k in ('slug', 'name', 'pod_type', 'main_outcome', 'hl_cap', 'agent_role') if isinstance(p.get(k), (list, dict))]
+                    if bad:
+                        E('PT003', slug, 'Pod fields %s must each hold one text value.' % ', '.join(bad), 'Replace the list or mapping with a single text value.')
+                        p = dict(p, **{k: str(p.get(k)) for k in bad})
+                    pod_list.append(p)
+                    if not empty(p.get('slug')) and not SLUG_RE.fullmatch(slug):
+                        E('PT003', slug, 'Pod slug "%s" is not lower-kebab.' % slug, 'Use lowercase letters, digits and single hyphens, for example supplier-selection.')
+                    if slug in slugs:
+                        E('PT003', slug, 'Duplicate pod slug "%s".' % slug, 'Give each Pod a unique lower-kebab slug (used as its artefact folder).')
+                    slugs.add(slug)
+                    if p.get('name') in names:
+                        E('PT003', slug, 'Duplicate pod name "%s".' % p.get('name'), 'Give each Pod a distinct name.')
+                    names.add(p.get('name'))
+                    miss = [k for k in ('slug', 'name', 'pod_type', 'main_outcome', 'outcomes', 'hl_cap', 'agent_role') if empty(p.get(k))]
+                    if miss:
+                        E('PT003', slug, 'Pod %s is missing %s.' % (p.get('name') or slug, ', '.join(miss)), 'Fill the type fields: slug, name, pod_type, main_outcome, outcomes, hl_cap, agent_role.')
+                    pt = p.get('pod_type')
+                    if pt not in POD_TYPE_MAX_HL:
+                        E('PT003', slug, 'Pod %s pod_type "%s" is not a current type.' % (p.get('name') or slug, pt or ''), 'Use one of: %s.' % ', '.join(sorted(POD_TYPE_MAX_HL)))
+                    outs = [str(x) for x in as_list(p.get('outcomes'))]
+                    if not outs:
+                        E('PT003', slug, 'Pod %s lists no outcomes.' % (p.get('name') or slug), 'List the OUT ids this Pod owns.')
+                    for oid in outs:
+                        if oid not in outputs:
+                            E('PT003', slug, 'Pod %s outcome %s is not a defined OUT.' % (p.get('name') or slug, oid), 'Correct the id or define the output.')
+                            continue
+                        if oid in covered:
+                            E('PT003', oid, 'Output %s appears in Pods %s and %s; each output belongs to one typed Pod.' % (oid, covered[oid], slug), 'Assign each output to a single Pod.')
+                        covered[oid] = slug
+                        opod = outputs[oid].get('pod')
+                        if not empty(opod) and p.get('name') and str(opod) != str(p.get('name')):
+                            E('PT003', oid, 'Output %s pod "%s" does not match owning Pod name "%s".' % (oid, opod, p.get('name')), 'Set output.pod to the owning Pod name.')
+                    if p.get('outcome_types') not in (None, []):
+                        derived = sorted({otype[o] for o in outs if otype.get(o)})
+                        declared = sorted(str(x) for x in as_list(p.get('outcome_types')))
+                        if derived and declared != derived:
+                            E('PT003', slug, 'Pod %s outcome_types %s do not match its outputs (%s).' % (p.get('name') or slug, declared, derived), 'Set outcome_types from the outputs it owns.')
+                    pmo = str(p.get('main_outcome') or '')
+                    if pmo not in outs or pmo not in outputs:
+                        E('PT003', slug, 'Pod %s main_outcome "%s" is not one of its outcomes.' % (p.get('name') or slug, pmo), 'Set main_outcome to one of its OUT ids.')
+                    elif pt in POD_TYPE_MAX_HL and otype[pmo] != pt:
+                        E('PT003', slug, 'Pod %s pod_type "%s" does not match its main outcome %s outcome_type "%s".' % (p.get('name') or slug, pt, pmo, otype[pmo]),
+                          'Name the Pod after its main outcome type: they must match.')
+                    ara = roles.get(str(p.get('agent_role')))
+                    if not ara or ara.get('kind') != 'agent':
+                        E('PT003', slug, 'Pod %s agent_role "%s" is not an agent ROLE.' % (p.get('name') or slug, p.get('agent_role') or ''), 'Point agent_role at the agent ROLE that will run this Pod.')
+                    if not empty(p.get('owner_role')):
+                        rr = roles.get(str(p.get('owner_role')))
+                        if not rr or rr.get('kind') != 'human':
+                            E('PT003', slug, 'Pod %s owner_role "%s" is not a human ROLE.' % (p.get('name') or slug, p.get('owner_role')), 'Set owner_role to a human ROLE.')
+                    for ar in as_list(p.get('audience_roles')):
+                        if str(ar) not in roles:
+                            E('PT003', slug, 'Pod %s audience role "%s" is not a defined ROLE.' % (p.get('name') or slug, ar), 'Use defined ROLE ids.')
+                for oid in outputs:
+                    if oid not in covered:
+                        E('PT003', oid, 'Output %s is not assigned to any Pod in pack.pods.' % oid, 'Add it to the outcomes of the Pod that owns it.')
+                if str(pack.get('main_outcome') or '') in outputs and str(pack.get('main_outcome')) not in covered:
+                    E('PT003', 'pack', 'pack.main_outcome %s is not owned by any Pod in pack.pods.' % pack.get('main_outcome'), 'Assign the lead outcome to its lead Pod.')
+                for t, n in (('setup', 1), ('uat', 1)):
+                    cnt = sum(1 for p in pod_list if p.get('pod_type') == t)
+                    if cnt != n:
+                        E('PT003', 'pack', 'Pack has %d %s Pod(s); a Pack needs exactly one %s Pod.' % (cnt, t, t), 'Add one %s Pod to pack.pods.' % t)
+                for p in pod_list:
+                    slug = str(p.get('slug') or '?')
+                    pt = p.get('pod_type')
+                    cap = hl_n(p.get('hl_cap'))
+                    if pt in POD_TYPE_MAX_HL and p.get('hl_cap'):
+                        tmax = hl_n(POD_TYPE_MAX_HL[pt])
+                        if cap is None:
+                            E('PT004', slug, 'Pod %s hl_cap "%s" is not HL0-HL4.' % (p.get('name') or slug, p.get('hl_cap')), 'Use HL0, HL1 or HL2 within the type ceiling.')
+                        elif cap > tmax:
+                            E('PT004', slug, 'Pod %s hl_cap %s is above the %s type ceiling %s.' % (p.get('name') or slug, p.get('hl_cap'), pt, POD_TYPE_MAX_HL[pt]), 'Lower hl_cap to the type ceiling or below.')
+                for r in active:
+                    if r.get('type') != 'agent':
+                        continue
+                    actor = str(r.get('actor') or '')
+                    matches = [p for p in pod_list if str(p.get('agent_role') or '') == actor]
+                    if not matches:
+                        E('PT004', r.get('id'), 'Agent requirement actor %s is not the agent_role of a typed Pod in pack.pods.' % actor, 'Map the agent to its Pod agent_role.')
+                        continue
+                    cap = hl_n(matches[0].get('hl_cap'))
+                    lvl = hl_n(r.get('autonomy'))
+                    if cap is not None and lvl is not None and lvl > cap:
+                        E('PT004', r.get('id'), 'Agent autonomy %s exceeds its Pod %s hl_cap %s.' % (r.get('autonomy'), matches[0].get('name') or matches[0].get('slug'), matches[0].get('hl_cap')),
+                          'Lower autonomy to the Pod cap or below.')
+        else:
+            if ptype in POD_TYPE_MAX_HL:
+                ceilings = [hl_n(POD_TYPE_MAX_HL[ptype])] + [hl_n(POD_TYPE_MAX_HL[v]) for v in otype.values() if v in POD_TYPE_MAX_HL]
+                allowed = max([c for c in ceilings if c is not None] or [0])
+                for r in active:
+                    if r.get('type') == 'agent':
+                        lvl = hl_n(r.get('autonomy'))
+                        if lvl is not None and lvl > allowed:
+                            E('PT004', r.get('id'), 'Agent autonomy %s is above the type ceiling HL%d for this Pod.' % (r.get('autonomy'), allowed), 'Lower autonomy to the type ceiling or below.')
+        art_base = root / REQS / 'pod-type-artefacts'
+        art_pods = pod_list if pod_list else ([{'slug': str(pack.get('key') or 'pack'), 'name': str(pack.get('title') or pack.get('key') or 'Pack'),
+                                                 'pod_type': ptype, 'outcomes': list(outputs.keys())}] if ptype else [])
+        for p in art_pods:
+            slug = str(p.get('slug') or '?')
+            pname = str(p.get('name') or slug)
+            types_needed = set()
+            if p.get('pod_type') in POD_TYPE_FORMAT:
+                types_needed.add(p.get('pod_type'))
+            for oid in [str(x) for x in as_list(p.get('outcomes'))]:
+                ot = otype.get(oid)
+                if ot in POD_TYPE_FORMAT:
+                    types_needed.add(ot)
+            if not types_needed:
+                continue
+            if not (SLUG_RE if pod_list else KEY_RE).fullmatch(slug):
+                if not pod_list:
+                    E('PT003', 'pack', 'pack.key "%s" is not a safe folder name.' % slug, 'Use letters, digits, dots, hyphens or underscores, starting with a letter or digit.')
+                continue  # never build a path from an unsafe name
+            folder = art_base / slug
+            if root.resolve() not in folder.resolve().parents:
+                E('PT005', slug, 'The type artefact folder for Pod %s resolves outside the project.' % pname, 'Keep the folder inside the project; do not link it elsewhere.')
+                continue
+            relf = '%s/pod-type-artefacts/%s' % (REQS, slug)
+            if not folder.is_dir():
+                need_list = sorted({name for t in types_needed for kind, name in POD_TYPE_FORMAT[t]['files']})
+                E('PT005', slug, 'Pod %s (%s) has no type artefact folder %s/.' % (pname, slug, relf),
+                  'Create the folder and add the %s type files: %s.' % (', '.join(sorted(types_needed)), ', '.join(need_list)), file=relf)
+                continue
+            files = [fp for fp in sorted(folder.iterdir()) if fp.is_file() and fp.name.lower() != 'desktop.ini' and fp.suffix.lower() in ('.md', '.txt', '.yaml', '.yml')]
+            names = [fp.name.lower() for fp in files]
+            docs = [(fp.stem, read(fp)) for fp in files]
+            for t in sorted(types_needed):
+                fmt = POD_TYPE_FORMAT[t]
+                miss_files = []
+                for kind, name in fmt['files']:
+                    if kind == 'exact':
+                        if name.lower() not in names:
+                            miss_files.append(name)
+                    elif not any(nm.startswith(name.lower()) and nm.endswith('.md') for nm in names):
+                        miss_files.append(name + '*.md')
+                if miss_files:
+                    E('PT005', slug, 'Pod %s (%s) is missing required %s artefact file(s): %s.' % (pname, slug, t, ', '.join(miss_files)),
+                      'Add %s under %s/ and cover every required section in the %s lint format.' % (', '.join(miss_files), relf, t), file=relf)
+                miss_topics = [label for label, alts in fmt['topics'] if not covers_topic(docs, alts, format_vocabulary(fmt))]
+                if miss_topics:
+                    E('PT006', slug, 'Pod %s (%s) %s artefacts do not cover the required format section(s): %s.' % (pname, slug, t, ', '.join(miss_topics)),
+                      'Add each section to the %s files under %s/ with real content; empty headings, TODO or TBD, and "no <section>" do not count.' % (t, relf), file=relf)
+
     # ---- V rules
     fds = root / REQS / 'fds.md'
     for blk in ('context-l0', 'decomposition-l1', 'swimlane-tobe'):
@@ -2289,7 +2653,14 @@ def gen_user_matrix(root, data):
     raci = md_table(['Activity', 'Step', 'Responsible', 'Accountable', 'Consulted', 'Informed'], raci_rows) if raci_rows else '_No RACI rows yet._'
     perm_rows = [[p.get('role'), p.get('object'), p.get('rights'), p.get('enforced_by')]
                  for p in sorted(dl(data, 'permissions'), key=lambda x: (natkey(x.get('role', '')), natkey(str(x.get('object', '')))))]
-    perms = (md_table(['Role', 'Object', 'Rights (C R U D A X)', 'Enforced by'], perm_rows) if perm_rows else '_No permissions yet._')
+    if perm_rows:
+        perms = md_table(['Role', 'Object', 'Rights (C R U D A X)', 'Enforced by'], perm_rows)
+    elif any(r.get('kind') == 'human' for r in roles):
+        perms = synthetic_access_matrix()
+        assign = [[r.get('id'), r.get('name'), str(r.get('access_level')) if r.get('access_level') not in (None, '') else 'unassigned - assign 1-8'] for r in roles if r.get('kind') == 'human']
+        perms += '\n\n' + md_table(['Human role', 'Name', 'Access level (proposed)'], assign)
+    else:
+        perms = '_No permissions yet._'
     auth_rows = []
     procs = dl(data, 'process')
     for r in roles:

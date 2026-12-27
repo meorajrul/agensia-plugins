@@ -94,7 +94,7 @@ Rule: FR-### When <trigger>, the <ROLE name> shall <response>.
 
 ## 6. Typed workflow steps
 
-Task kinds: `analysis` / `document_intake` (read) · `human_request` (ask a human) · `classification` (label) · `document_template_output` (produce a document) · `erp_action` / `integration_action` (one write).
+Task kinds: `analysis` / `document_intake` (read) · `human_request` (ask a human) · `classification` (label) · `document_template_output` (produce a document) · `erp_action` / `integration_action` (one write). Declare the output form for each step: chat text replies use `analysis` with a stated format; `document_template_output` requires a bound template version; a write step records its write contract (target record type, operation, connector action, payload field map, receipt, read-back) here or in the FDS, and connector-reading steps record a tool-call budget and keyed query.
 
 | PS | Step | Kind | Actor (agent:lane / human:role / deterministic) | Inputs → outputs | Tools (risk, reversible) | Proposed HL | Checkpoint | Escalation / on failure | Evidence | Requirement / AC | Tests |
 |---|---|---|---|---|---|---|---|---|---|---|---|

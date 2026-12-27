@@ -6,7 +6,7 @@
     "description": "Use interviews, notes and approved research to find out what an AI assistant (Pod) should help with. Use for discovery, scoping, comparing approaches or reviewing meeting transcripts. Ask the owner to confirm findings before writing requirements.",
     "task": "Understand a problem",
     "result": "A summary of the evidence, open questions and possible approaches",
-    "sha256": "e25574b25033e25b5c32efa7dc7f10a6cdcb12c5784f1de4eff7173cc57d6e40",
+    "sha256": "e8973642e0b89ea456bfe640bafcd87ffeec8ef2448e6f65dc592fff6d055613",
     "shared_scripts_sha256": null
   },
   {
@@ -16,7 +16,7 @@
     "description": "Turn confirmed needs into testable requirements for an AI assistant (Pod). Use for a PRD, functional design, roles, decision criteria, acceptance tests, sign-off or changes to an agreed plan.",
     "task": "Agree on the rules",
     "result": "A list of requirements, who approves each choice and how to test it",
-    "sha256": "85a8244912c3d86485bd38879a23780694625a0f71a0dcec835e3517fe441ea5",
+    "sha256": "682309465a1fc0c709b849cec2fdbe35dcab4c4f994d373b9f64a10453e62cff",
     "shared_scripts_sha256": null
   },
   {
@@ -26,7 +26,7 @@
     "description": "Design or review an AI assistant (Pod) for any platform. Use for workflows, knowledge, permissions, human approvals, decision SOPs, Decision Desk comparisons, optional Agensia compliance rules and tests. Draft locally and never change production.",
     "task": "Design or review an assistant",
     "result": "Instructions, permissions, approval steps and test cases",
-    "sha256": "5e97e6af95a8d6e18f03798d429146caac0e7a7d0a6b8856627c47537d4f38f8",
+    "sha256": "a6240d430868dc24553762f15e3d0a5f921363dc76994aa570de71d1072725bb",
     "shared_scripts_sha256": null
   }
 ]

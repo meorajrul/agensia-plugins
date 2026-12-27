@@ -6,6 +6,11 @@
 # - Tasks are short, single-purpose and linear. Task kinds map 1:1 from the story-card steps.
 # - A write task (erp_action / integration_action) that is irreversible or consequential is
 #   immediately preceded by a human_request task and followed by a read-back step.
+# - Write tasks record write_contract (target record type, operation, action, field map, receipt)
+#   or are marked blocked with the missing connector action (write-path preflight).
+# - Declare output_form (chat text | document | record | action) where a step could be mistaken
+#   for a document; a document task needs a bound template version.
+# - Connector-reading analysis tasks record budget (call cap and keyed query used first).
 # - status: specified -> saved -> verified | blocked. Only observed evidence in a verified
 #   non-production target moves a Workflow to verified. Unknown environment = blocked.
 # - IDs (WF-###, WF-###-T#) are never reused or renumbered.
@@ -77,6 +82,12 @@ workflows: []
 #         completion: write acknowledged by the connector
 #         hl: HL2
 #         requirements: [AG-001, IR-001]
+#         write_contract:
+#           target: supplier_invoice
+#           operation: update
+#           action: erp_post_invoice
+#           fields: {status: approved}
+#           receipt: record id and status returned by the connector
 #       - id: WF-001-T5
 #         kind: analysis
 #         purpose: Read back the posted record and compare it with the approved values.

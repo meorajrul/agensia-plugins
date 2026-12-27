@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 29fe5b9eb0a383a7341de1dba322df4399eb00a39d8cbb4ac460e6a9fe956d00 -->
+<!-- catalog 8e8b38ab692ca5225de3ba5e895c9e27a462159213e0d3334fec833daca1648d -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -64,6 +64,25 @@ For a choice that comes up repeatedly, `make-pod` recognises a **Decision Pod** 
 
 New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and personnel actions always require a person and never exceed HL2. These skills draft locally and **never change production**. Work on a test system needs separate permission and verification that every connected system is safe for testing.
 
+## Pod types
+
+In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the first gate, and the Pod is named after its main outcome. A Pack ships one **Setup** Pod and one **UAT** Pod alongside the work Pods.
+
+| Type | What it ends with | Highest authority |
+|---|---|---|
+| Knowledge | A cited answer, or "not in the sources" | HL0 read only |
+| Decision | Options checked against set criteria, with one suggested | HL2 prepares for approval |
+| Workflow | One named output, plus a receipt for any change made | HL2 prepares for approval |
+| Setup | A working workspace and a setup record | HL2 prepares for approval |
+| UAT | A scored test report with a proposed verdict | HL1 scores and advises |
+| Drafting | A draft for a person to edit and approve | HL1 advises |
+| Monitoring | An alert or digest, or "nothing to report" | HL0 read only |
+| Intake | A sorted, labelled and routed request | HL1 advises |
+
+The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT006 point out missing type details, ceiling mismatches and missing or incomplete files or format sections. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. An approved client matrix replaces that ladder. A Pod can always be given less authority than its type allows.
+
+[Pod types and typed outcomes](skills/spec-pod/references/pod-types.md)
+
 ## Where to find the work
 
 | Folder | What to look for |
@@ -84,7 +103,10 @@ Start with the [generic design](skills/make-pod/references/profile-generic.md) w
 - [Project folders and commands](skills/make-pod/references/project-layout.md)
 - [Checking evidence](skills/research-pod/references/evidence-and-verification.md)
 - [Writing and checking requirements](skills/spec-pod/references/requirements-as-code.md)
+- [Pod types and typed outcomes](skills/spec-pod/references/pod-types.md)
 - [Workflow approvals and recovery](skills/make-pod/references/workflow-execution-contract.md)
+- [Write path and write relay](skills/make-pod/references/write-relay-pattern.md)
+- [ERP write relay example](skills/make-pod/references/example-erp-write-relay.md)
 - [Evaluating the assistant](skills/make-pod/references/pod-evaluation.md)
 
 Each skill includes `scripts/podkit.py` for Python 3.10 or later. Use `status` to see the next step, `generate` to refresh tables, `check` to find problems and `handover` to build the review pack. A successful check never grants approval. The HTML pack loads formatting libraries from a public content delivery network and displays the source text offline.

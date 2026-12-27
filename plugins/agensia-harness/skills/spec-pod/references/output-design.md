@@ -53,7 +53,7 @@ For each screen and for each agent response surface, specify:
 
 ## 4. Document and report specs
 
-For each generated document `DOC-nn`: purpose, audience and the action they take; owner; trigger and delivery channel; template version; page structure (header, body sections in order, footer); per-field table `field | source (system/object/field or knowledge-pack source) | transformation or calculation | unit | required | missing-value treatment`; citations and provenance note; branding source; export formats; print rules; length range; binding/variable split; acceptance checks; golden sample reference.
+For each generated document `DOC-nn`: purpose, audience and the action they take; owner; trigger and delivery channel; template version; page structure (header, body sections in order, footer); per-field table `field | source (system/object/field or knowledge-pack source) | transformation or calculation | unit | required | missing-value treatment`; citations and provenance note; branding source; export formats; print rules; length range; binding/variable split; acceptance checks; golden sample reference. State whether the runtime delivers a generated file or chat text: a generated file needs a bound template version; where the target returns text in chat, specify a text output and do not declare a document step kind.
 
 ## 5. Chart specs
 

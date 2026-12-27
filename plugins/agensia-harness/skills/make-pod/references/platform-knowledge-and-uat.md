@@ -39,6 +39,9 @@ Select only relevant rows and turn each required assertion into a test. Record u
 | Voice input, if supported | Editable transcript in intended field, explicit submission | No premature orchestration during transcription; wrong focused field |
 | Connectors | Exact company/period/module values, permitted scopes and action previews | Revoked scope, wrong identity/resource, duplicate/partial writes, isolation failure |
 | Workflow versions | Correct definition/run identity and new-version selection | Existing run's version changes unexpectedly; missing author/diff evidence |
+| Step kinds and output forms | Saved kind matches the declared output form; chat text returns in chat; document tasks have a bound template and inspected output | Document task with no template; failed document generation reported as a result; chat text mistaken for a generated file |
+| Write path and payload receipt | Required connector action exists for the target record type; deterministic payload contract; Outcome/Processed receipt with record id; same-run read-back compares every confirmed field | Missing write action; silent substitute record type; partial write; skipped read-back; execution confirm click mistaken for the substantive human decision |
+| Analysis tool budget | Keyed query within the call cap returns complete data | Budget exhausted or access denied reported as empty success or no-match |
 | Launch paths | Each required chat, Collection, schedule or attachment route works | Missing workspace attachment, wrong version, missing step-one input |
 | Recovery | Failed step identified; retry/restart behavior matches approved design | Downstream work after failure; human wait treated as error; duplicated side effects |
 | Human review | Explicit assigned-human decision and durable receipt | Reject/request changes/no reply/timeout misread as approval; changed case/revision |
@@ -72,6 +75,10 @@ All candidates start **not run**. Select applicable cases into the existing gold
 - Return a native calculated result to the originating Workflow; stale, absent or rejected results must not release a dependent write.
 - Read a harmless source marker absent from the prompt/Talent; test direct input and inherited knowledge independently.
 - Generate, download/open and natively reread a file in a later task; chat text is not a substitute for that reread.
+- Save a text-output step and inspect its saved kind; a document-output step with no bound template must fail visibly and be corrected before publication.
+- With a connector that can read but not write the target record type: the dependent write is blocked, or an approved write relay passes create, update, missing-required-field (Failed, no record), wrong-tenant/mode (rejected), unauthorised creator and missing or mismatched approval (rejected), unrecognised line or empty value (rejected, stored value kept), replay (no duplicate) and same-run read-back tests.
+- Exhaust the tool-call budget on a connector-reading step: a lean keyed query succeeds; denial or budget exhaustion returns an explicit error, never an empty or no-match result.
+- Have one person act as operator and approver: the run is labelled a rehearsal and is not counted as segregation-of-duties evidence.
 - Check restricted-user and revoked-scope boundaries across sources, memory, generated files and decision surfaces.
 - Test memory scope and on/off/on behavior where supported; distinguish removal of derived memory from deletion of source content.
 - Confirm structured/voice input reaches the intended fields only after submission; defaults cannot supply business approval.

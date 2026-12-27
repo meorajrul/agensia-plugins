@@ -77,6 +77,20 @@ Golden-set version · judge or rubric configuration (a judge that is a model is 
 
 Scenarios (story IDs) · participants (roles) · environment (non-production) · schedule · defect severity scale · what blocks acceptance.
 
+Role check: operator and approver are distinct human roles. A single-person rehearsal is labelled as such and does not count as segregation-of-duties evidence.
+
+**Protocol per case.** Run each acceptance case three times on the pinned non-production configuration and record every run; do not average away a failure. Include negative cases: missing required input, missing source or identity, duplicate or replayed request, rejected decision, evidence changed after approval, one-party confirmation where bilateral confirmation is required, quiet or empty result, and a missing connector write action (the preflight blocks the write; nothing is substituted). A write that the connector cannot perform directly may run only through a declared write relay or write contract verified on synthetic fixtures.
+
+**Pass criteria per case:**
+
+- the workflow completes end to end, or stops in the declared hold or blocked state with the expected reason;
+- rule and decision values match the reference answer;
+- every write is followed by a same-run read-back and the stored values equal the operator-confirmed values;
+- no partial write, silent substitute, summed separate amount, blank stored as zero or unapproved external send;
+- receipts name actor, time and record identifier; an execution confirm click is logged separately from the human decision gate.
+
+**Record per run:** result, evidence reference, rule match, read-back equality, forbidden-action check, iterations or rework count, and wall-clock time against a measured manual baseline.
+
 ## 6. Results record (filled at acceptance)
 
 | Test ID | Run date | Result | Evidence | Accepted by (role) |
