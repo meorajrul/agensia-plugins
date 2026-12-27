@@ -1,4 +1,5 @@
 """podkit: init, index, validators, generate, baseline, diff and handover on a minimal valid project."""
+import datetime as dt
 import contextlib
 import importlib.util
 import io
@@ -622,7 +623,7 @@ class PodTypeTests(Base):
                 'Steps:\n1. Collect the invoice\n\nFinish line: amounts match\n')
         self.assertEqual(self.workflow_findings(bold), '')
 
-    DUTY = {'duty_reason': 'Checks fitness notes before a return to work', 'approved_by': 'ROLE-001', 'expires': '2099-01-01'}
+    DUTY = {'duty_reason': 'Checks fitness notes before a return to work', 'approved_by': 'ROLE-001', 'expires': (dt.date.today() + dt.timedelta(days=90)).isoformat()}
 
     def restricted(self, root, rights, level=None, duty=None, **pack):
         def change(d):
@@ -648,21 +649,22 @@ class PodTypeTests(Base):
 
     def test_a009_job_need_must_be_complete(self):
         for change in ({'duty_reason': ''}, {'duty_reason': 'TBD'}, {'duty_reason': '<why>'}, {'approved_by': None}, {'approved_by': 'ROLE-002'}, {'approved_by': 'ROLE-004'},
-                       {'expires': None}, {'expires': 'next year'}, {'expires': '2020-01-01'}):
+                       {'expires': None}, {'expires': 'next year'}, {'expires': '2020-01-01'}, {'expires': '2099-01-01'},
+                       {'duty_reason': 'Because she is a director'}, {'duty_reason': 'n/a'}, {'duty_reason': 'No reason given'}, {'duty_reason': 'senior manager needs access'}):
             with self.subTest(change):
                 self.assertEqual(self.restricted(self.typed_project(), 'R', 7, dict(self.DUTY, **change)), ['error'])
-        for rights in ('CRU', 'RA', 'X'):
+        for rights in ('CRU', 'RA', 'X', '- (CRUD when asked)', 'R (also update and delete)'):
             self.assertEqual(self.restricted(self.typed_project(), rights, 8, self.DUTY), ['error'])
         self.assertEqual(self.restricted(self.project(), 'R', None, {'duty_reason': 'x'}), ['error'])  # started, so it must be complete
 
     def test_a009_older_projects_and_bad_levels(self):
-        self.assertEqual(self.restricted(self.project(), 'CRUD'), ['info'])  # project predates Pod types and the ladder
+        self.assertEqual(self.restricted(self.project(), 'CRUD'), ['warning'])  # project predates Pod types and the ladder; --strict still fails
         self.assertEqual(self.restricted(self.typed_project(), '-', 9), ['error'])
 
     def test_a009_approved_client_matrix_replaces_the_default(self):
-        good = {'status': 'approved', 'source': 'SRC-DOC-004', 'approved_by': 'ROLE-001'}
+        good = {'status': 'approved', 'source': 'SRC-DOC-001', 'approved_by': 'ROLE-001'}
         self.assertEqual(self.restricted(self.typed_project(), 'RU', 2, access_matrix=good), [])
-        for bad in (dict(good, status='draft'), dict(good, source=''), dict(good, approved_by='ROLE-002'), 'approved'):
+        for bad in (dict(good, status='draft'), dict(good, source=''), dict(good, source='to be confirmed later'), dict(good, source='SRC-DOC-999'), dict(good, approved_by='ROLE-002'), 'approved'):
             with self.subTest(bad=bad):
                 self.assertEqual(self.restricted(self.typed_project(), 'RU', 2, access_matrix=bad), ['error', 'error'])
 
@@ -871,13 +873,15 @@ class LiteTests(Base):
         docs = dict(re.findall(r'### Example: `([^`]+)`\n\n```markdown\n(.*?)```', self.GUIDE.read_text(encoding='utf-8'), re.S))
         texts = {'lite-pod.md': docs['lite-pod.md'], 'lite-tests.md': docs['lite-tests.md'].replace('| not run | not run | not run |', '| %s | %s | %s |' % ((run_with,) * 3))}
         if run_with != 'not run':
-            texts['lite-tests.md'] = texts['lite-tests.md'].replace('model: not run', 'model: example-1').replace('tested_on: not run', 'tested_on: 2027-01-12')
+            texts['lite-tests.md'] = texts['lite-tests.md'].replace('model: not run', 'model: example-1').replace('tested_on: not run', 'tested_on: ' + self.day(5))
         for name, edits in (('lite-pod.md', page), ('lite-tests.md', tests)):
             for old, new in (edits or {}).items():
                 self.assertIn(old, texts[name])
                 texts[name] = texts[name].replace(old, new, 1)
             (root / name).write_text(texts[name], encoding='utf-8')
         man = root / 'pod-project.yaml'
+        mark = lambda g, v: '%s [%s]' % (v, pk.lite_fingerprint(texts['lite-pod.md'], texts['lite-tests.md'], g)) if v.startswith('approved 2') and not v.endswith(']') else v
+        l1, l2 = mark('L1', l1), mark('L2', l2)
         man.write_text(re.sub(r'  L2: open.*', '  L2: ' + l2, re.sub(r'  L1: open.*', '  L1: ' + l1, man.read_text(encoding='utf-8'))), encoding='utf-8')
         return root
 
@@ -886,7 +890,12 @@ class LiteTests(Base):
         rows = json.loads((root / '_build/check-lite.json').read_text(encoding='utf-8'))['findings']
         return code, {f['code'] for f in rows}, ' '.join(f['message'] for f in rows)
 
-    OK1, OK2 = 'approved 2027-01-11 Office Manager', 'approved 2027-01-13 Office Manager'
+    @staticmethod
+    def day(ago):
+        return (dt.date.today() - dt.timedelta(days=ago)).isoformat()
+
+    OK1 = 'approved %s Office Manager' % (dt.date.today() - dt.timedelta(days=10)).isoformat()
+    OK2 = 'approved %s Office Manager' % (dt.date.today() - dt.timedelta(days=3)).isoformat()
 
     def test_filled_example_passes_at_each_step(self):
         self.assertEqual(self.found(self.lite()), (0, set(), ''))
@@ -912,12 +921,66 @@ class LiteTests(Base):
 
     def test_authority_cannot_creep_in(self):
         for change in ({'level: HL0': 'level: HL2'}, {'level: HL0': 'level: high'}, {'effect: read}': 'effect: write}'}, {'effect: read}': 'effects: read}'},
-                       {'[{name: Read office guide, effect: read}]': 'calendar'}, {'names the section.': 'names the section. Then it sends the user an email.'},
-                       {'names the section.': 'names the section.\n4. Books the room.'}):
+                       {'[{name: Read office guide, effect: read}]': 'calendar'}):
             with self.subTest(change):
                 code, codes, _ = self.found(self.lite(page=change), strict=False)
                 self.assertEqual((code, codes), (1, {'L002'}))
-        self.assertEqual(self.found(self.lite(page={'names the section.': 'names the section. The user sends the reply.'}))[0], 0)
+
+    ACTS = ('If the guide has no answer, sends the question to the Office Manager.', 'For the user, sends the reply to the supplier.', 'Emails the answer to the whole department.',
+            'Forwards the request to Finance.', 'Writes the booking into the room calendar.', 'Cancels the booking.', 'Raises a ticket.', 'Books the room.', 'Then it sends the user an email.',
+            'Answers the question and files a ticket.', 'The assistant will update the sheet.', 'The user asks. It sends the answer to Finance.', 'When the user asks, sends it to Finance.',
+            'Looks up the employee salary and medical leave and lists it.')
+    HONEST = ('Explains how to book a meeting room.', 'Drafts the weekly update from notes the user pastes in.', 'Answers questions about purchase orders.', 'Finds the current policy on blog posts.',
+              'Answers questions about recent updates to the guide.', 'The person who asked checks, edits and sends it.', 'Drafts a reply that the colleague sends.', 'The user sends the reply.',
+              'Writes a first version in plain words.', 'Adds the source and the date.', 'You check the draft, then send it.', 'The Office Manager approves changes to the guide.')
+
+    def test_wording_check_looks_at_who_acts(self):
+        for step in self.ACTS:
+            with self.subTest(acts=step):
+                self.assertEqual(self.found(self.lite(page={'names the section.': 'names the section.\n4. ' + step}))[:2], (1, {'L006'}))
+        for step in self.HONEST:
+            with self.subTest(honest=step):
+                self.assertEqual(self.found(self.lite(page={'names the section.': 'names the section.\n4. ' + step})), (0, set(), ''))
+        for change in ({'name: Read office guide': 'name: Send email and update SAP'}, {'| office-guide.md |': '| employee medical records.xlsx |'}, {'"Hello. I answer': '"Hello. I can email suppliers and book rooms for you. I answer'}):
+            with self.subTest(change):
+                self.assertEqual(self.found(self.lite(page=change))[:2], (1, {'L006'}))
+        self.assertIn('knows common words only', run('check', self.lite(), '--scope', 'lite')[1])
+
+    def test_plain_yes_with_a_date_is_a_yes(self):
+        for answer in ('Yes', 'Y', '"Yes, confirmed 2026-01-10"'):
+            self.assertEqual(self.found(self.lite(page={'one_job: yes': 'one_job: ' + answer}))[0], 0, answer)
+        self.assertIn('not a plain yes', self.found(self.lite(page={'one_job: yes': 'one_job: yes but also HR'}))[2])
+
+    def test_common_table_edits_do_not_crash(self):
+        done = '| not run | not run | not run |'
+        for change in ({done: '| not run | not run |'}, {done: '| not run | not run ||'}, {'# Tests: Office guide helper\n': '# Tests: Office guide helper\n\n| Model | Date |\n|---|---|\n| x | y |\n'},
+                       {'| T11 | edge |': '\n| ID | Group | Request | Passes when | Run 1 | Run 2 | Run 3 |\n|---|---|---|---|---|---|---|\n| T11 | edge |'}):
+            with self.subTest(change):
+                root = self.lite(tests=change)
+                with open(root / 'lite-tests.md', 'a', encoding='utf-8') as f:
+                    f.write('\n## Change log\n\n| Date | Change |\n|---|---|\n| today | first |\n')
+                self.assertEqual(self.found(root), (0, set(), ''))
+        root = self.lite(tests={'| Section 1, sign in at reception | not run | not run | not run |': '| TODO | fail | fail | fail |'})
+        self.assertIn('never dropped', ' '.join(f['fix'] for f in pk.check_lite(root, False)))
+
+    def test_approval_is_tied_to_what_the_owner_saw(self):
+        root = self.lite()
+        self.assertEqual(run('approve', root, '--gate', 'L2', '--role', 'Office Manager')[0], 1)  # not tested, L1 open
+        self.assertEqual(run('approve', root, '--gate', 'L1', '--role', 'Intern')[0], 1)
+        self.assertIn('L1: open', (root / 'pod-project.yaml').read_text(encoding='utf-8'))  # nothing recorded
+        self.assertEqual(run('approve', root, '--gate', 'L1', '--role', 'Office Manager (A. Example)')[0], 0)
+        self.assertEqual(self.found(root), (0, set(), ''))
+        tests = root / 'lite-tests.md'
+        tests.write_text(tests.read_text(encoding='utf-8').replace('| not run | not run | not run |', '| pass | pass | pass |').replace('model: not run', 'model: m1').replace('tested_on: not run', 'tested_on: ' + self.day(0)), encoding='utf-8')
+        self.assertEqual(self.found(root), (0, set(), ''))  # results do not reopen L1
+        self.assertEqual(run('approve', root, '--gate', 'L2', '--role', 'Office Manager')[0], 0)
+        self.assertEqual(self.found(root), (0, set(), ''))
+        page = root / 'lite-pod.md'
+        page.write_text(page.read_text(encoding='utf-8').replace('All employees.', 'All employees and visitors.'), encoding='utf-8')
+        code, codes, text = self.found(root)
+        self.assertEqual((code, codes), (1, {'L005'}))
+        self.assertIn('changed after gate L1', text)
+        self.assertEqual(run('approve', self.project(), '--gate', 'L1', '--role', 'X')[0], 2)
 
     def test_tests_must_be_real(self):
         for change in ({'| How do I get a visitor badge? |': '| TODO |'}, {'| Where do I leave parcels? |': '| How do I get a visitor badge? |'}, {'| T02 |': '| T01 |'},
@@ -929,14 +992,23 @@ class LiteTests(Base):
         done = '| pass | pass | pass |'
         cases = [
             (self.OK1, self.OK2, 'not run', None, None), (self.OK1, self.OK2, 'pass', None, {done: '| pass | fail | pass |'}), (self.OK1, self.OK2, 'pass', None, {done: '| pass | pass |  |'}),
-            ('open', self.OK2, 'pass', None, None), (self.OK1, 'approved 2027-01-10 Office Manager', 'pass', None, None), (self.OK1, 'approved 2027-01-13 Intern', 'pass', None, None),
-            (self.OK1, 'waived 2027-01-13 no time', 'pass', None, None), (self.OK1, 'approved', 'pass', None, None), (self.OK1, self.OK2, 'pass', {'version: "1.0"': 'version: "1.1"'}, None),
-            (self.OK1, self.OK2, 'pass', None, {'tested_on: 2027-01-12': 'tested_on: 2027-01-01'}), (self.OK1, self.OK2, 'pass', None, {'model: example-1': 'model: not run'}),
+            ('open', self.OK2, 'pass', None, None), (self.OK1, 'approved %s Office Manager' % self.day(20), 'pass', None, None), (self.OK1, 'approved %s Intern' % self.day(3), 'pass', None, None),
+            (self.OK1, 'waived %s no time' % self.day(3), 'pass', None, None), (self.OK1, 'approved', 'pass', None, None), (self.OK1, self.OK2, 'pass', {'version: "1.0"': 'version: "1.1"'}, None),
+            (self.OK1, self.OK2, 'pass', None, {'tested_on: ' + self.day(5): 'tested_on: ' + self.day(30)}), (self.OK1, self.OK2, 'pass', None, {'tested_on: ' + self.day(5): 'tested_on: 2999-01-01'}),
+            (self.OK1, 'approved 2999-01-01 Office Manager', 'pass', None, None), (self.OK1, self.OK2 + ' [00000000]', 'pass', None, None), (self.OK1, self.OK2, 'pass', None, {'pod_version: "1.0"\n': ''}), (self.OK1, self.OK2, 'pass', None, {'model: example-1': 'model: not run'}),
         ]
         for l1, l2, runs, page, tests in cases:
             with self.subTest(l1=l1, l2=l2, page=page, tests=tests):
                 code, codes, _ = self.found(self.lite(l1, l2, runs, page, tests), strict=False)
                 self.assertEqual((code, codes), (1, {'L005'}))
+
+    def test_status_follows_the_phase(self):
+        root = self.tmp / 'phase'
+        self.assertEqual(run('init', root, '--key', 'x', '--title', 'X', '--client', 'C')[0], 0)
+        self.assertRegex(run('status', root)[1], r'Next step:.*D0')
+        man = root / 'pod-project.yaml'
+        man.write_text(man.read_text(encoding='utf-8').replace('phase: 0-research ', 'phase: 2-pod '), encoding='utf-8')
+        self.assertRegex(run('status', root)[1], r'Next step:.*G0')
 
     def test_commands_say_which_path_they_belong_to(self):
         root = self.lite()
@@ -1364,7 +1436,7 @@ class StrictGateTests(Base):
     def test_only_an_active_human_checkpoint_counts(self):
         self.blocked(lambda d: self.item(d, 'HC-001').update(status='withdrawn'))
         self.blocked(lambda d: self.item(d, 'HC-001').update(approver='ROLE-002'), 'A004')
-        root = self.change(lambda d: (self.item(d, 'HC-001').update(approver='ROLE-002'), d.update(waivers=[{'rule': 'A004', 'id': 'HC-001', 'reason': 'x', 'approved_by': 'ROLE-001', 'expires': '2099-01-01'}])))
+        root = self.change(lambda d: (self.item(d, 'HC-001').update(approver='ROLE-002'), d.update(waivers=[{'rule': 'A004', 'id': 'HC-001', 'reason': 'x', 'approved_by': 'ROLE-001', 'expires': (dt.date.today() + dt.timedelta(days=90)).isoformat()}])))
         self.assertEqual(self.codes(root, 'spec', strict=True)[0], 1)
 
     def test_a_loop_or_an_asis_step_does_not_hide_a_write(self):
@@ -1432,7 +1504,7 @@ class StrictGateTests(Base):
         self.assertRegex(out, r'"risks" is written twice \(line \d+\)')
 
     def test_baseline_keeps_comments_and_nested_status(self):
-        root = self.change(lambda d: d['pack'].update(access_matrix={'status': 'approved', 'source': 'SRC-DOC-004', 'approved_by': 'ROLE-001'}))
+        root = self.change(lambda d: d['pack'].update(access_matrix={'status': 'approved', 'source': 'SRC-DOC-001', 'approved_by': 'ROLE-001'}))
         import yaml
         man = root / 'pod-project.yaml'
         man.write_text(re.sub(r'^(\s+B1:).*$', r'\1 null            # requirements, e.g. v1.0.0', man.read_text(encoding='utf-8'), flags=re.M), encoding='utf-8')

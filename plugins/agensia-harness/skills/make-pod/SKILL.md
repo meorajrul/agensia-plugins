@@ -9,7 +9,7 @@ metadata:
 
 # Design and test a Pod
 
-> **Long conversation?** If earlier messages were summarised or compacted, read this file again before the next gate.
+> **Long conversation?** If earlier messages were summarised or compacted, read this file **and the file for your current stage** (or `references/lite-path.md`) again before you continue.
 
 Describe the task and what the assistant must leave to you. You’ll get instructions, approval steps and tests to review before anyone connects a system.
 
@@ -45,7 +45,7 @@ Steps 1–2 are **recommended, never a gate**. When their files exist, read `ref
 
 ## Choose the path first: Lite or full
 
-Ask this at the start. **Lite** suits a small, low-risk assistant: one page, 20 test requests and two approvals. Offer it only when the owner confirms **every** statement:
+Ask this at the start. **Lite** suits a small, low-risk assistant: one page, 20 test requests and two approvals. It fits only when the owner confirms **every** statement. You may draft first and leave open statements as `TODO`:
 
 1. Only people inside the organisation use it.
 2. It has one job.
@@ -72,7 +72,7 @@ The method, the gates, the evidence rules, the harness levels and the production
 
 make-pod covers phases 2–5 of the lifecycle in `references/harness-lifecycle.md`: **Build** (G0–G6, `2-pod/`), **Verify** (G7, `3-verify/`), **Operate** (G8 and handoff, `4-operate/`) and **Evolve** (change and steering, `5-evolve/`). Agent = model + harness: the platform is the inner harness; this design pack is the outer harness, described in seven layers — **ETCLOVG**: Execution environment, Tool interface, Context, Lifecycle and orchestration, Observability, Verification, Governance.
 
-- **Project folder.** If `pod-project.yaml` exists, write into its phase folders. If not, create the project with `python3 -I <skill-dir>/scripts/podkit.py init <project-root> --key <slug> --title "<title>" --client "<client>" --platform <profile>` (never overwrites). Legacy flat files stay valid inputs.
+- **Project folder.** If `pod-project.yaml` exists, write into its phase folders. If not, create the project with `python3 -I <skill-dir>/scripts/podkit.py init <project-root> --key <slug> --title "<title>" --client "<client>" --platform <profile> --owner-role "<role>" --tier <bronze|silver|gold>` (never overwrites). Set `lifecycle.phase` in it to `2-pod`. Legacy flat files stay valid inputs.
 - **Machine import first.** Read `0-research/handoff/research-index.yaml` and `1-requirements/requirements.yaml` directly and confirm their content at the gates; do not re-capture it.
 - **Checks.** Run `python3 -I <skill-dir>/scripts/podkit.py check <project-root> --scope pod` before G6 and G8 and resolve every error before asking for the gate. P002 (a write without a preceding human approval), P003 (subfolders or diagrams in a flat upload set) and P008 (a tool aimed at a production or unverified environment) are never waived; any other finding may be accepted only with a recorded reason and approver role. A clean check is a sensor result, never an approval.
 - **Status.** After each approved gate, record it in `pod-project.yaml` (date and approver role) and refresh the README status with `podkit status <project-root> --write`.
@@ -89,7 +89,7 @@ make-pod covers phases 2–5 of the lifecycle in `references/harness-lifecycle.m
 8. Every outcome carries a golden set and an owner-signed goal with a target and a floor. No baseline run, no go-live.
 9. Never claim a change improved anything on a headline percentage alone. Compare paired, count the discordant cases, and be willing to return INCONCLUSIVE.
 10. **One-shot mode**: if the user can't do the interview ("just draft it", "make assumptions"), derive everything possible, assign HLs conservatively and mark each "proposed — confirm", produce the full Stage 8 output at the tier the proposed harness levels require (usually Silver), seed the golden sets but leave the owner goal unsigned and the baseline unrun, and list every assumption, coverage gap and unsigned goal under Open items. **One-shot mode drafts; it never approves.** Every file stays `status: draft` with its gates `open`, and the approval gates still run, in order, on that draft.
-11. **Approval gates are mandatory when creating a Pod** (G0–G8, or L1 and L2 on the Lite path). Do not start the next stage, and do not mark anything paste-ready, until the user approves the current gate. Only the Pod creator or owner can approve.
+11. **Approval gates are mandatory when creating a Pod** (G0–G8, or L1 and L2 on the Lite path). Do not start the next stage, and do not mark anything paste-ready, until the user approves the current gate. Only the Pod creator or owner can approve; on the Lite path, only the owner.
 12. **Know the platform and its evidence status.** Read the chosen profile at Stage 0. Distinguish expected, source-reported, observed and unknown behaviour. A script, score or "Completed" label is not runtime acceptance; design against the target’s verified capabilities.
 13. **Builder-only by default; non-production only.** Prepare local specifications. Platform entry, upload, submission, publication and testing require separate scoped authorisation and verified non-production targets and resources. Design gates and runtime human decisions remain separate.
 14. **Required integration is a stop condition.** Identify the connectors a workflow, guardrail or approval needs. If one is missing, misconfigured, inaccessible or cannot show the required approval state, stop the dependent request and state the exact prerequisite. Never silently substitute general chat, a mock or an in-chat approval for the required integration. For every write task, run a write-path preflight: name the target record type, operation and connector action and confirm the action can write it — a read action does not imply a write action. If the action is missing, mark the write blocked or use a declared, owner-approved write relay (`references/write-relay-pattern.md`); never substitute another record type or chat.
@@ -136,7 +136,7 @@ The Agensia profile maps each gate to its wizard step and uses the platform’s 
 
 | Stage and gate | What it settles | Read now | Also in `references/` |
 |---|---|---|---|
-| 0 · Intake → G0 | Establish what exists, choose the profile, confirm the activity table, detect Decision Pods | [stage-0-intake.md](references/stage-0-intake.md) | `platform-profiles.md`, the chosen profile, `prompt-framework.md`, `decision-pod.md`; `requirements-pack-intake.md` when earlier files exist |
+| 0 · Intake → G0 | Establish what exists, choose the profile, confirm the activity table, detect Decision Pods | [stage-0-intake.md](references/stage-0-intake.md) | `platform-profiles.md`, the chosen profile, `prompt-framework.md`, `decision-pod.md`; `requirements-pack-intake.md` only when research or requirements files exist |
 | 1 · Identity → G1 | Role, specialists and a one-sentence mission | [stage-1-identity.md](references/stage-1-identity.md) | — |
 | 2 · Capabilities and outcomes → G2 | Capability cards and one named output per outcome | [stage-2-capabilities.md](references/stage-2-capabilities.md) | `talent-operation-framework.md` on Agensia |
 | 3 · Authority → G3 | Harness level per capability, tools and permissions, guides and sensors, typed outcomes | [stage-3-authority.md](references/stage-3-authority.md) | `harness-levels.md`, `platform-profiles.md` §4, `write-relay-pattern.md` for any write |

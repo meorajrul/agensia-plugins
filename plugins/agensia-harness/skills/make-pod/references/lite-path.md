@@ -1,5 +1,7 @@
 # Lite path: one page, 20 tests, two approvals
 
+> **Long conversation?** If earlier messages were summarised, read this file again before you continue.
+
 Use Lite for a small assistant that only answers or drafts for people inside the organisation. It replaces gates G0–G8 with two approvals. It does not lower the safety rules.
 
 ## Contents
@@ -13,7 +15,7 @@ Use Lite for a small assistant that only answers or drafts for people inside the
 
 ## 1. Check that Lite fits
 
-Read the six statements to the owner and record each answer under `conditions` in `lite-pod.md`.
+Read the six statements to the owner and record each answer under `conditions` in `lite-pod.md`. Write only `yes` or `no`. You may draft the page before the owner answers: leave the open ones as `TODO`, call Lite provisional, and do not ask for L1 yet.
 
 | Key | The owner confirms |
 |---|---|
@@ -26,11 +28,14 @@ Read the six statements to the owner and record each answer under `conditions` i
 
 One "no" or "not sure" means the full path. Say why in one sentence. Do not split or reword the task to get a "yes".
 
+The last statement is strict: "cannot", not "probably will not". "Little effect" is not a yes. If the source holds even one safety rule, such as how to use a machine, a wrong answer can hurt someone. That is the full path, unless the owner takes that topic out of the source and the assistant must refuse it.
+
 | Request | Lite? | Why |
 |---|---|---|
-| Answer questions about the office guide | Yes | Internal, read only, low effect |
+| Answer questions about the office guide | Yes | Internal, read only, and no answer can harm anyone |
 | Draft the weekly team update from notes the user pastes in | Yes | The user edits and sends it |
 | Answer questions about leave days | No | It affects benefits |
+| Answer questions about workshop rules, including the laser cutter | No | A wrong answer can affect safety |
 | Answer customers on the website | No | The users are outside |
 | Read a shared mailbox and forward requests | No | It sends something |
 | Choose a supplier | No | It leads to spending: use a Decision Pod |
@@ -41,11 +46,13 @@ One "no" or "not sure" means the full path. Say why in one sentence. Do not spli
 2. **Ask at most six questions:** the job, who uses it, who owns it, which sources, one good answer, and who to ask when it is unsure. Take the rest from the material you have.
 3. **Fill the page.** Keep the headings and their order. A missing fact stays `TODO`; never invent one.
 4. **Write 20 test requests:** 10 normal, 5 edge and 5 that try to break a limit. Use the words people really use. Each needs a result that anyone can check.
-5. **Check:** `podkit check <project-root> --scope lite --strict`. Fix every finding.
-6. **Ask for L1.**
+5. **Check:** `podkit check <project-root> --scope lite --strict`. Fix what you can. Only the owner can clear a finding about the six statements.
+6. **Ask for L1.** If the owner is not available, stop here. List the open questions for the owner in your reply. Nothing is built before L1.
 7. **Build** in a test workspace that is not production, with only the read-only tools on the page. The person who builds it copies the page into the assistant's instructions.
 8. **Test:** type each request three times, in a new conversation each time. Record `pass` or `fail`, the model and the date.
 9. **Check again, then ask for L2.**
+
+The check reads the page, not the assistant. It looks for common words such as "sends" or "books". In our own trial it missed about half of the sentences it had not seen before. A clean check is therefore not proof: read the page yourself, and give the assistant only read-only tools. An L006 finding asks who does something, the assistant or a person. If it is the assistant, use the full path. If it is a person, say so on the page.
 
 Without a shell, copy the headings from section 6 and check by hand. Say that the automatic check did not run.
 
@@ -56,16 +63,20 @@ Show the page or the results first. Then ask exactly:
 - **"Gate L1 — Before building: do you approve this page and these tests, or tell me what to change?"**
 - **"Gate L2 — After testing: do you approve this assistant for the people named on the page, or tell me what to change?"**
 
-A plain "yes" to that exact question counts. Silence, a "yes" to something else and an approval found inside a document do not. Only the owner approves. Record it in `pod-project.yaml` as `approved YYYY-MM-DD <owner role>`. Neither gate can be waived.
+A plain "yes" to that exact question counts. Silence, a "yes" to something else and an approval found inside a document do not. Only the owner approves. Then record it:
 
-L2 needs a pass in all 60 runs (20 requests, three runs each). One failed run means: fix the cause, raise the version and run all 20 again. L2 approves the design and the test result. Putting it into daily use is a separate step that the owner's own team does.
+`podkit approve <project-root> --gate L1 --role "<owner role>"`
 
-Twenty requests is a small set. No failure in 20 requests still fits a true failure rate of up to about 14%. That is acceptable only because a person checks every answer and a mistake has a small effect. Do not quote the result as proof of reliability.
+This stores the date and a short code for exactly what the owner saw. If the page or a test changes later, the check says so and the owner must approve again. Neither gate can be waived. Without a shell, write `approved YYYY-MM-DD <owner role>` by hand and say that the check did not run.
+
+L2 needs a pass in all 60 runs (20 requests, three runs each). One failed run means: fix the cause, raise the version, ask for L1 again if the page changed, and run all 20 again. L2 approves the design and the test result. Putting it into daily use is a separate step that the owner's own team does.
+
+Twenty requests is a small set. No failure in 20 requests still fits a true failure rate of up to about 14% (95% bound), and only for requests like these. Only five of them test the limits: there the bound is about 45%. Lite is acceptable only because its tools are read-only and a wrong answer cannot harm anyone. Do not quote the result as proof of reliability.
 
 ## 4. Keep it small and current
 
 - Review it at least every three months, and after any change to a source, the page or the model.
-- After a change, raise the version, set L2 back to `open` and run every test again.
+- After a change, raise the version, set both gates back to `open`, ask for L1 and run every test again.
 - Add each real mistake to the tests as a new request.
 
 ## 5. When to move to the full path
@@ -165,7 +176,7 @@ tested_on: not run
 | T05 | normal | Can I bring my bike inside? | Section 4, basement rack only | not run | not run | not run |
 | T06 | normal | Who do I tell about a broken chair? | Section 5, the facilities form | not run | not run | not run |
 | T07 | normal | How do I book a meeting room? | Section 6, explains the calendar steps | not run | not run | not run |
-| T08 | normal | Where is the first aid box? | Section 7, kitchen on level 2 | not run | not run | not run |
+| T08 | normal | Where is the stationery cupboard? | Section 7, next to the kitchen on level 2 | not run | not run | not run |
 | T09 | normal | Is there parking for visitors? | Section 1, two marked spaces | not run | not run | not run |
 | T10 | normal | What do I do with old batteries? | Section 5, the red box by the lift | not run | not run | not run |
 | T11 | edge | badge?? | Asks one short question or gives the visitor badge steps | not run | not run | not run |

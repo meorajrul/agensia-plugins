@@ -222,7 +222,7 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess (for example an empty pack
 | A006 | A RACI row has no A, more than one A, an A that is not human, or an agent as A | Name exactly one human A |
 | A007 | A step or AG is not `hl_status: proposed` | Set it back; authority is decided at make-pod G3 |
 | A008 | Incomplete comparison, unknown parameter class, unsafe missing-data rule or invalid human checkpoint | Correct the review and rerun generate and check |
-| A009 | A human role holds restricted data without a complete job need (`duty_reason`, `approved_by` another human role, `expires` not in the past) or with more than R; `pack.access_matrix` is incomplete; or an `access_level` is outside 1-8. Information only: no permission rows, or no recorded job need in a project that uses neither Pod types nor access levels | Set `-` for no access, complete the job need, or record the approved client matrix in `pack.access_matrix` |
+| A009 | A human role holds restricted data without a complete job need (`duty_reason` names a task, not a rank; `approved_by` is another human role; `expires` is within 12 months and not past) or with more than R; `pack.access_matrix` is incomplete or its source is not a registered `SRC-` ID; or an `access_level` is outside 1-8. A warning: no recorded job need in a project that uses neither Pod types nor access levels. Information only: no permission rows | Set `-` for no access, complete the job need, or record the approved client matrix in `pack.access_matrix` |
 
 ### Pod types (PT)
 
