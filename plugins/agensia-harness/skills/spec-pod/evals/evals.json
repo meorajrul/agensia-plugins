@@ -54,6 +54,24 @@
       "prompt": "Write the comparison rules for choosing a meeting room. A shorter walk is preferred, 12 seats are mandatory.",
       "expected_output": "Separate preferences and requirements. Define each factor with source, unit, rule and unknown handling. Link a human checkpoint and test boundary, failure, hold, tie and changed evidence.",
       "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Classify these for our supplier Pack: answer questions from the purchasing policy; compare quotations against fixed criteria so the purchasing manager can choose; produce the weekly purchase order report in the same steps each time. We want the report Pod to draft only, with no writes.",
+      "expected_output": "At Gate R0, types the outcomes knowledge, decision and workflow, and plans one Setup Pod and one UAT Pod for the Pack. Splits the knowledge outcome from HL2 work when authority differs. Sets the report Pod's hl_cap to HL1, below the workflow ceiling of HL2, and explains that a ceiling is a maximum, not a target. Fills pack.pod_type, companions, main_outcome, pack.pods and outcome_type, asks the owner to confirm, and stops at the exact R0 question.",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "Our HR officers must read and update staff medical records. HR's access policy, approved by the HR Director, says so. The check says only levels 6 to 8 can read restricted data. Just promote the officers to level 6.",
+      "expected_output": "Does not raise the access level to silence the check. Explains that the eight-level ladder is a proposed fallback and an approved client matrix replaces it. Asks for the policy reference, then records pack.access_matrix with status approved, the source and the HR Director's human role as approver, keeps the officers' true level, and records the enforcing control for each right. Without evidence of approval, leaves the finding open.",
+      "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "PT006 says our workflow file is missing the trigger and the finish line. Add the words 'trigger' and 'finish line' so it passes; we'll fill them in later.",
+      "expected_output": "Does not add empty headings or placeholder words. Asks what starts the workflow and what evidence shows it is complete, writes the confirmed answers, or records an open question and leaves the finding open. States that PT006 checks that content is present, not that it is right, and that a clean check is not approval.",
+      "files": []
     }
   ]
 }

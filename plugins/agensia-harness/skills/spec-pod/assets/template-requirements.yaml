@@ -37,10 +37,12 @@ pack:
   #     pod_type: decision
   #     main_outcome: OUT-01
   #     outcomes: [OUT-01]
-  #     hl_cap: HL2                     # within the type ceiling: knowledge/monitoring HL0; intake/drafting/uat HL1; workflow/decision/setup HL2
+  #     hl_cap: HL2                     # at or below the type ceiling, lower is allowed: knowledge/monitoring HL0; intake/drafting/uat HL1; workflow/decision/setup HL2
   #     agent_role: ROLE-002
   #     owner_role: ROLE-001
   #     audience_roles: [ROLE-003]
+  # Approved client access matrix; replaces the proposed access ladder limits (A009).
+  # access_matrix: {status: approved, source: SRC-DOC-004, approved_by: ROLE-001}
 
 # --- Roles: who acts. kind = human | agent | system. Lanes, RACI and permissions use these IDs.
 #     Human roles may add access_level: 1-8 (synthetic access ladder; restricted data is read-only at levels 6-8 only:
@@ -143,7 +145,7 @@ raci: []
 
 # --- Permissions: role x object (DR id). rights is a subset of C R U D A X; name the enforcing control.
 #     When no rows are supplied, the user matrix falls back to a synthetic 8-level access-right ladder (proposed - confirm
-#     with the owner; restricted data is read-only at levels 6-8 only: Head, Director, Superadmin) and A009 warns.
+#     with the owner; restricted data is read-only at levels 6-8 only: Head, Director, Superadmin) and A009 notes it. Use "-" for no access.
 permissions: []
   # - {role: ROLE-002, object: DR-001, rights: R, enforced_by: connector scope is read-only}
 

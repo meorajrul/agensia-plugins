@@ -34,9 +34,9 @@ Record in the workflow registry or spec for every write task. The workflow agent
 |---|---|
 | Target and operation | Record type, create or update, stable record identifier or lookup key |
 | Action | Exact connector action name (or relay step) and acting identity |
-| Field map | `field key | type | source step | required | blank/null rule` — exact keys, casing and value domain |
+| Field map | `field key | type | source step | required | missing-value rule` — exact keys, casing and value domain |
 | Defaults | Tenant/company, mode (for example rehearsal vs actual), currency and other constants fixed by the task, not invented by the model |
-| Missing values | Blank stays blank (never zero); missing field omitted or sent as null as the contract states; no summed totals; amounts and counts never defaulted |
+| Missing values | Blank stays blank (never zero); an unconfirmed field is left out of the payload; clearing a stored value needs an explicit, approved clear instruction (section 4); no summed totals; amounts and counts never defaulted |
 | Scope | Allowlist of writable fields and records; cross-tenant or cross-company updates rejected |
 | Receipt | Record identifier, outcome, time and correlation key returned to the run |
 | Read-back | A separate task in the same run reads the stored record and compares every confirmed field; differences are reported, not smoothed over |
@@ -53,11 +53,12 @@ Use the generic term **write relay** in the design, registry and acceptance ledg
 A route qualifies as a write relay only when **all** of these criteria are met:
 
 1. **Verified gap.** The write-path preflight proves the connector has no direct, verified write action for the target record type. The relay is not a shortcut past an available action.
-2. **Writable carrier.** The target system (or its connector) has a standard record type the connector can create or update, usable as the relay item, and a native server-side trigger or automation rule that can execute on item creation.
+2. **Writable carrier.** The target system (or its connector) has a standard record type the connector can create or update, usable as the relay item, and a native server-side trigger or automation rule that can execute on item creation or on an approved state change.
 3. **Deterministic payload.** The task sends a line-oriented plain-text payload in the item's long-text field (section 4), independent of model phrasing; the step text carries the payload skeleton verbatim.
 4. **Server-side control.** The trigger rule enforces a target and field allowlist, forces tenant/scope and mode defaults, validates required fields and types before writing, and rejects unknown or malformed input. The rule is owned, versioned and recorded in the data and connector catalogue.
-5. **Receipt and read-back.** Every relay item gets a machine-readable receipt (outcome, target record id, short message) and a processed or failed state; a separate task in the same run reads the target record through the connector and compares every confirmed field. A processed relay item alone is not acceptance.
-6. **Audit and safety.** One dedicated queue container, one active rule per queue, original payload and receipt retained (never deleted), no partial write, no duplicate on replay, and no write to production or an unknown tenant. All tests run on synthetic fixtures in non-production.
+5. **Authorised origin and verified approval.** The rule itself confirms who created the item and that a person approved this exact write (section 5). A payload that says it was approved is not evidence.
+6. **Receipt and read-back.** Every relay item gets a machine-readable receipt (outcome, target record id, short message) and a processed or failed state; a separate task in the same run reads the target record through the connector and compares every confirmed field. A processed relay item alone is not acceptance.
+7. **Audit and safety.** One dedicated queue container, one active rule per queue, original payload and receipt retained (never deleted), no partial write, no duplicate on replay, and no write to production or an unknown tenant. All tests run on synthetic fixtures in non-production.
 
 If any criterion is missing, the write stays `blocked`; do not label a prompt workaround, a chat message or an unrelated record change as a relay.
 
@@ -70,9 +71,11 @@ RELAY_WRITE v1
 TARGET: <record_type>
 OP: create
 RECORD_ID: <numeric id, update only>
+APPROVAL_REF: <id of the approval record for this write>
+CLEAR: <fields to empty, update only, omit when none>
 DATA:
 field_one: <value from the confirmed step>
-field_two: <value or null>
+field_two: <value from the confirmed step>
 amount_field: 1250.00
 ```
 
@@ -81,19 +84,26 @@ Rules for the task text:
 - State that the payload is plain text, one item per line, no markdown, no bullets, no HTML, no commentary before or after.
 - Placeholders take values from the preceding confirmed step only; do not invent, round or combine values.
 - Keep each value on one line (replace line breaks with spaces); colons inside a value are allowed after the first separator.
-- Blank or unconfirmed values are written as `null` or omitted, never as `0`; never send a computed total where two separate fields are expected.
+- Leave out every blank or unconfirmed field. Do not send `null`, an empty value or `0` for it: on an update, an empty value can erase what is stored.
+- To empty a stored field on purpose, name it in `CLEAR:`. The person must have approved that clearing, and the field must be on the clearable list.
+- Never send a computed total where two separate fields are expected.
 - Numeric identifiers are digits only; dates use one stated format across steps.
 
 Parser rules for the trigger rule (defensive):
 
 - Strip the rich-text wrapper and common entities; treat a line as a field only when the token before the first colon is a safe identifier (letters, digits, underscore) and is on the field allowlist.
-- Treat lines after `DATA:` as data; lines without a field key are continuation text for the previous field (join with a newline or space, never execute).
+- Reject the whole item when any non-blank line is not a known header or an allowlisted `field: value` line, when a header or field appears twice, or when a field appears in both `DATA:` and `CLEAR:`. Never join an unrecognised line to the previous value: that hides a misspelt field and stores wrong text.
+- Reject an empty or `null` value. On an update, change only the fields in `DATA:` and `CLEAR:`; every other stored field stays as it is.
 - Values are cast by the target field type: integer, decimal, boolean, date, date-time, reference id, selection, text.
 - Reject unknown fields, unknown targets, missing required fields and malformed values before calling create or write.
 - Guard against re-processing: a receipt marker in the item stops a repeat run; a state check alone can be wrong when a default state happens to match.
 
 ## 5. Safety, receipts and failure states
 
+- **Authorised origin.** Restrict who can create items in the queue. The rule reads the creator from the system-set creator field, never from the payload, and rejects anyone outside the allowlist of relay identities.
+- **Verified approval.** Choose one route and record it. If neither is possible, the write stays `blocked`.
+  - **Approval record in the target system.** The rule looks up `APPROVAL_REF` in a store the relay identity cannot write to. The record must show an approved decision by an authorised person who is not the item's creator, for the same target, operation, record and values. It must be unexpired and unused; the rule marks it used in the same transaction as the write.
+  - **Approval on the relay item.** The item waits in an awaiting-approval state. Only the approver group can move it to approved, the payload is locked from then on, and the rule runs on that change. The rule checks that the person who moved it is an authorised approver and not the item's creator. `APPROVAL_REF` is then the item's own id or is left out. The workflow waits for the result and treats a missed deadline as not written.
 - **Allowlist** target record types and writable fields. A relay that accepts any record type or any field is a remote-code shortcut, not a control.
 - **Tenant and mode** are forced by the relay from the task defaults, not trusted from free text. Reject cross-tenant updates and non-rehearsal modes unless the owner has authorised that mode.
 - **Validate required fields before create.** Catch validation errors in the rule and write a failed receipt; do not rely on the outer transaction rollback to produce an audit trail.
@@ -110,10 +120,13 @@ All tests run on synthetic fixtures in a verified non-production target.
 | Read preflight | Connector lists the readable record type; read-only action confirms access |
 | Write preflight | Connector exposes the needed write action, or the write is declared blocked or routed through an approved write relay |
 | Relay create | Processed state, receipt has new record id, target record read-back equals payload |
-| Relay update | Processed state, only named fields changed, read-back equals payload |
+| Relay update | Processed state, only named fields changed, fields left out keep their stored values, read-back equals payload |
+| Unauthorised creator | Failed state; no target record changed |
+| Approval missing, rejected, expired, already used, given by the creator, or for different values | Failed state or still awaiting approval; no target record changed |
 | Missing required field | Failed state, receipt names the missing field, no target record created |
 | Wrong tenant or mode | Rejected with receipt; no target record changed |
-| Unknown field or bad type | Rejected before write; no target record changed |
+| Unknown field, unrecognised line, repeated field, empty or `null` value, or bad type | Rejected before write; no target record changed |
+| Clear a field | Emptied only when named in `CLEAR:`, clearable and approved |
 | Replay or duplicate item | Second item is rejected or is a no-op; never a duplicate record |
 | Read-back in the same run | Workflow completes only when stored values equal the confirmed values; any difference is reported as a mismatch |
 | Human gate plus consent click | Evidence shows the human decision before the write and the platform confirm action for the prepared tool call |

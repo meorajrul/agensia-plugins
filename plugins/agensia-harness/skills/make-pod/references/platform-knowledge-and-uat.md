@@ -76,7 +76,7 @@ All candidates start **not run**. Select applicable cases into the existing gold
 - Read a harmless source marker absent from the prompt/Talent; test direct input and inherited knowledge independently.
 - Generate, download/open and natively reread a file in a later task; chat text is not a substitute for that reread.
 - Save a text-output step and inspect its saved kind; a document-output step with no bound template must fail visibly and be corrected before publication.
-- With a connector that can read but not write the target record type: the dependent write is blocked, or an approved write relay passes create, update, missing-required-field (Failed, no record), wrong-tenant/mode (rejected), replay (no duplicate) and same-run read-back tests.
+- With a connector that can read but not write the target record type: the dependent write is blocked, or an approved write relay passes create, update, missing-required-field (Failed, no record), wrong-tenant/mode (rejected), unauthorised creator and missing or mismatched approval (rejected), unrecognised line or empty value (rejected, stored value kept), replay (no duplicate) and same-run read-back tests.
 - Exhaust the tool-call budget on a connector-reading step: a lean keyed query succeeds; denial or budget exhaustion returns an explicit error, never an empty or no-match result.
 - Have one person act as operator and approver: the run is labelled a rehearsal and is not counted as segregation-of-duties evidence.
 - Check restricted-user and revoked-scope boundaries across sources, memory, generated files and decision surfaces.

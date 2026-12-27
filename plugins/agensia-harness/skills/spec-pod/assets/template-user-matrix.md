@@ -97,7 +97,7 @@ _Run podkit generate._
 
 Rights: **C** create · **R** read · **U** update · **D** delete · **A** approve · **X** execute (send, post, pay). Every non-empty cell names the control that enforces it (connector scope, platform permission, approval step, validator). A sentence in a prompt is not a control. Read permission is not a data-handling permission: copying, caching, logging and retention are specified in the FDS data section.
 
-**Synthetic access-right ladder (fallback).** When the client supplies no user matrix or permission rows, the generated block above shows a proposed eight-level ladder (levels 1–8: viewer, operator, senior operator, team lead/supervisor, manager, head of function, director, superadmin/owner). Map each human role to a level with `access_level: 1-8` in `roles`, confirm the ladder with the owner, and label it proposed. Restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. Full table and rules: `references/swimlanes-and-role-matrices.md` §5.
+**Synthetic access-right ladder (fallback).** When the client supplies no user matrix or permission rows, the generated block above shows a proposed eight-level ladder (levels 1–8: viewer, operator, senior operator, team lead/supervisor, manager, head of function, director, superadmin/owner). Map each human role to a level with `access_level: 1-8` in `roles`, confirm the ladder with the owner, and label it proposed. Restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. An approved client matrix, recorded in `pack.access_matrix`, replaces these limits. Full table and rules: `references/swimlanes-and-role-matrices.md` §5.
 
 ## 7. Segregation-of-duties checks
 

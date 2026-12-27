@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 9dddda9d677ab4c8524b046d8cb18cef1cf77fa7d25f9d13e1c59163f4e48395 -->
+<!-- catalog 8e8b38ab692ca5225de3ba5e895c9e27a462159213e0d3334fec833daca1648d -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -79,7 +79,7 @@ In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the 
 | Monitoring | An alert or digest, or "nothing to report" | HL0 read only |
 | Intake | A sorted, labelled and routed request | HL1 advises |
 
-The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT006 point out missing type details, ceiling mismatches and missing or incomplete files or format sections. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged.
+The type sets the ceiling for proposed authority (it never raises it) and the files each Pod must carry. Each Pod's type artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/`; `podkit check --scope spec` rules PT001–PT006 point out missing type details, ceiling mismatches and missing or incomplete files or format sections. When no user matrix is supplied, `spec-pod` builds a proposed eight-level access-right ladder in the user matrix: restricted information is read-only for levels 6–8 only (Head, Director, Superadmin), limited and logged. An approved client matrix replaces that ladder. A Pod can always be given less authority than its type allows.
 
 [Pod types and typed outcomes](skills/spec-pod/references/pod-types.md)
 

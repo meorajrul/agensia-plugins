@@ -63,7 +63,7 @@ pack:
       main_outcome: OUT-01
       outcomes: [OUT-01, OUT-02]
       outcome_types: [decision, workflow]   # optional; must equal the types derived from its outputs
-      hl_cap: HL2                 # within the main type ceiling and at least the highest ceiling of its outcomes
+      hl_cap: HL2                 # highest level this Pod may use; at or below its main type ceiling, lower is allowed
       agent_role: ROLE-002        # an agent ROLE
       owner_role: ROLE-001        # a human ROLE
       audience_roles: [ROLE-004]
@@ -77,14 +77,16 @@ Rules (PT001-PT004):
 
 - PT001: `pack.pod_type` is one of the five core types; `pack.companions` is `[setup, uat]`; `pack.main_outcome` exists and its `outcome_type` equals `pack.pod_type`. A Pack always declares a core main type even when it also uses add-on types.
 - PT002: every output has an `outcome_type` from the eight current types.
-- PT003: `pack.pods` fields are complete; slugs and names are unique; every output belongs to exactly one Pod; `output.pod` matches the owning Pod name; Pod `pod_type` equals its `main_outcome` type; agent, owner and audience roles resolve with the right kind; there is exactly one `setup` Pod and one `uat` Pod.
-- PT004: a Pod's `hl_cap` is at or below its main type ceiling and at or above the highest ceiling of every outcome it owns; each agent requirement's `autonomy` is within its Pod's `hl_cap` (or within the Pack ceiling for a single Pod without `pack.pods`).
+- PT003: `pack.pods` fields are complete; slugs are lower-kebab; slugs and names are unique; every output belongs to exactly one Pod; `output.pod` matches the owning Pod name; Pod `pod_type` equals its `main_outcome` type; agent, owner and audience roles resolve with the right kind; there is exactly one `setup` Pod and one `uat` Pod.
+- PT004: a Pod's `hl_cap` is at or below its main type ceiling (a lower cap is allowed); each agent requirement's `autonomy` is within its Pod's `hl_cap` (or within the Pack ceiling for a single Pod without `pack.pods`).
 
 A single Pod without `pack.pods` uses `pack.pod_type` and its outputs' types; its artefacts live in `1-requirements/pod-type-artefacts/<pack.key>/`.
 
 ## 4. Lint format per type (PT005, PT006)
 
-For every Pod in `pack.pods`, place its type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/`. The linter requires the files below (exact names, or any `.md` file starting with the stated prefix) and the listed format topics anywhere in the folder's Markdown (case-insensitive). Missing files are PT005; missing format sections are PT006. Both give the fix in the finding.
+For every Pod in `pack.pods`, place its type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/`. The linter requires the files below (exact names, or any `.md` file starting with the stated prefix) and the listed format topics in the folder's Markdown (case-insensitive). Missing files are PT005; missing format sections are PT006. Both give the fix in the finding.
+
+A topic counts when a heading has content under it, a line gives it a value (`Trigger: approved invoice`), a table has a data row, or a file named after it has content. An empty heading, `TODO`, `TBD` or "no trigger" does not count. Workflow steps can be `Step 1` lines or a numbered list under a Steps heading. PT006 checks that content is present, not that it is right: a person still reviews it at R2.
 
 | Type | Required files (under the Pod's folder) | Required format sections / topics |
 |---|---|---|
@@ -110,7 +112,7 @@ Content expectations from the framework (summarised; the folder text is what the
 
 ## 5. Type ceilings and authority (PT004)
 
-Type never raises authority. The ceiling caps the proposed harness level of every outcome of that type: knowledge and monitoring HL0; intake, drafting and UAT HL1; workflow, decision and setup HL2. A Pod's `hl_cap` is the highest ceiling of the outcomes it owns and never above its own main type ceiling. At make-pod G3 confirm every HL; if a desired action exceeds the ceiling, change the outcome type or split the outcome, do not raise the HL inside the same type.
+Type never raises authority. The ceiling caps the proposed harness level of every outcome of that type: knowledge and monitoring HL0; intake, drafting and UAT HL1; workflow, decision and setup HL2. A Pod's `hl_cap` is the highest level that Pod may use. Set it to what the work needs: it may be below its main type ceiling, never above it. An outcome that needs more than its Pod's main type allows belongs in another Pod. At make-pod G3 confirm every HL; if a desired action exceeds the ceiling, change the outcome type or split the outcome, do not raise the HL inside the same type.
 
 ## 6. Gates R0-R3
 

@@ -89,7 +89,7 @@ Observability is a control surface, not a log. A trace should answer: what did t
 
 ### Phase 5 — Evolve
 
-Humans steer by improving the harness. Every change is classified against the baseline; every repeated issue becomes a better guide or sensor (section 6). Re-run the golden sets after every model, knowledge, workflow or harness change.
+Humans steer by improving the harness. Every change is classified against the baseline; every repeated issue becomes a better guide or sensor (section 7). Re-run the golden sets after every model, knowledge, workflow or harness change.
 
 ## 4. Pod types and typed outcomes
 
@@ -109,9 +109,9 @@ Every outcome carries one **Pod type**; the Pod is named after its main outcome'
 `Coordinator` and `Assurance` are reserved for later; they are not accepted by the linter yet.
 
 - **Classify at R0.** Record `pack.pod_type` (one of the five core types), `companions: [setup, uat]`, `main_outcome` and `pack.pods` (each Pod's type, main outcome, outcomes, `hl_cap`, agent role) and every output's `outcome_type`. The full format is in `spec-pod`'s `references/pod-types.md`.
-- **Lint format per type.** A Pod's artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/` and must contain the files and format sections its type requires (for example a Knowledge Pod's source register and answer format, a Decision Pod's SOP and parameters, a Workflow Pod's workflow, template and rules, a UAT Pod's scenario cards and test-set plan). `podkit check --scope spec` rules PT001-PT006 flag missing fields, role or ceiling mismatches, and missing files or sections; A009 flags a missing user matrix and any restricted-data permission outside read-only levels 6-8.
-- **Type ceiling.** A type caps the proposed harness level of its outcomes (knowledge and monitoring HL0; intake, drafting and UAT HL1; workflow, decision and setup HL2). Type never raises authority; make-pod G3 confirms every HL within the ceiling.
-- **Consistency.** For typed outcomes, a case counts as consistent only when all three runs pass; UAT scenario cards and per-outcome test sets seed make-pod G7. When no user matrix is supplied, spec-pod builds a synthetic eight-level access-right-to-role ladder (levels 1-8; restricted information read-only at levels 6-8 only: Head, Director, Superadmin) and labels it proposed.
+- **Lint format per type.** A Pod's artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/` and must contain the files and format sections its type requires (for example a Knowledge Pod's source register and answer format, a Decision Pod's SOP and parameters, a Workflow Pod's workflow, template and rules, a UAT Pod's scenario cards and test-set plan). `podkit check --scope spec` rules PT001-PT006 flag missing fields, role or ceiling mismatches, and missing files or sections; A009 notes a missing user matrix and flags human access to restricted data that is outside the proposed ladder, unless an approved client matrix is recorded.
+- **Type ceiling.** A type caps the proposed harness level of its outcomes (knowledge and monitoring HL0; intake, drafting and UAT HL1; workflow, decision and setup HL2). Type never raises authority; A Pod may be capped below its ceiling. make-pod G3 confirms every HL within the ceiling.
+- **Consistency.** For typed outcomes, a case counts as consistent only when all three runs pass; UAT scenario cards and per-outcome test sets seed make-pod G7. When no user matrix is supplied, spec-pod builds a synthetic eight-level access-right-to-role ladder (levels 1-8; restricted information read-only at levels 6-8 only: Head, Director, Superadmin) and labels it proposed. An approved client matrix replaces the ladder.
 
 ## 5. ETCLOVG: the seven harness layers
 

@@ -87,7 +87,14 @@ If intake has no user matrix, role-permission rows or access listing, build this
 | 7 | Director | CRUD | CRUD | CRUDA | R (limited, need-to-know, logged) |
 | 8 | Superadmin / owner | CRUDAX | CRUDAX | CRUDAX | R (limited, break-glass, logged) |
 
-Restricted information (data requirements with `pii_class: restricted`) is readable only at levels 6–8 — Head of function, Director, Superadmin — and only read-only (R), limited to the fields needed, need-to-know, with access logged; no create, update, delete, approve or execute on restricted data by default. A009 checks an explicit `access_level` and restricted-object permission row; when no permission rows exist it warns and `podkit generate` prints the fallback ladder and unassigned human roles in the user matrix.
+Restricted information (data requirements with `pii_class: restricted`) is readable only at levels 6–8 — Head of function, Director, Superadmin — and only read-only (R), limited to the fields needed, need-to-know, with access logged; no create, update, delete, approve or execute on restricted data by default. A009 checks each human permission row on restricted data; `-` means no access and passes. When no permission rows exist it adds an information note, and `podkit generate` prints the fallback ladder and unassigned human roles in the user matrix. The ladder covers people; an agent's or system's access is set by its harness level and the enforcing control.
+
+**An approved client matrix replaces the ladder.** Job duties can give a lower-level role lawful access, for example an HR officer. Record the evidence and A009 stops applying the ladder limits:
+
+```yaml
+pack:
+  access_matrix: {status: approved, source: SRC-DOC-004, approved_by: ROLE-001}   # approved_by is a human role
+```
 
 ## 6. The user-matrix volume
 

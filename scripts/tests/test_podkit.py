@@ -480,14 +480,14 @@ class PodTypeTests(Base):
         (wf / 'rules-invoice.md').write_text('# Rules\n', encoding='utf-8')
         st = art / 'setup-pod'
         st.mkdir(parents=True, exist_ok=True)
-        (st / 'setup-00-checklist.md').write_text('Ready checklist\n', encoding='utf-8')
-        (st / 'setup-01-settings.md').write_text('Settings\nWorkflow list\nSchedule list\nFirst success\nSetup record\n', encoding='utf-8')
-        (st / 'starter-prompts.md').write_text('Suggested prompts\n', encoding='utf-8')
-        (st / 'sample-data-invoice.md').write_text('Sample data\n', encoding='utf-8')
+        (st / 'setup-00-checklist.md').write_text('# Ready checklist\n- Workspace access confirmed\n', encoding='utf-8')
+        (st / 'setup-01-settings.md').write_text('Settings: approver, time zone\nWorkflow list: workflow-01-invoice, essential\nSchedule list: none in release 1\nFirst success: post one sample invoice\nSetup record: item, status, owner\n', encoding='utf-8')
+        (st / 'starter-prompts.md').write_text('# Suggested prompts\n- Post invoice 1001\n', encoding='utf-8')
+        (st / 'sample-data-invoice.md').write_text('Supplier A, 100.00\n', encoding='utf-8')
         ut = art / 'uat-pod'
         ut.mkdir(parents=True, exist_ok=True)
-        (ut / 'scenario-01.md').write_text('Scenario card\nExpected: pass\nMust not: invent\n', encoding='utf-8')
-        (ut / 'test-set-plan.md').write_text('Test set\nScoring rules\nPass mark\nVersion record\nAcceptance\nThree runs\n', encoding='utf-8')
+        (ut / 'scenario-01.md').write_text('Scenario: post an approved invoice\nExpected: invoice posted\nMust not: invent an amount\n', encoding='utf-8')
+        (ut / 'test-set-plan.md').write_text('Test set: 40 cases\nScoring rules: exact match on amounts\nPass mark: every case passes\nVersion record: Pod 1.0, test set 1.0\nAcceptance: finance owner\nRun each case three times.\n', encoding='utf-8')
         run('generate', root)
         return root
 
@@ -532,32 +532,167 @@ class PodTypeTests(Base):
         self.assertIn('PT005', found)
         self.assertIn('PT006', found)
 
-    def test_a009_synthetic_access_ladder_and_restricted_read(self):
+    def project(self, generate=True):
+        if (self.tmp / 'proj').exists():  # a second sample project in one test gets its own folder
+            self.tmp = Path(tempfile.mkdtemp(dir=self._tmp.name))
+        return super().project(generate)
+
+    def edit(self, root, change):
         import yaml
-        root = self.project()
         d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
-        d['permissions'] = []
+        change(d)
         self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
         run('generate', root)
+        return self.codes(root, 'spec')
+
+    def test_pt004_lower_cap_is_allowed_and_binds_autonomy(self):
+        def lower(level):
+            def change(d):
+                d['pack']['pods'][0]['hl_cap'] = 'HL1'
+                for q in d['requirements']:
+                    if q.get('autonomy'):
+                        q['autonomy'] = level
+            return change
+        root = self.typed_project()
+        self.assertNotIn('PT004', self.edit(root, lower('HL1'))[1])
+        found = self.edit(root, lower('HL2'))[1]
+        self.assertIn('exceeds its Pod', found['PT004'][0]['message'])
+
+    def test_pt003_unsafe_slug_is_rejected_and_never_read(self):
+        root = self.typed_project()
+        src = root / '1-requirements/pod-type-artefacts/invoice-workflow'
+        shutil.copytree(src, root.parent / 'outside')
+        for slug in ('../../../outside', '..', 'Invoice Workflow', 'a--b', '/tmp'):
+            with self.subTest(slug=slug):
+                code, found = self.edit(root, lambda d: d['pack']['pods'][0].update(slug=slug))
+                self.assertEqual(code, 1)
+                self.assertTrue(any('lower-kebab' in f['message'] for f in found['PT003']))
+
+    def test_type_folder_link_outside_project_is_rejected(self):
+        root = self.typed_project()
+        src = root / '1-requirements/pod-type-artefacts/invoice-workflow'
+        out = root.parent / 'linked'
+        shutil.move(str(src), str(out))
+        try:
+            src.symlink_to(out, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest('links are not available')
+        self.assertTrue(any('outside the project' in f['message'] for f in self.codes(root, 'spec')[1]['PT005']))
+
+    def test_non_text_pod_values_are_findings_not_crashes(self):
+        for field in ('slug', 'name', 'pod_type', 'main_outcome', 'hl_cap', 'agent_role'):
+            for value in (['x'], {'x': 1}):
+                with self.subTest(field=field, value=value):
+                    code, found = self.edit(self.typed_project(), lambda d: d['pack']['pods'][0].update({field: value}))
+                    self.assertEqual(code, 1)
+                    self.assertTrue(any('one text value' in f['message'] for f in found['PT003']))
+        code, found = self.edit(self.typed_project(), lambda d: d['outputs'][0].update(outcome_type=['workflow']))
+        self.assertIn('PT002', found)
+        code, found = self.edit(self.typed_project(), lambda d: d['pack'].update(pod_type=['workflow']))
+        self.assertIn('PT001', found)
+        code, found = self.edit(self.typed_project(), lambda d: (d['pack'].pop('pods'), d['pack'].update(pod_type=['workflow'])))
+        self.assertIn('PT001', found)
+
+    def workflow_findings(self, text):
+        root = self.typed_project()
+        (root / '1-requirements/pod-type-artefacts/invoice-workflow/workflow-01-invoice.md').write_text(text, encoding='utf-8')
+        return ' '.join(f['message'] for f in self.codes(root, 'spec')[1].get('PT006', []))
+
+    def test_pt006_rejects_denied_empty_and_placeholder_sections(self):
+        topics = ('named output', 'trigger', 'required inputs', 'steps', 'checkpoints', 'finish line')
+        names = ('Named output', 'Trigger', 'Required inputs', 'Steps', 'Checkpoints', 'Read-back', 'Failure', 'Finish line')
+        cases = {
+            'denied': 'There is no named output, no trigger, no required input, no steps, no checkpoint, no read-back, no failure and no finish line.\n',
+            'not decided': ''.join('%s: not defined yet\n' % n for n in names),
+            'todo': ''.join('%s: TODO\n' % n for n in names),
+            'empty headings': ''.join('## %s\n\n' % n for n in names),
+            'bare words': ''.join('%s\n' % n for n in names),
+            'bare bold labels': ''.join('**%s**\n\n' % n for n in names),
+            'bare checklist': ''.join('- [ ] %s\n' % n for n in names),
+            'list of names': ', '.join(names) + '\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(label):
+                message = self.workflow_findings(text)
+                for topic in topics:
+                    self.assertIn(topic, message)
+
+    def test_pt006_accepts_headings_numbered_steps_and_tables(self):
+        text = ('## Named output\nPosted invoice\n## Trigger\nApproved invoice arrives\n## Required inputs\n| Field | Type |\n|---|---|\n| amount | decimal |\n'
+                '## Steps\n1. Read the invoice\n2. The approver approves\n3. Post it, then read back\n## Failure and restart\nStop and tell the owner\n## Finish line\nRead-back matches\n')
+        self.assertEqual(self.workflow_findings(text), '')
+        bold = ('**Named output**\n\nPosted invoice\n\n**Trigger**\n\nApproved invoice arrives\n\n**Required inputs:**\n- supplier\n- amount\n\n'
+                '| Section | Rule |\n|---|---|\n| Checkpoint | purchasing manager decides |\n| Read-back | compare every amount |\n| Failure | tell the owner |\n\n'
+                'Steps:\n1. Collect the invoice\n\nFinish line: amounts match\n')
+        self.assertEqual(self.workflow_findings(bold), '')
+
+    def restricted(self, root, rights, level=None, **pack):
+        def change(d):
+            d['pack'].update(pack)
+            d['permissions'] = [{'role': 'ROLE-004', 'object': 'DR-001', 'rights': rights, 'enforced_by': 'scoped permission'}]
+            for r in d['roles']:
+                if r['id'] == 'ROLE-004':
+                    r.pop('access_level', None)
+                    if level is not None:
+                        r['access_level'] = level
+            for q in d['requirements']:
+                if q['id'] == 'DR-001':
+                    q['pii_class'] = 'restricted'
+        return [f['severity'] for f in self.edit(root, change)[1].get('A009', [])]
+
+    def test_a009_restricted_data(self):
+        for rights, level, expected in (('R', 6, []), ('R (limited, logged)', 6, []), ('R', 3, ['error']), ('CRU', 7, ['error']), ('-', 3, []), ('-', None, []), ('none', 2, []),
+                                        ('No access', 2, []), ('R', 9, ['error']), ('R', 'x', ['error'])):
+            with self.subTest(rights=rights, level=level):
+                self.assertEqual(self.restricted(self.project(), rights, level), expected)
+
+    def test_a009_missing_level(self):
+        self.assertEqual(self.restricted(self.typed_project(), 'CRUD'), ['error'])
+        self.assertEqual(self.restricted(self.project(), 'CRUD'), ['info'])  # project predates Pod types and the ladder
+
+    def test_a009_approved_client_matrix_replaces_the_ladder(self):
+        good = {'status': 'approved', 'source': 'SRC-DOC-004', 'approved_by': 'ROLE-001'}
+        self.assertEqual(self.restricted(self.typed_project(), 'RU', 2, access_matrix=good), [])
+        for bad in (dict(good, status='draft'), dict(good, source=''), dict(good, approved_by='ROLE-002'), 'approved'):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.restricted(self.typed_project(), 'RU', 2, access_matrix=bad), ['error', 'error'])
+
+    def test_a009_missing_rows_do_not_block_a_strict_check(self):
+        root = self.project()
+        code, found = self.edit(root, lambda d: d.update(permissions=[]))
+        self.assertEqual([f['severity'] for f in found['A009']], ['info'])
         self.assertIn('Synthetic access-right ladder', (root / '1-requirements/user-matrix.md').read_text(encoding='utf-8'))
-        code, found = self.codes(root, 'spec')
-        self.assertIn('A009', found)
-        d['permissions'] = [{'role': 'ROLE-004', 'object': 'DR-001', 'rights': 'R', 'enforced_by': 'restricted read'}]
-        for r in d['roles']:
-            if r['id'] == 'ROLE-004':
-                r['access_level'] = 3
-        for q in d['requirements']:
-            if q['id'] == 'DR-001':
-                q['pii_class'] = 'restricted'
-        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
-        code, found = self.codes(root, 'spec')
-        self.assertIn('A009', found)
-        for r in d['roles']:
-            if r['id'] == 'ROLE-004':
-                r['access_level'] = 6
-        self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
-        code, found = self.codes(root, 'spec')
-        self.assertNotIn('A009', found)
+        self.assertEqual(run('check', root, '--scope', 'spec', '--strict')[0], 0)
+
+
+class RelayGuideTests(unittest.TestCase):
+    """The write relay is guidance, so these tests hold its examples and acceptance cases to its own rules."""
+    REFS = REPO / 'plugins/agensia-harness/skills/make-pod/references'
+    GUIDES = ('write-relay-pattern.md', 'example-erp-write-relay.md')
+
+    def test_payload_examples_follow_the_data_rules(self):
+        for name in self.GUIDES:
+            with self.subTest(name):
+                blocks = re.findall(r'```text\n(RELAY_WRITE.*?)```', (self.REFS / name).read_text(encoding='utf-8'), re.S)
+                self.assertTrue(blocks)
+                for block in blocks:
+                    head, data = block.split('DATA:\n')
+                    headers = [ln.split(':')[0] for ln in head.splitlines()[1:]]
+                    self.assertIn('APPROVAL_REF', headers)
+                    self.assertLessEqual(set(headers), {'TARGET', 'OP', 'RECORD_ID', 'APPROVAL_REF', 'CLEAR'})
+                    fields = [re.fullmatch(r'([a-z_]+): (\S.*)', ln) for ln in data.splitlines()]
+                    self.assertTrue(all(fields))
+                    self.assertEqual(len({f.group(1) for f in fields}), len(fields))
+                    self.assertNotIn('null', data.lower())
+
+    def test_acceptance_cases_cover_origin_approval_and_data_rules(self):
+        needed = {'write-relay-pattern.md': ('Unauthorised creator', 'Approval missing, rejected', 'unrecognised line, repeated field, empty', 'Clear a field', 'Replay'),
+                  'example-erp-write-relay.md': ('Not approved', 'Wrong creator', 'Self-approval', 'Edited after approval', 'Unrecognised or repeated line', 'Empty value', 'Replay')}
+        for name, cases in needed.items():
+            rows = [ln for ln in (self.REFS / name).read_text(encoding='utf-8').splitlines() if ln.startswith('|')]
+            for case in cases:
+                with self.subTest(guide=name, case=case):
+                    self.assertTrue(any(case in ln.split('|')[1] for ln in rows))
 
 
 class BaselineDiffTests(Base):
