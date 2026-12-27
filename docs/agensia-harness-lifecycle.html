@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>The Agensia Harness Lifecycle · Agensia Harness 2.3.0 docs</title>
+<title>The Agensia Harness Lifecycle · Agensia Harness 2.4.0 docs</title>
 <meta name="description" content="How Agensia projects move from scope to evolve: six phases, three skills, seven harness layers, one steering loop.">
 <script>
 try { var t = localStorage.getItem('agensia-lifecycle-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -343,7 +343,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <aside class="sidebar" id="sidebar" aria-label="Page navigation">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">A</div>
-    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 2.3.0</div></div>
+    <div class="brand-text"><div class="t1">Agensia Harness</div><div class="t2">Lifecycle docs &middot; 2.4.0</div></div>
     <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Toggle dark theme" title="Toggle dark theme">&#9681;</button>
   </div>
   <input class="nav-filter" id="navFilter" type="search" placeholder="Filter sections" aria-label="Filter sections" autocomplete="off">
@@ -377,7 +377,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <div class="content">
 
 <header class="hero-card" id="top">
-  <span class="eyebrow">Agensia Harness 2.3.0 &middot; docs</span>
+  <span class="eyebrow">Agensia Harness 2.4.0 &middot; docs</span>
   <h1>From one task to a tested assistant</h1>
   <p class="lede">A Pod is an AI assistant with a specific job. Start by describing one task. Agree on the rules, try real examples and check where a person needs to step in.</p>
   <p>Use <b>research-pod</b> to understand the need, <b>spec-pod</b> to agree on requirements and <b>make-pod</b> to design and test the assistant.</p>
@@ -523,7 +523,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
     <div class="card"><h4>Flagged by podkit</h4><p><code>podkit check --scope spec</code> rules PT001&ndash;PT008 flag missing type fields, role or ceiling mismatches, missing type files, topics or headings, and a wrong Pod family. A009 notes a missing user matrix and flags human access to restricted data outside the proposed ladder, unless an approved client matrix is recorded.</p></div>
     <div class="card"><h4>From type to test</h4><p>Type ceilings cap proposed HL at make-pod G3. One Setup Pod and one UAT Pod serve the Pack; the UAT Pod carries a separate test set per outcome and a typed case counts as consistent only when all three runs pass. Scenario cards seed the golden set at G7.</p></div>
   </div>
-  <div class="callout info"><span class="co">Synthetic access ladder</span><p>When no user matrix or permission rows are supplied, spec-pod builds a proposed eight-level access-right-to-role ladder (levels 1&ndash;8) in the user matrix: restricted information is read-only for levels 6&ndash;8 only (Head of function, Director, Superadmin), limited and logged. Confirm it with the owner and label it proposed. An approved client matrix replaces it.</p></div>
+  <div class="callout info"><span class="co">Synthetic access ladder</span><p>When no user matrix or permission rows are supplied, spec-pod builds a proposed eight-level access-right-to-role ladder (levels 1&ndash;8) in the user matrix: restricted information is closed for every level. One role gets read-only access only for a recorded job need, with a human approver and an end date. Confirm it with the owner and label it proposed. An approved client matrix replaces it.</p></div>
 </section>
 
 <!-- ============ STEERING ============ -->
@@ -843,7 +843,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
   <p style="font-size:13.5px;color:var(--muted)">Related pages in this repository: the <a href="../plugins/agensia-harness/README.md">agensia-harness README</a> and the three skill files, <a href="../plugins/agensia-harness/skills/research-pod/SKILL.md">research-pod</a>, <a href="../plugins/agensia-harness/skills/spec-pod/SKILL.md">spec-pod</a> and <a href="../plugins/agensia-harness/skills/make-pod/SKILL.md">make-pod</a>.</p>
 </section>
 
-<footer class="footer">Agensia Harness 2.3.0 &middot; docs</footer>
+<footer class="footer">Agensia Harness 2.4.0 &middot; docs</footer>
 </div>
 </main>
 

@@ -2,6 +2,20 @@
 
 What changes for people who use the skills. Newest first.
 
+## 2.4.0
+
+**Added**
+- The Lite path for small, low-risk assistants: one page, 20 tests and two approvals (`podkit init --lite`, `check --scope lite`, `approve`). An approval is tied to exactly what the owner saw.
+
+**Changed: your checks may report more**
+- Restricted data is closed to every role by default. No access level opens it. Give one role read-only access with `duty_reason`, `approved_by` and `expires`, or record your approved access matrix (A009). A rank such as "director" is not a reason, and access lasts at most 12 months.
+- A project from before Pod types and access levels gets a warning, not an error. The warning still stops `--strict`.
+- `make-pod` loads faster. Each stage now has its own file, so a long conversation can reload just the part it needs. The rules did not change.
+- Stage 0 now settles sensitive information first: is it needed, who may use it and who confirms that.
+- `podkit status` follows the phase you set. It no longer sends you back to optional steps.
+
+**Upgrade:** for each A009 finding, set the rights to `-` or complete the three fields.
+
 ## 2.3.0
 
 **Added**

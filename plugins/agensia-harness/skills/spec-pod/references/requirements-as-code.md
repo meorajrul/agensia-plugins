@@ -69,7 +69,7 @@ Requirement ID prefix follows `type`: functional FR · agent AG · checkpoint HC
 | `process` | To-be steps (and as-is steps with `asis: true`) | Lane is a ROLE ID; `hl_status` is always `proposed`; gateways have two or more `next` entries |
 | `requirements` | Statement, type, EARS pattern, actor, priority, provenance, verification, status, acceptance criteria | Extra fields by type below |
 | `raci` | activity (PS id), R, A, C, I | One human A per row |
-| `permissions` | role, object, rights (subset of C R U D A X), `enforced_by` | Control named, not just asserted; when empty, the user matrix falls back to the synthetic 8-level access-right ladder and A009 notes it. Use `-` for no access |
+| `permissions` | role, object, rights (subset of C R U D A X), `enforced_by`; for restricted data also `duty_reason`, `approved_by`, `expires` | Control named, not just asserted; when empty, the user matrix falls back to the synthetic 8-level access-right ladder and A009 notes it. Use `-` for no access |
 | `decisions` | Decision tables with hit policy and rules | Rules cite a source |
 | `tests` | id, ac, polarity, stratum, input, expected, status, passes, evidence | Seeds the make-pod golden set |
 | `risks`, `assumptions`, `decisions_log`, `open_questions` | RSK, ASM, DEC, OQ | Owners and triggers are mandatory |
@@ -222,7 +222,7 @@ Exit codes: 0 no errors, 1 errors, 2 could not assess (for example an empty pack
 | A006 | A RACI row has no A, more than one A, an A that is not human, or an agent as A | Name exactly one human A |
 | A007 | A step or AG is not `hl_status: proposed` | Set it back; authority is decided at make-pod G3 |
 | A008 | Incomplete comparison, unknown parameter class, unsafe missing-data rule or invalid human checkpoint | Correct the review and rerun generate and check |
-| A009 | An `access_level` is outside 1-8; `pack.access_matrix` is incomplete; or a human role holds restricted data with no `access_level`, below level 6, or with more than R. Information only: no permission rows, or a missing level in a project that uses neither Pod types nor access levels | Assign levels 1-8, set `-` for no access, or record the approved client matrix in `pack.access_matrix`, which replaces the ladder limits |
+| A009 | A human role holds restricted data without a complete job need (`duty_reason` names a task, not a rank; `approved_by` is another human role; `expires` is within 12 months and not past) or with more than R; `pack.access_matrix` is incomplete or its source is not a registered `SRC-` ID; or an `access_level` is outside 1-8. A warning: no recorded job need in a project that uses neither Pod types nor access levels. Information only: no permission rows | Set `-` for no access, complete the job need, or record the approved client matrix in `pack.access_matrix` |
 
 ### Pod types (PT)
 

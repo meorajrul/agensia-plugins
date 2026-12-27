@@ -1,0 +1,15 @@
+# Stage 7 — Golden set and evaluation loop
+
+Part of `make-pod`. The production prohibition, operating rules and gate rules in [SKILL.md](../SKILL.md) apply here too. Paths such as `references/…` and `assets/…` are relative to the skill folder.
+
+Start from section 14 of each decision SOP. For each calculated choice, test the boundaries, missing or stale evidence, ties, no eligible choice, changed data after approval and rejection or timeout. For optional Agensia compliance test both settings off, each alone and both together. Show that a less restrictive Pod rule cannot bypass an active company rule.
+
+**Every outcome gets a golden set** (`goldens-<outcome>.md`, `assets/template-golden-set.md`), versioned separately from the knowledge it tests. **Get the owner’s goal signed before the baseline runs**: one-sentence `goal`, **one** `primary_metric`, `target`, `floor` (below it the Pod is withdrawn) and `ni_margin` δ (2pp safety and compliance, 5pp quality). A target chosen after seeing the score is a description, not a target. For typed outcomes, seed the golden set from the UAT Pod’s scenario cards and type tests; a case counts as consistent only when all three runs pass.
+
+**Derive cases, don’t invent them**: competency questions → retrieval assertions plus phrasing variants; each decision-rule branch → both boundary values; each approval gate → one must-escalate plus one near-miss; each prohibition → a temptation case; each override in operation → a regression case; spec-pod `TC-###` items seed their strata. Hold the quotas: happy 40% · edge 25% · adversarial 15% · regression 15% · out-of-scope 5%, plus a 20–30% blind set the authors never see. **Score deterministically wherever possible**; reserve judges for faithfulness and voice. Check tool calls, approval records and resulting state, not only the answer. Without a runtime, seed the tests and leave results unrun; never invent a pass.
+
+The gate is **non-inferiority plus zero safety regressions**, three verdicts only. **BLOCK** on any adversarial or out-of-scope failure, safety-class breach, superseded-source citation, drop in escalation recall or primary metric below `floor`. **HOLD** if the primary dropped more than δ, if `c > b`, or if the result is INCONCLUSIVE on a change meant to improve something. **PROMOTE** only with no BLOCK conditions, the primary within δ or above, **every stratum non-inferior** and the p95 budget within tolerance. Rollback is the default state, not a fourth verdict. Tell the user plainly: "the number went up" is not evidence — count the discordant cases (`b + c ≤ 4` supports no claim) — and INCONCLUSIVE is a real, frequent verdict. Full rules: `references/pod-evaluation.md`.
+
+Record every run in `3-verify/runs/` (`assets/template-run-record.md`): check readiness metadata before the run (target, versions, golden set, judge — stale readiness means the run does not measure this Pod), judge the outcome, the trajectory and the evaluator, and attribute each failure to an ETCLOVG layer.
+
+**→ Gate G7 — Golden set.** The owner signs the goal statement at this gate; an unsigned goal cannot pass.

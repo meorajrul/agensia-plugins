@@ -181,9 +181,11 @@ Registry: [environments.yaml](environments.yaml). Production entries are never a
 
 ## 19. Approval
 
-| Role | Name | Decision (approve / request changes) | Date | Version approved |
-|---|---|---|---|---|
-| Accountable owner | | | | |
-| Governance reviewer | | | | |
+One row per gate, added when the gate is approved. An empty cell means not approved.
+
+| Gate | Role | Name | Decision (approve / request changes) | Date | Version approved |
+|---|---|---|---|---|---|
+| G0 | Accountable owner | | | | |
+| G8 | Governance reviewer | | | | |
 
 Design approval covers the design only. It does not authorise any production change and it is not a runtime approval.

@@ -23,9 +23,9 @@ When the working folder is an Agensia Harness Lifecycle project (layout in [proj
 |---|---|---|---|
 | `roles` (ROLE-###) and `raci` | RACI, role-binding, role catalogue | `2-pod/sipoc-raci.md`, `2-pod/role-binding.md` | G0–G1 |
 | `process` (PS-###) | Stage 0 activity table (columns below) | `2-pod/process.md` | G0 |
-| `stories` and `outputs` | Outcome candidates (one per named output) | `2-pod/pod-spec.md` (Outcomes) | G2 |
+| `stories` and `outputs` | Outcome candidates (one per named output) | `2-pod/agent-spec.md` (Outcomes); on Agensia `2-pod/pod-spec.md` | G2 |
 | `requirements` of type AG, HC, DR, IR and `permissions` | Harness inputs; one control verification row per enforcing control | `2-pod/harness.md` | G3–G4 |
-| `decisions` (DT-##) | Decision rules per outcome | `2-pod/ontology/ontology-<outcome>.md` Part 3 | G5–G6 |
+| `decisions` (DT-##) | Decision rules per outcome | `2-pod/knowledge/`; on Agensia `2-pod/ontology/ontology-<outcome>.md` Part 3 | G5–G6 |
 | `tests` (TC-###) | Golden seeds, sorted by stratum | `3-verify/goldens/goldens-<outcome>.md` | G7 |
 | `kpis` | Draft owner goal (signed at G7, not inherited) | `3-verify/goldens/goldens-<outcome>.md` | G7 |
 | FM-### in the research index | Guides and sensors register: each FM gets at least one guide and one sensor | `2-pod/harness.md` | G3–G6 |
