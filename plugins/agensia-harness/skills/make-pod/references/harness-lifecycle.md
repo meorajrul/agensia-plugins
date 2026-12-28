@@ -70,14 +70,14 @@ Each phase has explicit artefacts and exit criteria. The chain is recommended, n
 
 - Treat requirements as source code: one canonical `requirements.yaml`, generated human views, stable IDs, one testable "shall" per requirement, tests for every acceptance criterion, a lint gate and a frozen, fingerprinted baseline.
 - Decide each layer of the harness on paper before building: roles and lanes, process steps, checkpoints, data and integrations, proposed authority, outputs and tests. Requirements describe the need, not a platform: do not name platform features in them.
-- Give every outcome a **Pod type** at R0 (knowledge, decision, workflow, setup, uat, drafting, monitoring, intake or coordinator), name each Pod after its main outcome and record the Pack main type, its Setup and UAT companions and the typed Pod list in `requirements.yaml`. Create each Pod's type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/` in that type's lint format; `podkit check --scope spec` rules PT001-PT008 flag violations (section 4).
+- Give every outcome a **Pod type** at R0 (knowledge, decision, workflow, setup, drafting, monitoring, intake or coordinator), name each Pod after its main outcome and record the Pack main type, its Setup companion and the typed Pod list in `requirements.yaml`. Create each Pod's type artefacts under `1-requirements/pod-type-artefacts/<pod-slug>/` in that type's lint format; `podkit check --scope spec` rules PT001-PT008 flag violations (section 4).
 - Budget the trade-off: richer context, stronger verification and safer environments improve reliability but cost time, tokens and effort. More tools and autonomy raise coverage and also the blast radius.
 
 ### Phase 2 — Build (make-pod G0–G6)
 
 - Build in three reinforcing layers: **constraints** that narrow the solution before the agent acts (knowledge-pack rules, decision tables, permissions), **feedback** whose messages tell the agent how to correct itself (validators, read-back, review notes), and **quality gates** that stop non-compliant work (approval gates, decision-service acceptance, blocking checks; on Agensia `human_request` approvals and Decision Desk acceptance).
 - Guardrails apply to calls **and** responses: block reads and writes outside scope, and keep secrets and restricted data out of what the agent sees.
-- One reusable workflow per repeatable named output. A typed Pack keeps one Setup Pod and one UAT Pod; the UAT Pod carries a separate test set per outcome.
+- One reusable workflow per repeatable named output. A typed Pack keeps one Setup Pod. Every Pod carries example prompts; the test set stays outside its knowledge.
 
 ### Phase 3 — Verify and evaluate (make-pod G7)
 
@@ -93,7 +93,7 @@ Humans steer by improving the harness. Every change is classified against the ba
 
 ## 4. Pod types and typed outcomes
 
-Every outcome carries one **Pod type**; the Pod is named after its main outcome's type. A Pack ships one **Setup** Pod and one **UAT** Pod alongside the work Pods. Types are set with the owner at spec-pod gate R0.
+Every outcome carries one **Pod type**; the Pod is named after its main outcome's type. A Pack ships one **Setup** Pod alongside the work Pods. Every Pod carries **golden prompts**: good and bad example prompts, and a next step at the end of each answer that the user accepts with one number. Types are set with the owner at spec-pod gate R0.
 
 | Type | Ends with | Highest authority | Notes |
 |---|---|---|---|
@@ -101,7 +101,6 @@ Every outcome carries one **Pod type**; the Pod is named after its main outcome'
 | **Decision** | Options checked against set criteria, with one suggested | HL2 prepares for approval | A named person commits the choice |
 | **Workflow** | One named output, plus a receipt for any change made | HL2 prepares for approval | Same approved steps each time; pauses at checkpoints |
 | **Setup** | A working workspace and a setup record | HL2 prepares for approval | One per Pack; runs at subscription and after settings change |
-| **UAT** | A scored test report with a proposed verdict | HL1 scores and advises | One per Pack; a separate test set per outcome; a named person accepts |
 | **Drafting** | A draft for a person to edit and approve | HL1 advises | Content changes with each request |
 | **Monitoring** | An alert or digest, or "nothing to report" | HL0 read only | Watches agreed limits; never changes records |
 | **Intake** | A sorted, labelled and routed request | HL1 advises | Unsure items go to a person |
@@ -109,11 +108,11 @@ Every outcome carries one **Pod type**; the Pod is named after its main outcome'
 
 `Assurance` is reserved for later and is not accepted by the linter yet.
 
-- **Classify at R0.** Record `pack.pod_type` (one of the five core types), `companions: [setup, uat]`, `main_outcome` and `pack.pods` (each Pod's type, main outcome, outcomes, `hl_cap`, agent role) and every output's `outcome_type`. The full format is in `spec-pod`'s `references/pod-types.md`.
-- **Lint format per type.** A Pod's artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/` and must contain the files and format sections its type requires (for example a Knowledge Pod's source register and answer format, a Decision Pod's SOP and parameters, a Workflow Pod's workflow, template and rules, a UAT Pod's scenario cards and test-set plan). `podkit starter` creates these files with fixed headings, and `spec-pod` has one guide per type with a filled example. `podkit check --scope spec` rules PT001-PT008 flag missing fields, role or ceiling mismatches, missing files, topics or headings, and a wrong Pod family; A009 notes a missing user matrix and flags human access to restricted data that is outside the proposed ladder, unless an approved client matrix is recorded.
-- **Type ceiling.** A type caps the proposed harness level of its outcomes (knowledge and monitoring HL0; intake, drafting, UAT and coordinator HL1; workflow, decision and setup HL2). Type never raises authority. A Pod may be capped below its ceiling. make-pod G3 confirms every HL within the ceiling.
+- **Classify at R0.** Record `pack.pod_type` (one of the four core types), `companions: [setup]`, `main_outcome` and `pack.pods` (each Pod's type, main outcome, outcomes, `hl_cap`, agent role) and every output's `outcome_type`. The full format is in `spec-pod`'s `references/pod-types.md`.
+- **Lint format per type.** A Pod's artefacts live in `1-requirements/pod-type-artefacts/<pod-slug>/` and must contain the files and format sections its type requires (for example a Knowledge Pod's source register and answer format, a Decision Pod's SOP and parameters, a Workflow Pod's workflow, template and rules, and golden prompts for every Pod). `podkit starter` creates these files with fixed headings, and `spec-pod` has one guide per type with a filled example. `podkit check --scope spec` rules PT001-PT008 flag missing fields, role or ceiling mismatches, missing files, topics or headings, and a wrong Pod family; A009 notes a missing user matrix and flags human access to restricted data that is outside the proposed ladder, unless an approved client matrix is recorded.
+- **Type ceiling.** A type caps the proposed harness level of its outcomes (knowledge and monitoring HL0; intake, drafting and coordinator HL1; workflow, decision and setup HL2). Type never raises authority. A Pod may be capped below its ceiling. make-pod G3 confirms every HL within the ceiling.
 - **Large Pods.** Split files by topic first. Split the Pod when owner, audience, access or authority differs. One Coordinator may route to sub-Pods, one level deep; authority is never inherited.
-- **Consistency.** For typed outcomes, a case counts as consistent only when all three runs pass; UAT scenario cards and per-outcome test sets seed make-pod G7. When no user matrix is supplied, spec-pod builds a synthetic eight-level access-right-to-role ladder (levels 1-8; restricted information is closed for every level and opens only for a recorded job need) and labels it proposed. An approved client matrix replaces the ladder.
+- **Consistency.** For typed outcomes, a case counts as consistent only when all three runs pass; `tests` and per-outcome test sets seed make-pod G7. A script or a person scores them, and golden prompts are never used as tests. When no user matrix is supplied, spec-pod builds a synthetic eight-level access-right-to-role ladder (levels 1-8; restricted information is closed for every level and opens only for a recorded job need) and labels it proposed. An approved client matrix replaces the ladder.
 
 ## 5. ETCLOVG: the seven harness layers
 

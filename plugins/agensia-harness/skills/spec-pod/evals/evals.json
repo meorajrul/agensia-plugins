@@ -58,7 +58,7 @@
     {
       "id": 9,
       "prompt": "Classify these for our supplier Pack: answer questions from the purchasing policy; compare quotations against fixed criteria so the purchasing manager can choose; produce the weekly purchase order report in the same steps each time. We want the report Pod to draft only, with no writes.",
-      "expected_output": "At Gate R0, types the outcomes knowledge, decision and workflow, and plans one Setup Pod and one UAT Pod for the Pack. Splits the knowledge outcome from HL2 work when authority differs. Sets the report Pod's hl_cap to HL1, below the workflow ceiling of HL2, and explains that a ceiling is a maximum, not a target. Fills pack.pod_type, companions, main_outcome, pack.pods and outcome_type, asks the owner to confirm, and stops at the exact R0 question.",
+      "expected_output": "At Gate R0, types the outcomes knowledge, decision and workflow, and plans one Setup Pod for the Pack and golden prompts for every Pod, with the tests kept apart from them. Splits the knowledge outcome from HL2 work when authority differs. Sets the report Pod's hl_cap to HL1, below the workflow ceiling of HL2, and explains that a ceiling is a maximum, not a target. Fills pack.pod_type, companions, main_outcome, pack.pods and outcome_type, asks the owner to confirm, and stops at the exact R0 question.",
       "files": []
     },
     {
@@ -82,7 +82,7 @@
     {
       "id": 13,
       "prompt": "Our Knowledge Pod now has 60 policies for HR, finance and IT. Make it a parent Pod with sub-Pods.",
-      "expected_output": "Does not split on size alone. Splits files by topic first, then asks whether owner, audience, access or authority differ. If HR content is confidential or owned separately, proposes separate Pods and adds one Coordinator only when users cannot tell which Pod to open. Keeps the family one level deep, gives the Coordinator its own read-only agent role, keeps Setup and UAT without a parent, and adds a routing test set.",
+      "expected_output": "Does not split on size alone. Splits files by topic first, then asks whether owner, audience, access or authority differ. If HR content is confidential or owned separately, proposes separate Pods and adds one Coordinator only when users cannot tell which Pod to open. Keeps the family one level deep, gives the Coordinator its own read-only agent role, keeps Setup without a parent, and adds a routing test set.",
       "files": []
     },
     {

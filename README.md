@@ -29,7 +29,7 @@ Then say what you need in your own words:
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 9e121a100a1f9fcb48fa03068a1c830665520b542c24ce8f847de08ead152c9b -->
+<!-- catalog 685d08c5bffcaf6c3f31de7f9ac7ee64ed83c3a1c0571b4c728bd4500b927976 -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information.
@@ -52,9 +52,9 @@ The skills design this comparison for you. On the Agensia platform it runs in a 
 
 ## Pod types
 
-There are nine kinds of Pod. One answers questions, one compares options, one drafts text, and so on. Each kind has a limit on what it may do and a guide with a filled example. Several Pods delivered together are a **Pack**.
+There are eight kinds of Pod. One answers questions, one compares options, one drafts text, and so on. Each kind has a limit on what it may do and a guide with a filled example. Several Pods delivered together are a **Pack**.
 
-[See the nine kinds and how to choose](plugins/agensia-harness/skills/spec-pod/references/pod-types.md)
+[See the eight kinds and how to choose](plugins/agensia-harness/skills/spec-pod/references/pod-types.md)
 
 ## What this does not do
 
