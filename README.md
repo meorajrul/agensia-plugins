@@ -29,7 +29,7 @@ Then say what you need in your own words:
 | Understand a problem | [`research-pod`](plugins/agensia-harness/skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](plugins/agensia-harness/skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](plugins/agensia-harness/skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 37418a19a8dee09c50a7b4cb0b5708dadd176b179193b6aeddf39855226df301 -->
+<!-- catalog 1b77f4d31040b7c535b05b0dec8c1584683375a447ad94d3abaf6b62aae79bfd -->
 <!-- END BUNDLE CATALOG -->
 
 Start wherever you have enough information.

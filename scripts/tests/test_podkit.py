@@ -468,6 +468,8 @@ class PodTypeTests(Base):
                 {'slug': 'draft-pod', 'name': 'Draft Pod', 'pod_type': 'drafting', 'main_outcome': 'OUT-03', 'outcomes': ['OUT-03'], 'hl_cap': 'HL1', 'agent_role': 'ROLE-006', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
             ],
         })
+        for p in d['pack']['pods']:
+            p['next_step'] = True
         d['outputs'][0]['outcome_type'] = 'workflow'
         d['outputs'][0]['pod'] = 'Invoice Workflow Pod'
         base_out = {'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing']}
@@ -558,6 +560,32 @@ class PodTypeTests(Base):
         self.assertIn('references/golden-prompts.md', path.read_text(encoding='utf-8'))
         path.write_text('Good prompts: post invoice 1001\nNext step: numbered actions\n', encoding='utf-8')
         self.assertIn('bad prompts', self.codes(root, 'spec')[1]['PT006'][0]['message'])
+
+    def test_next_step_is_the_owners_choice(self):
+        def answer(value):
+            def change(d):
+                d['pack']['pods'][2].pop('next_step', None)
+                if value is not None:
+                    d['pack']['pods'][2]['next_step'] = value
+            return change
+        root = self.typed_project()
+        path = root / '1-requirements/pod-type-artefacts/draft-pod/golden-prompts.md'
+        open_question = self.edit(root, answer(None))[1]['PT003']
+        self.assertEqual([(f['id'], f['severity']) for f in open_question], [('draft-pod', 'warning')])
+        self.assertIn('Ask the owner', open_question[0]['fix'])
+        self.assertEqual(self.edit(root, answer('maybe'))[1]['PT003'][0]['severity'], 'error')
+        for value in (False, 'no'):
+            path.unlink()
+            self.assertNotIn('PT003', self.edit(root, answer(value))[1])
+            run('starter', root)
+            text = path.read_text(encoding='utf-8')
+            self.assertNotIn('How every answer ends', text)
+            self.assertIn('## Good prompts', text)
+        path.write_text('## How every answer ends\n\nWith a number.\n\n## Good prompts\n\nPost invoice 1001.\n\n## Bad prompts\n\nApprove it for me.\n\n## Tests kept apart\n\nIn the test folder.\n', encoding='utf-8')
+        said = lambda: [f['message'] for f in self.codes(root, 'spec')[1].get('PT007', []) if 'describes a next step' in f['message']]
+        self.assertEqual(len(said()), 1)
+        self.edit(root, answer('yes'))
+        self.assertEqual(said(), [])
 
     def edit(self, root, change):
         import yaml
@@ -736,7 +764,7 @@ class PodGuideTests(Base):
                 d['outputs'].append({'id': out, 'name': t, 'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing'],
                                      'outcome_type': t, 'pod': '%s Pod' % t, 'spec': 'output-specs.md#out-01'})
             pod = {'slug': t + '-pod', 'name': t + ' Pod', 'pod_type': t, 'main_outcome': out, 'outcomes': [out], 'hl_cap': pk.POD_TYPE_MAX_HL[t],
-                   'agent_role': 'ROLE-002' if t == 'workflow' else self.AGENTS[t], 'owner_role': 'ROLE-001'}
+                   'agent_role': 'ROLE-002' if t == 'workflow' else self.AGENTS[t], 'owner_role': 'ROLE-001', 'next_step': True}
             if t not in ('setup', 'coordinator'):
                 pod['parent'] = 'coordinator-pod'
             d['pack']['pods'].append(pod)

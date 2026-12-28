@@ -82,7 +82,7 @@ Use these to check the design before non-production configuration; they do not p
 
 - Adding a source can rewrite the Talents, add a Talent and offer a new role message. Compare them with the old version and restore any rule that changed before you submit.
 - A new version can go live about a minute after Submit, without a separate approval. Finish the review first.
-- `golden-prompts.md` as a source was enough to get a "Next step" ending in the Talent and role message (guide: `spec-pod`, `references/golden-prompts.md`).
+- When the owner chose `next_step: yes`, `golden-prompts.md` as a source was enough to get the ending in the Talent and role message (guide: `spec-pod`, `references/golden-prompts.md`).
 
 1. **Promise-to-source check (Steps 1–2).** List every promise in each outcome: output format, chart, audience, criterion, standard. Each one needs at least one source in an ontology group that defines it. An uncovered promise is a completeness gap; do not predict an exact platform score. Either add the source or cut the promise.
 2. **Outcome form (Step 1).** Each outcome names the user, the task or decision, what it does not do, and exactly one output. It does not overlap another outcome, and it is not already covered by a Pod in Browse (Uniqueness).

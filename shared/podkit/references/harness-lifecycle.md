@@ -93,7 +93,7 @@ Humans steer by improving the harness. Every change is classified against the ba
 
 ## 4. Pod types and typed outcomes
 
-Every outcome carries one **Pod type**; the Pod is named after its main outcome's type. A Pack ships one **Setup** Pod alongside the work Pods. Every Pod carries **golden prompts**: good and bad example prompts, and a next step at the end of each answer that the user accepts with one number. Types are set with the owner at spec-pod gate R0.
+Every outcome carries one **Pod type**; the Pod is named after its main outcome's type. A Pack ships one **Setup** Pod alongside the work Pods. Every Pod carries **golden prompts**: good and bad example prompts. A predicted next step after each chat answer is optional: the owner is asked for each Pod, and it is never used in workflows. Types are set with the owner at spec-pod gate R0.
 
 | Type | Ends with | Highest authority | Notes |
 |---|---|---|---|

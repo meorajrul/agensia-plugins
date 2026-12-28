@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 37418a19a8dee09c50a7b4cb0b5708dadd176b179193b6aeddf39855226df301 -->
+<!-- catalog 1b77f4d31040b7c535b05b0dec8c1584683375a447ad94d3abaf6b62aae79bfd -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -72,7 +72,7 @@ New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and 
 
 ## Pod types
 
-In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the first gate, and the Pod is named after its main outcome. A Pack ships one **Setup** Pod alongside the work Pods. Every Pod also carries **golden prompts**: good and bad examples that teach it what to refuse and how to end each answer with a next step the user accepts by replying "1".
+In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the first gate, and the Pod is named after its main outcome. A Pack ships one **Setup** Pod alongside the work Pods. Every Pod also carries **golden prompts**: good and bad examples that teach it what to answer and what to refuse. You choose for each Pod if its answers end with a suggested next step that people accept by replying "1".
 
 | Type | What it ends with | Highest authority |
 |---|---|---|

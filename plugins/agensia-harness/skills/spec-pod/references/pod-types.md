@@ -86,6 +86,7 @@ pack:
       agent_role: ROLE-002        # an agent ROLE
       owner_role: ROLE-001        # a human ROLE
       audience_roles: [ROLE-004]
+      next_step: yes              # ask the owner: suggest a next step after each chat answer? yes or no
       parent: purchasing-coordinator   # optional; slug of the Coordinator, only when the Pack has one (section 8)
 outputs:
   - id: OUT-01
@@ -97,7 +98,7 @@ Rules (PT001-PT004):
 
 - PT001: `pack.pod_type` is one of the four core types; `pack.companions` is `[setup]`; `pack.main_outcome` exists and its `outcome_type` equals `pack.pod_type`. A Pack always declares a core main type even when it also uses add-on types.
 - PT002: every output has an `outcome_type` from the eight current types.
-- PT003: `pack.pods` fields are complete; slugs are lower-kebab; slugs and names are unique; every output belongs to exactly one Pod; `output.pod` matches the owning Pod name; Pod `pod_type` equals its `main_outcome` type; agent, owner and audience roles resolve with the right kind; there is exactly one `setup` Pod.
+- PT003: `pack.pods` fields are complete; slugs are lower-kebab; slugs and names are unique; every output belongs to exactly one Pod; `output.pod` matches the owning Pod name; Pod `pod_type` equals its `main_outcome` type; agent, owner and audience roles resolve with the right kind; there is exactly one `setup` Pod; `next_step` is yes or no (a warning until the owner has answered). A single Pod sets `pack.next_step`.
 - PT004: a Pod's `hl_cap` is at or below its main type ceiling (a lower cap is allowed); each agent requirement's `autonomy` is within its Pod's `hl_cap` (or within the Pack ceiling for a single Pod without `pack.pods`).
 
 A single Pod without `pack.pods` uses `pack.pod_type` and its outputs' types; its artefacts live in `1-requirements/pod-type-artefacts/<pack.key>/`.
@@ -145,7 +146,7 @@ Type never raises authority. The ceiling caps the proposed harness level of ever
 
 | Gate | What the type framework adds |
 |---|---|
-| R0 Pack plan | Classify every outcome; set `pack.pod_type`, `companions: [setup]`, `main_outcome` and `pack.pods` |
+| R0 Pack plan | Classify every outcome; set `pack.pod_type`, `companions: [setup]`, `main_outcome` and `pack.pods`; ask the owner for each Pod if it should [suggest a next step](golden-prompts.md#ask-the-owner-about-the-next-step) |
 | R1 Outcome and scope | Each output's `outcome_type` matches its shape (for example options for a decision, one named output for a workflow) |
 | R2 Design review | Type artefacts exist under `1-requirements/pod-type-artefacts/<slug>/`; PT001-PT006 and PT008 pass, and PT007 has no open warning (`podkit check --scope spec`) |
 | R3 Baseline | Type tests are seeded in `tests`, separate from the golden prompts; a named acceptance owner is recorded; the acceptance plan adopts the three-runs-all-pass rule for typed outcomes |

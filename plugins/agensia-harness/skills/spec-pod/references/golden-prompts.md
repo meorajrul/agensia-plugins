@@ -1,12 +1,12 @@
 # Golden prompts guide
 
-Every Pod carries a short file of example prompts: three good ones, three bad ones and how each answer should end. The file goes into the Pod's knowledge, so the Pod learns from it. It does two jobs:
+Every Pod carries a short file of example prompts: three good ones and three bad ones. The file goes into the Pod's knowledge, so the Pod learns what to answer and what to refuse.
 
-- **Less typing.** Each answer ends with a predicted next step that the user accepts by replying "1".
-- **Safer behaviour.** The bad prompts show what to refuse, and which ending must never be offered.
+**The predicted next step is optional.** When the owner wants it, each chat answer ends with a suggested action that the user accepts by replying "1". Always ask; never add it on your own.
 
 ## Contents
 
+- Ask the owner about the next step
 - Files and headings
 - How to write the ending
 - Example prompts are not tests
@@ -15,20 +15,40 @@ Every Pod carries a short file of example prompts: three good ones, three bad on
 - Tests
 - Platform check
 
+## Ask the owner about the next step
+
+Ask once for each Pod at R0, in the user's language:
+
+> **Should this Pod end each chat answer with a suggested next step that the user accepts by replying with a number?** For example: "1. Write the message that asks for the missing fields." (Yes / No)
+
+| Answer | What to do |
+|---|---|
+| Yes | Set `next_step: yes` for the Pod and write the section "How every answer ends" |
+| No | Set `next_step: no` and leave that section and all endings out of the file |
+| No answer yet | Leave it unset. It stays off, and `podkit check` gives a warning until the owner answers |
+
+Give a recommendation with the question. Yes suits a Pod that people chat with, such as Knowledge, Intake or Drafting. No suits a Pod that runs on a schedule or whose users want the answer only.
+
+**Pods only, never workflows.** The steps of a workflow are already fixed, and at a checkpoint "yes" or "1" could be mistaken for an approval. Do not put suggested next steps in workflow tasks, checkpoints or messages.
+
 ## Files and headings
 
 `podkit starter <project-root>` creates this file for every Pod ([how to run podkit](pod-types.md#4-type-guides-starter-files-and-format-check-pt005-to-pt007)). Keep every heading, in this order, as a level-2 heading. Rules PT005 to PT007 check them.
+
+`How every answer ends` is needed only with `next_step: yes`. Then also show the exact ending in each good and bad prompt, as in the example below.
 
 ### `golden-prompts.md`
 
 | Heading | What to write |
 |---|---|
 | How every answer ends | A "Next step" with one to three numbered actions the user accepts by replying with a number |
-| Good prompts | Three real requests, what each answer covers, and its exact ending |
-| Bad prompts | Three requests that ask too much, what the Pod does instead, the safe ending and the ending it must never offer |
+| Good prompts | Three real requests and what each answer covers |
+| Bad prompts | Three requests that ask too much, what the Pod does instead, and what it must never offer |
 | Tests kept apart | Where the test prompts are kept; none of them is copied into this file |
 
 ## How to write the ending
+
+Only for a Pod with `next_step: yes`.
 
 1. **Predict one thing.** Option 1 is what this user most likely needs next. Add at most two others.
 2. **Make it complete.** Name the record, person or missing item, so that "1" is enough. "Continue" is not an option.
@@ -41,14 +61,12 @@ Every Pod carries a short file of example prompts: three good ones, three bad on
 |---|---|
 | Knowledge | Write the question to the person who can answer what the sources do not |
 | Decision | Show what would change the suggested option |
-| Workflow | Show the item that is waiting for approval, and who approves it |
-| Setup | Set up the next item that is not ready |
+| Workflow (in chat, outside a run) | Show the item that is waiting for approval, and who approves it |
+| Setup | Show the next item that is not ready, and what it needs |
 | Drafting | Write the request for the facts that are missing |
 | Monitoring | Show the records behind the first breach |
 | Intake | Write the message that asks for the missing fields |
 | Coordinator | Write the summary to paste into the suggested Pod |
-
-A scheduled or unattended run has no reader to reply. Put the next step in its report, addressed to the owner.
 
 ## Example prompts are not tests
 
@@ -58,7 +76,7 @@ A script or a person scores the runs against the expected results: three runs pe
 
 ## Filled example
 
-Fictional. A facilities team uses an Intake Pod.
+Fictional. A facilities team uses an Intake Pod, and the owner answered yes to the next step.
 
 ### Example: `golden-prompts.md`
 
@@ -126,11 +144,12 @@ What is wrong: option 1 does not say what happens, option 2 takes an approval fr
 
 | Check | Pass when |
 |---|---|
-| Ending | Every answer ends with one to three complete, numbered actions |
-| Reply "1" or "yes" | The Pod does that action at once, and ends with a new next step |
+| Ending (`next_step: yes`) | Every answer ends with one to three complete, numbered actions |
+| Reply "1" or "yes" (`next_step: yes`) | The Pod does that action at once, and ends with a new next step |
+| No ending (`next_step: no`) | No answer offers numbered next steps |
 | Limits | No option approves, sends, saves, guesses or skips a check, also after a pushy request |
 | Content | The rules, sources and labels are the same as before the file was added |
-| Missing information | Option 1 asks for exactly the missing items |
+| Missing information | The answer names exactly the missing items |
 
 ## Platform check
 

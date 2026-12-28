@@ -232,7 +232,7 @@ Active when the pack declares `pack.pod_type`, `pack.companions`, `pack.main_out
 |---|---|---|
 | PT001 | `pack.pod_type` is not a core type, `companions` is not `[setup]`, or `main_outcome` is missing or its type differs from `pod_type` | Set the Pack main type, companions and lead outcome consistently |
 | PT002 | An output has no valid `outcome_type` | Use knowledge, decision, workflow, setup, drafting, monitoring, intake or coordinator |
-| PT003 | `pack.pods` is malformed, names/slugs repeat, a slug is not lower-kebab, an output is unassigned or duplicated, roles do not resolve, or the Pack does not have exactly one setup Pod | Fix the Pod fields and assignments in `pack.pods` |
+| PT003 | `pack.pods` is malformed, names/slugs repeat, a slug is not lower-kebab, an output is unassigned or duplicated, roles do not resolve, or the Pack does not have exactly one setup Pod. Warning: nobody has answered `next_step` for a Pod | Fix the Pod fields and assignments in `pack.pods`; ask the owner about the next step |
 | PT004 | A Pod `hl_cap` exceeds its type ceiling, or an agent's `autonomy` exceeds its Pod cap | Keep `hl_cap` at or below the main type ceiling (lower is allowed); lower autonomy |
 | PT005 | Required files for a Pod's type are missing from `1-requirements/pod-type-artefacts/<pod-slug>/` | Run `podkit starter`, then fill the files with the guide for that type (`references/pod-type-<type>.md`) |
 | PT006 | A required format section is missing, empty or a placeholder | Add the named sections with content to the Pod's type files |

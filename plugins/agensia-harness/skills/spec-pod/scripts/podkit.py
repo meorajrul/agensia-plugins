@@ -1550,10 +1550,29 @@ POD_FORMATS = dict(POD_TYPE_FORMAT, **{GOLDEN: {
     'files': [
         ('exact', 'golden-prompts.md', 'golden-prompts.md', [
             ('How every answer ends', 'a "Next step" with one to three numbered actions the user accepts by replying with a number'),
-            ('Good prompts', 'three real requests, what each answer covers, and its exact ending'),
-            ('Bad prompts', 'three requests that ask too much, what the Pod does instead, the safe ending and the ending it must never offer'),
+            ('Good prompts', 'three real requests and what each answer covers'),
+            ('Bad prompts', 'three requests that ask too much, what the Pod does instead, and what it must never offer'),
             ('Tests kept apart', 'where the test prompts are kept; none of them is copied into this file')])],
     'topics': [('next step ending', ['next step']), ('good prompts', ['good prompt']), ('bad prompts', ['bad prompt'])]}})
+NEXT_STEP_QUESTION = 'Should this Pod end each chat answer with a suggested next step that the user accepts by replying with a number?'
+
+
+def wants_next_step(pod):
+    """The owner's answer for one Pod: True, False, None when it was not asked, or 'invalid'."""
+    v = pod.get('next_step')
+    if v is None or isinstance(v, bool):
+        return v
+    return {'yes': True, 'no': False, '': None}.get(str(v).strip().lower(), 'invalid')
+
+
+def pod_format(type_name, pod):
+    """The file set of one type for one Pod. The ending is part of the golden prompts only when the owner chose it."""
+    fmt = POD_FORMATS[type_name]
+    if type_name != GOLDEN or wants_next_step(pod) is True:
+        return fmt
+    return {'files': [(k, n, s, secs[1:]) for k, n, s, secs in fmt['files']], 'topics': fmt['topics'][1:]}
+
+
 SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 KEY_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*')
 NO_ACCESS = {'', '-', '\u2013', '\u2014', 'NONE', 'NO ACCESS', 'N/A'}
@@ -1712,7 +1731,7 @@ def pack_pods(pack, outputs):
         return pods, True
     if text_value(pack.get('pod_type')):
         return [{'slug': str(pack.get('key') or 'pack'), 'name': str(pack.get('title') or pack.get('key') or 'Pack'),
-                 'pod_type': text_value(pack.get('pod_type')), 'outcomes': list(outputs)}], False
+                 'pod_type': text_value(pack.get('pod_type')), 'outcomes': list(outputs), 'next_step': pack.get('next_step')}], False
     return [], False
 
 
@@ -2739,6 +2758,12 @@ def check_spec(root, strict):
             types_needed = pod_format_types(p, otype)
             if not types_needed:
                 continue
+            wants = wants_next_step(p)
+            if wants is None:
+                E('PT003', slug, 'Pod %s: nobody has answered if it should suggest a next step.' % pname,
+                  'Ask the owner: "%s" Then set next_step: yes or next_step: no. Until then it is off.' % NEXT_STEP_QUESTION, 'warning')
+            elif wants == 'invalid':
+                E('PT003', slug, 'Pod %s: next_step must be yes or no.' % pname, 'Set next_step: yes or next_step: no.')
             if not (SLUG_RE if pod_list else KEY_RE).fullmatch(slug):
                 if not pod_list:
                     E('PT003', 'pack', 'pack.key "%s" is not a safe folder name.' % slug, 'Use letters, digits, dots, hyphens or underscores, starting with a letter or digit.')
@@ -2749,7 +2774,7 @@ def check_spec(root, strict):
                 continue
             relf = '%s/pod-type-artefacts/%s' % (REQS, slug)
             if not folder.is_dir():
-                need_list = sorted({f[1] if f[0] == 'exact' else f[1] + '*.md' for t in types_needed for f in POD_FORMATS[t]['files']})
+                need_list = sorted({f[1] if f[0] == 'exact' else f[1] + '*.md' for t in types_needed for f in pod_format(t, p)['files']})
                 E('PT005', slug, 'Pod %s (%s) has no type artefact folder %s/.' % (pname, slug, relf),
                   'Run `podkit starter` to create the %s type files, then fill them: %s.' % (', '.join(sorted(types_needed)), ', '.join(need_list)), file=relf)
                 continue
@@ -2758,7 +2783,7 @@ def check_spec(root, strict):
             docs = [(fp.stem, read(fp)) for fp in files]
             uncovered = set()
             for t in sorted(types_needed):
-                fmt = POD_FORMATS[t]
+                fmt = pod_format(t, p)
                 miss_files = []
                 for kind, name, _, _ in fmt['files']:
                     if kind == 'exact':
@@ -2777,7 +2802,10 @@ def check_spec(root, strict):
             for fp in files:
                 where = '%s/%s' % (relf, fp.name)
                 text = read(fp)
-                ftype, sections = next(((t, s) for t, s in ((t, template_for(fp.name.lower(), POD_FORMATS[t])) for t in sorted(types_needed)) if s), (None, None))
+                ftype, sections = next(((t, s) for t, s in ((t, template_for(fp.name.lower(), pod_format(t, p))) for t in sorted(types_needed)) if s), (None, None))
+                if ftype == GOLDEN and wants is not True and re.search(r'^##\s.*how every answer ends|reply with a number', text, re.I | re.M):
+                    E('PT007', slug, '%s describes a next step, but next_step is not yes for Pod %s.' % (fp.name, pname),
+                      'Set next_step: yes if the owner wants it, or remove the ending from the file.', 'warning', where)
                 if sections:
                     missing, bare, moved = section_gaps(text, sections)
                     notes = [w + ': ' + ', '.join(v) for w, v in (('missing', missing), ('no content', bare), ('out of order', moved)) if v]
@@ -3955,7 +3983,7 @@ def cmd_starter(args):
             raise PodkitError('the folder for Pod "%s" resolves outside the project' % slug, 2)
         have = [fp.name.lower() for fp in folder.iterdir()] if folder.is_dir() else []
         for type_name in types:
-            for kind, name, starter, sections in POD_FORMATS[type_name]['files']:
+            for kind, name, starter, sections in pod_format(type_name, pod)['files']:
                 if any(h == name or (kind == 'prefix' and h.startswith(name) and h.endswith('.md')) for h in have):
                     kept.append('%s/%s' % (slug, name))
                     continue

@@ -41,6 +41,7 @@ pack:
   #     agent_role: ROLE-002
   #     owner_role: ROLE-001
   #     audience_roles: [ROLE-003]
+  #     next_step: yes                  # ask the owner: yes | no (golden-prompts.md)
   #     parent: purchasing-coordinator  # optional; slug of the one Coordinator Pod (pod-types.md section 8)
   # Approved client access matrix; replaces the proposed access ladder limits (A009).
   # access_matrix: {status: approved, source: SRC-DOC-004, approved_by: ROLE-001}
