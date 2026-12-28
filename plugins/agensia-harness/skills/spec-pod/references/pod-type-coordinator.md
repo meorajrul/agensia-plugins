@@ -195,6 +195,6 @@ outputs:
   - {id: OUT-04, name: Routed request, outcome_type: coordinator, pod: Purchasing Coordinator}
 ```
 
-`pack.pod_type` stays the type of the main work outcome, not `coordinator`. Setup and UAT Pods have no parent. Rule PT008 checks the family.
+`pack.pod_type` stays the type of the main work outcome, not `coordinator`. The Setup Pod has no parent. Rule PT008 checks the family.
 
 **Confirm in non-production first:** whether the platform lets one Pod call another. Until a test proves it, keep the handoff manual.

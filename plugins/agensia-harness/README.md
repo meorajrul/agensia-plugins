@@ -12,7 +12,7 @@ Use this plugin to plan an AI assistant, called a **Pod**. Start with one task. 
 | Understand a problem | [`research-pod`](skills/research-pod/SKILL.md) | A summary of the evidence, open questions and possible approaches |
 | Agree on the rules | [`spec-pod`](skills/spec-pod/SKILL.md) | A list of requirements, who approves each choice and how to test it |
 | Design or review an assistant | [`make-pod`](skills/make-pod/SKILL.md) | Instructions, permissions, approval steps and test cases |
-<!-- catalog 9e121a100a1f9fcb48fa03068a1c830665520b542c24ce8f847de08ead152c9b -->
+<!-- catalog 1b77f4d31040b7c535b05b0dec8c1584683375a447ad94d3abaf6b62aae79bfd -->
 <!-- END SKILL CATALOG -->
 
 ### 1. Understand the problem
@@ -72,7 +72,7 @@ New Pods start at HL0, HL1 or HL2. Irreversible, financial, legal, clinical and 
 
 ## Pod types
 
-In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the first gate, and the Pod is named after its main outcome. A Pack ships one **Setup** Pod and one **UAT** Pod alongside the work Pods.
+In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the first gate, and the Pod is named after its main outcome. A Pack ships one **Setup** Pod alongside the work Pods. Every Pod also carries **golden prompts**: good and bad examples that teach it what to answer and what to refuse. You choose for each Pod if its answers end with a suggested next step that people accept by replying "1".
 
 | Type | What it ends with | Highest authority |
 |---|---|---|
@@ -80,7 +80,6 @@ In `spec-pod` every outcome gets one **Pod type**, chosen with the owner at the 
 | Decision | Options checked against set criteria, with one suggested | HL2 prepares for approval |
 | Workflow | One named output, plus a receipt for any change made | HL2 prepares for approval |
 | Setup | A working workspace and a setup record | HL2 prepares for approval |
-| UAT | A scored test report with a proposed verdict | HL1 scores and advises |
 | Drafting | A draft for a person to edit and approve | HL1 advises |
 | Monitoring | An alert or digest, or "nothing to report" | HL0 read only |
 | Intake | A sorted, labelled and routed request | HL1 advises |
@@ -90,7 +89,7 @@ The type sets the ceiling for proposed authority (it never raises it) and the fi
 
 [Pod types and typed outcomes](skills/spec-pod/references/pod-types.md)
 
-Guides: [Knowledge](skills/spec-pod/references/pod-type-knowledge.md) · [Decision](skills/spec-pod/references/pod-type-decision.md) · [Workflow](skills/spec-pod/references/pod-type-workflow.md) · [Setup](skills/spec-pod/references/pod-type-setup.md) · [UAT](skills/spec-pod/references/pod-type-uat.md) · [Drafting](skills/spec-pod/references/pod-type-drafting.md) · [Monitoring](skills/spec-pod/references/pod-type-monitoring.md) · [Intake](skills/spec-pod/references/pod-type-intake.md) · [Coordinator](skills/spec-pod/references/pod-type-coordinator.md)
+Guides: [Knowledge](skills/spec-pod/references/pod-type-knowledge.md) · [Decision](skills/spec-pod/references/pod-type-decision.md) · [Workflow](skills/spec-pod/references/pod-type-workflow.md) · [Setup](skills/spec-pod/references/pod-type-setup.md) · [Drafting](skills/spec-pod/references/pod-type-drafting.md) · [Monitoring](skills/spec-pod/references/pod-type-monitoring.md) · [Intake](skills/spec-pod/references/pod-type-intake.md) · [Coordinator](skills/spec-pod/references/pod-type-coordinator.md) · [Golden prompts for every Pod](skills/spec-pod/references/golden-prompts.md)
 
 ## Where to find the work
 

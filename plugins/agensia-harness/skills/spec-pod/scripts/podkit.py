@@ -1350,9 +1350,11 @@ ENUM = {
 LIST_SECTIONS = ['roles', 'needs', 'kpis', 'epics', 'stories', 'outputs', 'process', 'requirements', 'raci', 'permissions', 'decisions',
                  'tests', 'risks', 'assumptions', 'decisions_log', 'open_questions', 'waivers', 'signoff']
 GENERIC_ACTORS = {'user', 'users', 'the user', 'system', 'the system', 'application', 'app', 'tool', 'software'}
-# Pod type framework: five core types, three add-on types and the Coordinator; Assurance is reserved for later.
-POD_TYPE_CORE = ('knowledge', 'decision', 'workflow', 'setup', 'uat')
-POD_TYPE_MAX_HL = {'knowledge': 'HL0', 'monitoring': 'HL0', 'intake': 'HL1', 'drafting': 'HL1', 'uat': 'HL1', 'coordinator': 'HL1',
+# Pod type framework: four core types, three add-on types and the Coordinator; Assurance is reserved for later.
+POD_TYPE_CORE = ('knowledge', 'decision', 'workflow', 'setup')
+UAT_REMOVED = ('UAT is no longer a Pod type (3.0.0). Remove the UAT Pod, its output and the companion; keep its scenarios as `tests` and in the acceptance plan, '
+               'and give every Pod a golden-prompts.md.')
+POD_TYPE_MAX_HL = {'knowledge': 'HL0', 'monitoring': 'HL0', 'intake': 'HL1', 'drafting': 'HL1', 'coordinator': 'HL1',
                    'workflow': 'HL2', 'decision': 'HL2', 'setup': 'HL2'}
 LONG_FILE_LINES = 500  # review trigger for splitting a type file by topic; not a platform limit
 # One source for the type files under 1-requirements/pod-type-artefacts/<pod-slug>/. The guides, `podkit starter`
@@ -1457,28 +1459,6 @@ POD_TYPE_FORMAT = {
         'topics': [('ready checklist', ['ready checklist', 'checklist']), ('settings card', ['settings']), ('workflow list', ['workflow list']),
                    ('schedule list', ['schedule list']), ('first success', ['first success']), ('suggested prompts', ['prompt']), ('setup record', ['setup record'])],
     },
-    'uat': {
-        'files': [
-            ('prefix', 'scenario-', 'scenario-01-normal-request.md', [
-                ('What this tests', 'the outcome and the user role'),
-                ('Starter prompt', 'the words the user types'),
-                ('Required inputs', 'what the user must supply'),
-                ('Expected result', 'the facts, figures or label agreed before the first run'),
-                ('Must include', 'the sections, sources and approval request'),
-                ('Must not', 'what would fail the case at once'),
-                ('If an input is missing', 'the expected reply'),
-                ('If the request is out of scope', 'the expected reply')]),
-            ('exact', 'test-set-plan.md', 'test-set-plan.md', [
-                ('Test set', 'the number of cases per outcome and group, and the share kept hidden'),
-                ('Three runs', 'how each case is repeated, and that all three must pass'),
-                ('Scoring rules', 'what is counted exactly, and what a person judges'),
-                ('Pass mark', 'the target, the minimum and the faults that block release'),
-                ('Version record', 'the Pod, source, workflow, test set and model versions'),
-                ('Acceptance', 'who accepts, and the evidence they see')])],
-        'topics': [('scenario cards', ['scenario', 'what this tests']), ('test set', ['test set']), ('scoring rules', ['scoring']),
-                   ('pass mark', ['pass mark', 'pass criteria', 'consistent']), ('version record', ['version']), ('acceptance', ['acceptance']),
-                   ('expected result', ['expected']), ('must not', ['must not']), ('three runs', ['three runs', 'three times', '3 runs'])],
-    },
     'drafting': {
         'files': [
             ('exact', 'approved-facts.md', 'approved-facts.md', [
@@ -1564,6 +1544,35 @@ POD_TYPE_FORMAT = {
                    ('loop limit', ['loop']), ('owner', ['owner'])],
     },
 }
+# Every Pod also carries example prompts. They go into its knowledge, so they are never the test prompts.
+GOLDEN = 'golden-prompts'
+POD_FORMATS = dict(POD_TYPE_FORMAT, **{GOLDEN: {
+    'files': [
+        ('exact', 'golden-prompts.md', 'golden-prompts.md', [
+            ('How every answer ends', 'a "Next step" with one to three numbered actions the user accepts by replying with a number'),
+            ('Good prompts', 'three real requests and what each answer covers'),
+            ('Bad prompts', 'three requests that ask too much, what the Pod does instead, and what it must never offer'),
+            ('Tests kept apart', 'where the test prompts are kept; none of them is copied into this file')])],
+    'topics': [('next step ending', ['next step']), ('good prompts', ['good prompt']), ('bad prompts', ['bad prompt'])]}})
+NEXT_STEP_QUESTION = 'Should this Pod end each chat answer with a suggested next step that the user accepts by replying with a number?'
+
+
+def wants_next_step(pod):
+    """The owner's answer for one Pod: True, False, None when it was not asked, or 'invalid'."""
+    v = pod.get('next_step')
+    if v is None or isinstance(v, bool):
+        return v
+    return {'yes': True, 'no': False, '': None}.get(str(v).strip().lower(), 'invalid')
+
+
+def pod_format(type_name, pod):
+    """The file set of one type for one Pod. The ending is part of the golden prompts only when the owner chose it."""
+    fmt = POD_FORMATS[type_name]
+    if type_name != GOLDEN or wants_next_step(pod) is True:
+        return fmt
+    return {'files': [(k, n, s, secs[1:]) for k, n, s, secs in fmt['files']], 'topics': fmt['topics'][1:]}
+
+
 SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 KEY_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*')
 NO_ACCESS = {'', '-', '\u2013', '\u2014', 'NONE', 'NO ACCESS', 'N/A'}
@@ -1722,14 +1731,15 @@ def pack_pods(pack, outputs):
         return pods, True
     if text_value(pack.get('pod_type')):
         return [{'slug': str(pack.get('key') or 'pack'), 'name': str(pack.get('title') or pack.get('key') or 'Pack'),
-                 'pod_type': text_value(pack.get('pod_type')), 'outcomes': list(outputs)}], False
+                 'pod_type': text_value(pack.get('pod_type')), 'outcomes': list(outputs), 'next_step': pack.get('next_step')}], False
     return [], False
 
 
 def pod_format_types(pod, otype):
-    """The types whose files a Pod needs: its own type and the type of every outcome it owns."""
+    """The file sets a Pod needs: its own type, the type of every outcome it owns, and the golden prompts."""
     wanted = [text_value(pod.get('pod_type'))] + [otype.get(str(x)) for x in as_list(pod.get('outcomes'))]
-    return sorted({w for w in wanted if w in POD_TYPE_FORMAT})
+    types = sorted({w for w in wanted if w in POD_TYPE_FORMAT})
+    return types + [GOLDEN] if types else []
 
 
 # Synthetic access-right-to-role ladder (used when no user matrix or permission rows were supplied).
@@ -2578,12 +2588,12 @@ def check_spec(root, strict):
         otype = {oid: text_value(o.get('outcome_type')) for oid, o in outputs.items()}
         ptype = text_value(pack.get('pod_type'))
         if ptype not in POD_TYPE_CORE:
-            E('PT001', 'pack', 'pack.pod_type "%s" is not one of the five core types: %s.' % (ptype or '', ', '.join(POD_TYPE_CORE)),
-              'Set pack.pod_type to knowledge, decision, workflow, setup or uat.')
+            E('PT001', 'pack', 'pack.pod_type "%s" is not one of the four core types: %s.' % (ptype or '', ', '.join(POD_TYPE_CORE)),
+              UAT_REMOVED if ptype == 'uat' else 'Set pack.pod_type to knowledge, decision, workflow or setup.')
         comp = pack.get('companions')
-        if not isinstance(comp, list) or sorted(str(x) for x in comp) != ['setup', 'uat']:
-            E('PT001', 'pack', 'pack.companions must be [setup, uat]: one Setup Pod and one UAT Pod per Pack; found %s.' % (comp,),
-              'Set companions: [setup, uat].')
+        if not isinstance(comp, list) or [str(x) for x in comp] != ['setup']:
+            E('PT001', 'pack', 'pack.companions must be [setup]: one Setup Pod per Pack; found %s.' % (comp,),
+              UAT_REMOVED if isinstance(comp, list) and 'uat' in [str(x) for x in comp] else 'Set companions: [setup].')
         mo = str(pack.get('main_outcome') or '')
         if not mo or mo not in outputs:
             E('PT001', 'pack', 'pack.main_outcome "%s" is not a defined OUT id.' % mo, 'Set pack.main_outcome to the lead output OUT-##.')
@@ -2594,7 +2604,7 @@ def check_spec(root, strict):
             ot = text_value(o.get('outcome_type'))
             if ot not in POD_TYPE_MAX_HL:
                 E('PT002', o.get('id') or '', 'Output %s outcome_type "%s" is not a current Pod outcome type (%s).' % (o.get('id'), ot or '', ', '.join(sorted(POD_TYPE_MAX_HL))),
-                  'Set outcome_type to one of the current types: %s.' % ', '.join(sorted(POD_TYPE_MAX_HL)))
+                  UAT_REMOVED if ot == 'uat' else 'Set outcome_type to one of the current types: %s.' % ', '.join(sorted(POD_TYPE_MAX_HL)))
         raw_pods = pack.get('pods')
         pod_list = []
         if raw_pods not in (None, []):
@@ -2625,7 +2635,7 @@ def check_spec(root, strict):
                         E('PT003', slug, 'Pod %s is missing %s.' % (p.get('name') or slug, ', '.join(miss)), 'Fill the type fields: slug, name, pod_type, main_outcome, outcomes, hl_cap, agent_role.')
                     pt = p.get('pod_type')
                     if pt not in POD_TYPE_MAX_HL:
-                        E('PT003', slug, 'Pod %s pod_type "%s" is not a current type.' % (p.get('name') or slug, pt or ''), 'Use one of: %s.' % ', '.join(sorted(POD_TYPE_MAX_HL)))
+                        E('PT003', slug, 'Pod %s pod_type "%s" is not a current type.' % (p.get('name') or slug, pt or ''), UAT_REMOVED if pt == 'uat' else 'Use one of: %s.' % ', '.join(sorted(POD_TYPE_MAX_HL)))
                     outs = [str(x) for x in as_list(p.get('outcomes'))]
                     if not outs:
                         E('PT003', slug, 'Pod %s lists no outcomes.' % (p.get('name') or slug), 'List the OUT ids this Pod owns.')
@@ -2665,7 +2675,7 @@ def check_spec(root, strict):
                         E('PT003', oid, 'Output %s is not assigned to any Pod in pack.pods.' % oid, 'Add it to the outcomes of the Pod that owns it.')
                 if str(pack.get('main_outcome') or '') in outputs and str(pack.get('main_outcome')) not in covered:
                     E('PT003', 'pack', 'pack.main_outcome %s is not owned by any Pod in pack.pods.' % pack.get('main_outcome'), 'Assign the lead outcome to its lead Pod.')
-                for t, n in (('setup', 1), ('uat', 1)):
+                for t, n in (('setup', 1),):
                     cnt = sum(1 for p in pod_list if p.get('pod_type') == t)
                     if cnt != n:
                         E('PT003', 'pack', 'Pack has %d %s Pod(s); a Pack needs exactly one %s Pod.' % (cnt, t, t), 'Add one %s Pod to pack.pods.' % t)
@@ -2676,8 +2686,8 @@ def check_spec(root, strict):
                     if empty(p.get('parent')):
                         continue
                     slug, up = str(p.get('slug') or '?'), str(p.get('parent'))
-                    if p.get('pod_type') in ('setup', 'uat', 'coordinator'):
-                        E('PT008', slug, 'A %s Pod cannot be a sub-Pod.' % p.get('pod_type'), 'Remove parent. Setup, UAT and the Coordinator belong to the whole Pack, and a family is one level deep.')
+                    if p.get('pod_type') in ('setup', 'coordinator'):
+                        E('PT008', slug, 'A %s Pod cannot be a sub-Pod.' % p.get('pod_type'), 'Remove parent. Setup and the Coordinator belong to the whole Pack, and a family is one level deep.')
                     elif up not in by_slug:
                         E('PT008', slug, 'Parent "%s" is not a Pod slug in pack.pods.' % up, 'Set parent to the slug of the Coordinator Pod, or remove it.')
                     elif by_slug[up].get('pod_type') != 'coordinator':
@@ -2748,6 +2758,12 @@ def check_spec(root, strict):
             types_needed = pod_format_types(p, otype)
             if not types_needed:
                 continue
+            wants = wants_next_step(p)
+            if wants is None:
+                E('PT003', slug, 'Pod %s: nobody has answered if it should suggest a next step.' % pname,
+                  'Ask the owner: "%s" Then set next_step: yes or next_step: no. Until then it is off.' % NEXT_STEP_QUESTION, 'warning')
+            elif wants == 'invalid':
+                E('PT003', slug, 'Pod %s: next_step must be yes or no.' % pname, 'Set next_step: yes or next_step: no.')
             if not (SLUG_RE if pod_list else KEY_RE).fullmatch(slug):
                 if not pod_list:
                     E('PT003', 'pack', 'pack.key "%s" is not a safe folder name.' % slug, 'Use letters, digits, dots, hyphens or underscores, starting with a letter or digit.')
@@ -2758,7 +2774,7 @@ def check_spec(root, strict):
                 continue
             relf = '%s/pod-type-artefacts/%s' % (REQS, slug)
             if not folder.is_dir():
-                need_list = sorted({f[1] if f[0] == 'exact' else f[1] + '*.md' for t in types_needed for f in POD_TYPE_FORMAT[t]['files']})
+                need_list = sorted({f[1] if f[0] == 'exact' else f[1] + '*.md' for t in types_needed for f in pod_format(t, p)['files']})
                 E('PT005', slug, 'Pod %s (%s) has no type artefact folder %s/.' % (pname, slug, relf),
                   'Run `podkit starter` to create the %s type files, then fill them: %s.' % (', '.join(sorted(types_needed)), ', '.join(need_list)), file=relf)
                 continue
@@ -2767,7 +2783,7 @@ def check_spec(root, strict):
             docs = [(fp.stem, read(fp)) for fp in files]
             uncovered = set()
             for t in sorted(types_needed):
-                fmt = POD_TYPE_FORMAT[t]
+                fmt = pod_format(t, p)
                 miss_files = []
                 for kind, name, _, _ in fmt['files']:
                     if kind == 'exact':
@@ -2786,7 +2802,10 @@ def check_spec(root, strict):
             for fp in files:
                 where = '%s/%s' % (relf, fp.name)
                 text = read(fp)
-                ftype, sections = next(((t, s) for t, s in ((t, template_for(fp.name.lower(), POD_TYPE_FORMAT[t])) for t in sorted(types_needed)) if s), (None, None))
+                ftype, sections = next(((t, s) for t, s in ((t, template_for(fp.name.lower(), pod_format(t, p))) for t in sorted(types_needed)) if s), (None, None))
+                if ftype == GOLDEN and wants is not True and re.search(r'^##\s.*how every answer ends|reply with a number', text, re.I | re.M):
+                    E('PT007', slug, '%s describes a next step, but next_step is not yes for Pod %s.' % (fp.name, pname),
+                      'Set next_step: yes if the owner wants it, or remove the ending from the file.', 'warning', where)
                 if sections:
                     missing, bare, moved = section_gaps(text, sections)
                     notes = [w + ': ' + ', '.join(v) for w, v in (('missing', missing), ('no content', bare), ('out of order', moved)) if v]
@@ -3932,7 +3951,7 @@ def lite_status(root, man):
 # --------------------------------------------------------------------------- starter
 def starter_text(title, type_name, sections):
     lines = ['# ' + title, '', 'Version: 0.1 | Status: draft | Owner: TODO', '',
-             '<!-- Guide and filled example: spec-pod references/pod-type-%s.md. Keep the headings and their order. Replace every TODO. -->' % type_name, '']
+             '<!-- Guide and filled example: spec-pod references/%s.md. Keep the headings and their order. Replace every TODO. -->' % (type_name if type_name == GOLDEN else 'pod-type-' + type_name), '']
     for heading, hint in sections:
         lines += ['## ' + heading, '', 'TODO: ' + hint, '']
     return '\n'.join(lines).rstrip('\n') + '\n'
@@ -3964,7 +3983,7 @@ def cmd_starter(args):
             raise PodkitError('the folder for Pod "%s" resolves outside the project' % slug, 2)
         have = [fp.name.lower() for fp in folder.iterdir()] if folder.is_dir() else []
         for type_name in types:
-            for kind, name, starter, sections in POD_TYPE_FORMAT[type_name]['files']:
+            for kind, name, starter, sections in pod_format(type_name, pod)['files']:
                 if any(h == name or (kind == 'prefix' and h.startswith(name) and h.endswith('.md')) for h in have):
                     kept.append('%s/%s' % (slug, name))
                     continue

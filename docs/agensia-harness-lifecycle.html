@@ -499,7 +499,7 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
 <!-- ============ POD TYPES ============ -->
 <section class="block" id="pod-types">
   <h2>Pod types and typed outcomes</h2>
-  <p class="sub-lede">Every outcome carries one <strong>Pod type</strong>, set with the owner at spec-pod gate R0, and the Pod is named after its main outcome's type. A Pack ships one <strong>Setup</strong> Pod and one <strong>UAT</strong> Pod alongside the work Pods. Type caps proposed authority and prescribes the artefacts each Pod must carry; it never raises an HL.</p>
+  <p class="sub-lede">Every outcome carries one <strong>Pod type</strong>, set with the owner at spec-pod gate R0, and the Pod is named after its main outcome's type. A Pack ships one <strong>Setup</strong> Pod alongside the work Pods, and every Pod carries <strong>golden prompts</strong>. Type caps proposed authority and prescribes the artefacts each Pod must carry; it never raises an HL.</p>
   <div class="table-wrap">
     <table class="stack">
       <thead><tr><th>Type</th><th>Ends with</th><th>Highest authority</th><th>When it runs</th></tr></thead>
@@ -508,7 +508,6 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
         <tr><td><strong>Decision</strong></td><td>Options checked against set criteria, with one suggested</td><td>HL2 prepares for approval</td><td>When a recurring choice needs agreed rules; a named person commits</td></tr>
         <tr><td><strong>Workflow</strong></td><td>One named output, plus a receipt for any change made</td><td>HL2 prepares for approval</td><td>On request, event or schedule; same approved steps each time</td></tr>
         <tr><td><strong>Setup</strong></td><td>A working workspace and a setup record</td><td>HL2 prepares for approval</td><td>One per Pack; at subscription and when settings change</td></tr>
-        <tr><td><strong>UAT</strong></td><td>A scored test report with a proposed verdict</td><td>HL1 scores and advises</td><td>One per Pack; a separate test set per outcome; before release and after change</td></tr>
         <tr><td><strong>Drafting</strong></td><td>A draft for a person to edit and approve</td><td>HL1 advises</td><td>When each request needs different content</td></tr>
         <tr><td><strong>Monitoring</strong></td><td>An alert or digest, or &ldquo;nothing to report&rdquo;</td><td>HL0 read only</td><td>On a schedule or record change; never changes records</td></tr>
         <tr><td><strong>Intake</strong></td><td>A sorted, labelled and routed request</td><td>HL1 advises</td><td>When a request arrives; unclear items go to a person</td></tr>
@@ -516,12 +515,12 @@ details.tree pre { margin:0; border-radius:0 0 var(--r-sm) var(--r-sm); }
       </tbody>
     </table>
   </div>
-  <p class="figcap">Nine current Pod types, including the <strong>Coordinator</strong>; <strong>Assurance</strong> is reserved for later. Type ceilings: knowledge and monitoring HL0; intake, drafting, UAT and coordinator HL1; workflow, decision and setup HL2.</p>
+  <p class="figcap">Eight current Pod types, including the <strong>Coordinator</strong>; <strong>Assurance</strong> is reserved for later. Type ceilings: knowledge and monitoring HL0; intake, drafting and coordinator HL1; workflow, decision and setup HL2.</p>
   <div class="grid-2" style="margin-top:16px">
-    <div class="card accent"><h4>Typed requirements at R0</h4><p>Set <code>pack.pod_type</code> (a core type), <code>companions: [setup, uat]</code>, <code>main_outcome</code>, <code>pack.pods</code> and each output's <code>outcome_type</code> in <code>requirements.yaml</code>. Name each Pod after its main outcome.</p></div>
-    <div class="card accent"><h4>Lint format per type</h4><p>Each Pod's artefacts live in <code>1-requirements/pod-type-artefacts/&lt;pod-slug&gt;/</code> with the files and sections its type requires: source register and answer format for Knowledge; SOP and parameters for Decision; workflow, template and rules for Workflow; checklist, settings and prompts for Setup; scenario cards and test-set plan for UAT; and matching files for Drafting, Monitoring, Intake and Coordinator. <code>podkit starter</code> creates them with fixed headings, and each type has a guide with a filled example.</p></div>
+    <div class="card accent"><h4>Typed requirements at R0</h4><p>Set <code>pack.pod_type</code> (a core type), <code>companions: [setup]</code>, <code>main_outcome</code>, <code>pack.pods</code> and each output's <code>outcome_type</code> in <code>requirements.yaml</code>. Name each Pod after its main outcome.</p></div>
+    <div class="card accent"><h4>Lint format per type</h4><p>Each Pod's artefacts live in <code>1-requirements/pod-type-artefacts/&lt;pod-slug&gt;/</code> with the files and sections its type requires: source register and answer format for Knowledge; SOP and parameters for Decision; workflow, template and rules for Workflow; checklist, settings and prompts for Setup; golden prompts for every Pod; and matching files for Drafting, Monitoring, Intake and Coordinator. <code>podkit starter</code> creates them with fixed headings, and each type has a guide with a filled example.</p></div>
     <div class="card"><h4>Flagged by podkit</h4><p><code>podkit check --scope spec</code> rules PT001&ndash;PT008 flag missing type fields, role or ceiling mismatches, missing type files, topics or headings, and a wrong Pod family. A009 notes a missing user matrix and flags human access to restricted data outside the proposed ladder, unless an approved client matrix is recorded.</p></div>
-    <div class="card"><h4>From type to test</h4><p>Type ceilings cap proposed HL at make-pod G3. One Setup Pod and one UAT Pod serve the Pack; the UAT Pod carries a separate test set per outcome and a typed case counts as consistent only when all three runs pass. Scenario cards seed the golden set at G7.</p></div>
+    <div class="card"><h4>From type to test</h4><p>Type ceilings cap proposed HL at make-pod G3. One Setup Pod serves the Pack. Each outcome has its own test set, kept outside the Pod's knowledge, and a typed case counts as consistent only when all three runs pass. A script or a person scores; a named person accepts.</p></div>
   </div>
   <div class="callout info"><span class="co">Synthetic access ladder</span><p>When no user matrix or permission rows are supplied, spec-pod builds a proposed eight-level access-right-to-role ladder (levels 1&ndash;8) in the user matrix: restricted information is closed for every level. One role gets read-only access only for a recorded job need, with a human approver and an end date. Confirm it with the owner and label it proposed. An approved client matrix replaces it.</p></div>
 </section>

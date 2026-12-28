@@ -55,7 +55,7 @@ class ExampleTests(unittest.TestCase):
         self.assertGreater(b, d)
 
     def test_quotation_example_is_the_same_in_every_guide(self):
-        docs = {k: (SKILLS / ('spec-pod/references/pod-type-%s.md' % k)).read_text(encoding='utf-8') for k in ('decision', 'setup', 'uat')}
+        docs = {k: (SKILLS / ('spec-pod/references/pod-type-%s.md' % k)).read_text(encoding='utf-8') for k in ('decision', 'setup')}
         for fact in (r'RM46,000\W+10 days\W+12 months', r'RM42,000\W+13 days\W+24 months', r'RM39,000\W+21 days\W+24 months'):
             for name, doc in docs.items():
                 self.assertRegex(doc, fact, name)

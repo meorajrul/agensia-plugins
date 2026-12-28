@@ -2,6 +2,22 @@
 
 What changes for people who use the skills. Newest first.
 
+## 3.0.0
+
+**Added**
+- Golden prompts for every Pod: three good and three bad example prompts. New guide, starter file and checks (PT005 to PT007).
+- An optional next step for Pods: each chat answer ends with a suggested action that the user accepts by replying "1". The assistant asks the owner for each Pod and records `next_step: yes` or `no`. It is off without an answer, and it is never used in workflows.
+- The Agensia profile lists what we saw when a source is added to an existing Pod: Talents and the role message can be rewritten, and the new version can go live at once.
+
+**Removed**
+- The UAT Pod type. Acceptance testing stays: the cases live in `tests`, the acceptance plan and the golden set, a script or a person scores them, and a named person accepts. A Pod no longer scores itself.
+
+**Upgrade: older projects will report errors until you do this**
+1. Set `companions: [setup]`, and remove the UAT Pod and its output from `requirements.yaml`.
+2. Move its scenarios to `tests` and the acceptance plan.
+3. Answer `next_step` for each Pod.
+4. Run `podkit starter` to add `golden-prompts.md` to each Pod, then fill it. Do not copy test prompts into it.
+
 ## 2.5.0
 
 **Added:** lessons from a live rehearsal of an approved write.

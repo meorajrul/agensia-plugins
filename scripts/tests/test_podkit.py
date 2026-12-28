@@ -458,21 +458,23 @@ class PodTypeTests(Base):
         d = yaml.safe_load(path.read_text(encoding='utf-8'))
         d['roles'] += [
             {'id': 'ROLE-005', 'name': 'Setup Agent', 'kind': 'agent', 'talent': 'Setup Agent'},
-            {'id': 'ROLE-006', 'name': 'UAT Agent', 'kind': 'agent', 'talent': 'UAT Agent'},
+            {'id': 'ROLE-006', 'name': 'Draft Agent', 'kind': 'agent', 'talent': 'Draft Agent'},
         ]
         d['pack'].update({
-            'pod_type': 'workflow', 'companions': ['setup', 'uat'], 'main_outcome': 'OUT-01',
+            'pod_type': 'workflow', 'companions': ['setup'], 'main_outcome': 'OUT-01',
             'pods': [
                 {'slug': 'invoice-workflow', 'name': 'Invoice Workflow Pod', 'pod_type': 'workflow', 'main_outcome': 'OUT-01', 'outcomes': ['OUT-01'], 'hl_cap': 'HL2', 'agent_role': 'ROLE-002', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
                 {'slug': 'setup-pod', 'name': 'Setup Pod', 'pod_type': 'setup', 'main_outcome': 'OUT-02', 'outcomes': ['OUT-02'], 'hl_cap': 'HL2', 'agent_role': 'ROLE-005', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
-                {'slug': 'uat-pod', 'name': 'UAT Pod', 'pod_type': 'uat', 'main_outcome': 'OUT-03', 'outcomes': ['OUT-03'], 'hl_cap': 'HL1', 'agent_role': 'ROLE-006', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
+                {'slug': 'draft-pod', 'name': 'Draft Pod', 'pod_type': 'drafting', 'main_outcome': 'OUT-03', 'outcomes': ['OUT-03'], 'hl_cap': 'HL1', 'agent_role': 'ROLE-006', 'owner_role': 'ROLE-001', 'audience_roles': ['ROLE-001']},
             ],
         })
+        for p in d['pack']['pods']:
+            p['next_step'] = True
         d['outputs'][0]['outcome_type'] = 'workflow'
         d['outputs'][0]['pod'] = 'Invoice Workflow Pod'
         base_out = {'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing']}
         d['outputs'].append(dict(base_out, id='OUT-02', name='Setup record', outcome_type='setup', pod='Setup Pod', spec='output-specs.md#out-02'))
-        d['outputs'].append(dict(base_out, id='OUT-03', name='UAT report', outcome_type='uat', pod='UAT Pod', spec='output-specs.md#out-03'))
+        d['outputs'].append(dict(base_out, id='OUT-03', name='Reply draft', outcome_type='drafting', pod='Draft Pod', spec='output-specs.md#out-03'))
         path.write_text(yaml.safe_dump(d, sort_keys=False, allow_unicode=True), encoding='utf-8', newline='\n')
         art = root / '1-requirements/pod-type-artefacts'
         wf = art / 'invoice-workflow'
@@ -486,10 +488,14 @@ class PodTypeTests(Base):
         (st / 'setup-01-settings.md').write_text('Settings: approver, time zone\nWorkflow list: workflow-01-invoice, essential\nSchedule list: none in release 1\nFirst success: post one sample invoice\nSetup record: item, status, owner\n', encoding='utf-8')
         (st / 'starter-prompts.md').write_text('# Suggested prompts\n- Post invoice 1001\n', encoding='utf-8')
         (st / 'sample-data-invoice.md').write_text('Supplier A, 100.00\n', encoding='utf-8')
-        ut = art / 'uat-pod'
-        ut.mkdir(parents=True, exist_ok=True)
-        (ut / 'scenario-01.md').write_text('Scenario: post an approved invoice\nExpected: invoice posted\nMust not: invent an amount\n', encoding='utf-8')
-        (ut / 'test-set-plan.md').write_text('Test set: 40 cases\nScoring rules: exact match on amounts\nPass mark: every case passes\nVersion record: Pod 1.0, test set 1.0\nAcceptance: finance owner\nRun each case three times.\n', encoding='utf-8')
+        dr = art / 'draft-pod'
+        dr.mkdir(parents=True, exist_ok=True)
+        (dr / 'approved-facts.md').write_text('Allowed facts: invoice number and due date\n', encoding='utf-8')
+        (dr / 'brief-template.md').write_text('Audience: suppliers\nPurpose: explain a delay\nRequired sections: greeting, reason, date\nReviewer: finance owner\n', encoding='utf-8')
+        (dr / 'samples.md').write_text('Sample: your invoice is paid on Friday\n', encoding='utf-8')
+        (dr / 'style-guide.md').write_text('Tone: calm and short\nBanned claims: promises of early payment\n', encoding='utf-8')
+        for folder in (wf, st, dr):
+            (folder / 'golden-prompts.md').write_text('Next step: end with one numbered action\nGood prompts: post invoice 1001\nBad prompts: approve it for me\n', encoding='utf-8')
         run('generate', root)
         return root
 
@@ -508,11 +514,11 @@ class PodTypeTests(Base):
         code, found = self.codes(root, 'spec')
         self.assertIn('PT002', found)
 
-    def test_pt003_missing_uat_companion_pod(self):
+    def test_pt003_missing_setup_companion_pod(self):
         import yaml
         root = self.typed_project()
         d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
-        d['pack']['pods'] = [p for p in d['pack']['pods'] if p['pod_type'] != 'uat']
+        d['pack']['pods'] = [p for p in d['pack']['pods'] if p['pod_type'] != 'setup']
         self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
         code, found = self.codes(root, 'spec')
         self.assertIn('PT003', found)
@@ -521,7 +527,7 @@ class PodTypeTests(Base):
         import yaml
         root = self.typed_project()
         d = yaml.safe_load(self.req(root).read_text(encoding='utf-8'))
-        d['pack']['pods'][2]['hl_cap'] = 'HL2'  # uat ceiling is HL1
+        d['pack']['pods'][2]['hl_cap'] = 'HL2'  # drafting ceiling is HL1
         self.req(root).write_text(yaml.safe_dump(d, sort_keys=False), encoding='utf-8', newline='\n')
         code, found = self.codes(root, 'spec')
         self.assertIn('PT004', found)
@@ -529,10 +535,57 @@ class PodTypeTests(Base):
     def test_pt005_and_pt006_artefact_format(self):
         root = self.typed_project()
         (root / '1-requirements/pod-type-artefacts/invoice-workflow/rules-invoice.md').unlink()
-        (root / '1-requirements/pod-type-artefacts/uat-pod/test-set-plan.md').write_text('placeholder\n', encoding='utf-8')
+        (root / '1-requirements/pod-type-artefacts/draft-pod/brief-template.md').write_text('placeholder\n', encoding='utf-8')
         code, found = self.codes(root, 'spec')
         self.assertIn('PT005', found)
         self.assertIn('PT006', found)
+
+    def test_uat_is_no_longer_a_type_and_the_fix_says_what_to_do(self):
+        def old_pack(d):
+            d['pack']['companions'] = ['setup', 'uat']
+            d['pack']['pods'][2]['pod_type'] = 'uat'
+            d['outputs'][-1]['outcome_type'] = 'uat'
+        found = self.edit(self.typed_project(), old_pack)[1]
+        for code in ('PT001', 'PT002', 'PT003'):
+            self.assertTrue(any('no longer a Pod type' in f['fix'] for f in found[code]), code)
+
+    def test_every_pod_needs_golden_prompts(self):
+        root = self.typed_project()
+        path = root / '1-requirements/pod-type-artefacts/draft-pod/golden-prompts.md'
+        path.unlink()
+        found = self.codes(root, 'spec')[1]
+        self.assertEqual([f['id'] for f in found['PT005']], ['draft-pod'])
+        self.assertIn('golden-prompts.md', found['PT005'][0]['message'])
+        self.assertEqual(run('starter', root)[0], 0)
+        self.assertIn('references/golden-prompts.md', path.read_text(encoding='utf-8'))
+        path.write_text('Good prompts: post invoice 1001\nNext step: numbered actions\n', encoding='utf-8')
+        self.assertIn('bad prompts', self.codes(root, 'spec')[1]['PT006'][0]['message'])
+
+    def test_next_step_is_the_owners_choice(self):
+        def answer(value):
+            def change(d):
+                d['pack']['pods'][2].pop('next_step', None)
+                if value is not None:
+                    d['pack']['pods'][2]['next_step'] = value
+            return change
+        root = self.typed_project()
+        path = root / '1-requirements/pod-type-artefacts/draft-pod/golden-prompts.md'
+        open_question = self.edit(root, answer(None))[1]['PT003']
+        self.assertEqual([(f['id'], f['severity']) for f in open_question], [('draft-pod', 'warning')])
+        self.assertIn('Ask the owner', open_question[0]['fix'])
+        self.assertEqual(self.edit(root, answer('maybe'))[1]['PT003'][0]['severity'], 'error')
+        for value in (False, 'no'):
+            path.unlink()
+            self.assertNotIn('PT003', self.edit(root, answer(value))[1])
+            run('starter', root)
+            text = path.read_text(encoding='utf-8')
+            self.assertNotIn('How every answer ends', text)
+            self.assertIn('## Good prompts', text)
+        path.write_text('## How every answer ends\n\nWith a number.\n\n## Good prompts\n\nPost invoice 1001.\n\n## Bad prompts\n\nApprove it for me.\n\n## Tests kept apart\n\nIn the test folder.\n', encoding='utf-8')
+        said = lambda: [f['message'] for f in self.codes(root, 'spec')[1].get('PT007', []) if 'describes a next step' in f['message']]
+        self.assertEqual(len(said()), 1)
+        self.edit(root, answer('yes'))
+        self.assertEqual(said(), [])
 
     def edit(self, root, change):
         import yaml
@@ -689,7 +742,8 @@ class PodGuideTests(Base):
     OUTS = {t: 'OUT-%02d' % (n + 10) for n, t in enumerate(sorted(pk.POD_TYPE_FORMAT))}
 
     def guide(self, kind):
-        return (self.SPEC / ('pod-type-%s.md' % kind)).read_text(encoding='utf-8')
+        name = kind if kind == pk.GOLDEN else 'pod-type-' + kind
+        return (self.SPEC / (name + '.md')).read_text(encoding='utf-8')
 
     def examples(self, kind):
         return dict(re.findall(r'### Example: `([^`]+)`\n\n```markdown\n(.*?)```', self.guide(kind), re.S))
@@ -700,7 +754,7 @@ class PodGuideTests(Base):
         root = self.project()
         path = self.req(root)
         d = yaml.safe_load(path.read_text(encoding='utf-8'))
-        d['pack'].update(pod_type='workflow', companions=['setup', 'uat'], main_outcome='OUT-01', pods=[])
+        d['pack'].update(pod_type='workflow', companions=['setup'], main_outcome='OUT-01', pods=[])
         d['roles'] += [{'id': r, 'name': '%s Agent' % t, 'kind': 'agent', 'talent': '%s Agent' % t} for t, r in self.AGENTS.items() if t != 'workflow']
         for t in sorted(pk.POD_TYPE_FORMAT):
             out = 'OUT-01' if t == 'workflow' else self.OUTS[t]
@@ -710,8 +764,8 @@ class PodGuideTests(Base):
                 d['outputs'].append({'id': out, 'name': t, 'kind': 'document', 'audience': ['ROLE-001'], 'binding': ['named output'], 'variable': ['phrasing'],
                                      'outcome_type': t, 'pod': '%s Pod' % t, 'spec': 'output-specs.md#out-01'})
             pod = {'slug': t + '-pod', 'name': t + ' Pod', 'pod_type': t, 'main_outcome': out, 'outcomes': [out], 'hl_cap': pk.POD_TYPE_MAX_HL[t],
-                   'agent_role': 'ROLE-002' if t == 'workflow' else self.AGENTS[t], 'owner_role': 'ROLE-001'}
-            if t not in ('setup', 'uat', 'coordinator'):
+                   'agent_role': 'ROLE-002' if t == 'workflow' else self.AGENTS[t], 'owner_role': 'ROLE-001', 'next_step': True}
+            if t not in ('setup', 'coordinator'):
                 pod['parent'] = 'coordinator-pod'
             d['pack']['pods'].append(pod)
         if change:
@@ -721,7 +775,7 @@ class PodGuideTests(Base):
             for t in pk.POD_TYPE_FORMAT:
                 folder = root / '1-requirements/pod-type-artefacts' / (t + '-pod')
                 folder.mkdir(parents=True)
-                for name, text in self.examples(t).items():
+                for name, text in dict(self.examples(t), **self.examples(pk.GOLDEN)).items():
                     (folder / name).write_text(text, encoding='utf-8')
         run('generate', root)
         return root
@@ -731,7 +785,7 @@ class PodGuideTests(Base):
         return found if code is None else ' '.join(found.get(code, []))
 
     def test_each_guide_lists_the_template_headings(self):
-        for kind, fmt in pk.POD_TYPE_FORMAT.items():
+        for kind, fmt in pk.POD_FORMATS.items():
             text = self.guide(kind)
             for match, name, _, sections in fmt['files']:
                 with self.subTest(kind=kind, file=name):
@@ -760,7 +814,7 @@ class PodGuideTests(Base):
         for path in (bare / '1-requirements/pod-type-artefacts').rglob('*.md'):
             path.write_text(re.sub(r'TODO:? ?', '', path.read_text(encoding='utf-8')), encoding='utf-8')
         hits = self.codes(bare, 'spec')[1]['PT007']
-        self.assertEqual(sum('starter hint not replaced' in f['message'] for f in hits), sum(len(f['files']) for f in pk.POD_TYPE_FORMAT.values()))
+        self.assertEqual(sum('starter hint not replaced' in f['message'] for f in hits), sum(len(f['files']) + 1 for f in pk.POD_TYPE_FORMAT.values()))
         for filler in ('<fill this in>', '[NEEDS CLARIFICATION: ask owner]'):
             path = root / '1-requirements/pod-type-artefacts/workflow-pod/workflow-01-quotation-comparison.md'
             path.write_text('# W\n\n' + ''.join('## %s\n\n%s\n\n' % (h, filler) for h, _ in pk.POD_TYPE_FORMAT['workflow']['files'][0][3]), encoding='utf-8')
@@ -790,8 +844,8 @@ class PodGuideTests(Base):
         self.assertEqual(kept.read_text(encoding='utf-8'), 'mine\n')
         found = self.pt(root)
         self.assertNotIn('PT005', found)
-        self.assertEqual(len(found['PT006']), len(pk.POD_TYPE_FORMAT))
-        self.assertEqual(len(found['PT007']), sum(len(f['files']) for f in pk.POD_TYPE_FORMAT.values()))
+        self.assertEqual(len(found['PT006']), 2 * len(pk.POD_TYPE_FORMAT))  # the type files and the golden prompts
+        self.assertEqual(len(found['PT007']), sum(len(f['files']) + 1 for f in pk.POD_TYPE_FORMAT.values()))
         before = {p: p.read_bytes() for p in base.rglob('*.md')}
         run('starter', root)
         self.assertEqual({p: p.read_bytes() for p in base.rglob('*.md')}, before)
@@ -860,7 +914,7 @@ class PodGuideTests(Base):
                     s['lane'] = self.AGENTS['coordinator']
         coord = self.AGENTS['coordinator']
         cases = {
-            'cannot be a sub-Pod': lambda d, p: p['uat'].update(parent='coordinator-pod'),
+            'cannot be a sub-Pod': lambda d, p: p['setup'].update(parent='coordinator-pod'),
             'is not a Pod slug': lambda d, p: p['knowledge'].update(parent='nobody'),
             'only a Coordinator can be a parent': lambda d, p: p['knowledge'].update(parent='workflow-pod'),
             'it can have one': second,

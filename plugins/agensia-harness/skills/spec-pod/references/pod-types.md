@@ -1,6 +1,6 @@
 # Pod types and typed outcomes
 
-Use at R0 to classify, and at R1-R3 to check each outcome and Pod. Give every outcome one **type**, then name the Pod after its main outcome's type. A Pack ships one **Setup** Pod and one **UAT** Pod; the other Pods do the daily work. This is a design framework, not a claim that any platform enforces it: `podkit check --scope spec` lints the declared types (rules PT001-PT008) and flags missing type artefacts or format sections.
+Use at R0 to classify, and at R1-R3 to check each outcome and Pod. Give every outcome one **type**, then name the Pod after its main outcome's type. A Pack ships one **Setup** Pod; the other Pods do the daily work. Every Pod carries [golden prompts](golden-prompts.md). This is a design framework, not a claim that any platform enforces it: `podkit check --scope spec` lints the declared types (rules PT001-PT008) and flags missing type artefacts or format sections.
 
 ## Contents
 
@@ -15,7 +15,7 @@ Use at R0 to classify, and at R1-R3 to check each outcome and Pod. Give every ou
 
 ## 1. The types
 
-**Five core types** do the daily work and support it; **three add-on types** and the **Coordinator** are available when needed. **Assurance** is reserved for later and is not accepted by the linter yet.
+**Four core types** do the daily work and support it; **three add-on types** and the **Coordinator** are available when needed. **Assurance** is reserved for later and is not accepted by the linter yet.
 
 | Type | Question it answers | Ends with | Highest authority | When it runs |
 |---|---|---|---|---|
@@ -23,13 +23,14 @@ Use at R0 to classify, and at R1-R3 to check each outcome and Pod. Give every ou
 | `decision` | Which option should we choose? | Options checked against set criteria, with one suggested | HL2 prepares for approval | When the choice comes up |
 | `workflow` | How do we produce this output the same way each time? | One named output, plus a receipt for any change made | HL2 prepares for approval | On request, event or schedule |
 | `setup` | What must be ready before first use? | A working workspace and a setup record | HL2 prepares for approval | At subscription, then when settings change |
-| `uat` | Does it still give the right result every time? | A scored test report with a proposed verdict | HL1 scores and advises | Before release and after every change |
 | `drafting` | What first draft fits this request? | A draft for a person to edit and approve | HL1 advises | When each request needs different content |
 | `monitoring` | Did anything cross an agreed limit? | An alert or digest, or "nothing to report" | HL0 read only | On a schedule or record change |
 | `intake` | Where should this request go? | A sorted request with a label and route | HL1 advises | When a request arrives |
 | `coordinator` | Which Pod should handle this request? | A request passed to the right sub-Pod with its context | HL1 advises | When a Pack has several everyday Pods |
 
-A **Pack** ships exactly one Pod whose `pod_type` is `setup` and one whose `pod_type` is `uat`; the work types sit between them. Inside the single UAT Pod, each outcome keeps its own test set. This avoids doubling the number of Pods per outcome. A single Knowledge Pod with no connections needs only a short welcome message from Setup, not a full setup flow.
+A **Pack** ships exactly one Pod whose `pod_type` is `setup`. A single Knowledge Pod with no connections needs only a short welcome message from Setup, not a full setup flow.
+
+**Testing is not a Pod type.** User acceptance testing is still required for every outcome: `tests`, the acceptance plan and the golden set hold the cases, a script or a person scores them against fixed expected results, and a named person accepts. A Pod should not score itself.
 
 Reserved for later: `assurance` samples live output and flags exceptions, with a different owner from the Pod it checks. `outcome_type` and `pod_type` reject it until it is added.
 
@@ -38,7 +39,7 @@ Reserved for later: `assurance` samples live output and flags exceptions, with a
 Ask these questions about each outcome, in order. The first "yes" sets the type.
 
 1. Does it only prepare the workspace for first use? -> `setup`
-2. Does it only test another Pod? -> `uat`
+2. Does it only test another Pod? -> no Pod; write `tests` and an acceptance plan
 3. Does it only send a user to the right Pod in this Pack? -> `coordinator` (section 8)
 4. Does it check records on a schedule or on change, and report only what crosses a limit? -> `monitoring`
 5. Does it label each incoming request and forward it to a person or team, without comparing options? -> `intake`
@@ -71,8 +72,8 @@ Declaring any of these fields turns on the Pod type lint (PT001-PT008):
 
 ```yaml
 pack:
-  pod_type: decision          # core lead type of the Pack: knowledge | decision | workflow | setup | uat
-  companions: [setup, uat]    # exactly these two companions
+  pod_type: decision          # core lead type of the Pack: knowledge | decision | workflow | setup
+  companions: [setup]         # exactly this companion
   main_outcome: OUT-01        # lead output; its outcome_type must equal pod_type
   pods:
     - slug: supplier-selection   # lower-kebab; used as the artefact folder name
@@ -85,18 +86,19 @@ pack:
       agent_role: ROLE-002        # an agent ROLE
       owner_role: ROLE-001        # a human ROLE
       audience_roles: [ROLE-004]
+      next_step: yes              # ask the owner: suggest a next step after each chat answer? yes or no
       parent: purchasing-coordinator   # optional; slug of the Coordinator, only when the Pack has one (section 8)
 outputs:
   - id: OUT-01
-    outcome_type: decision        # knowledge | decision | workflow | setup | uat | drafting | monitoring | intake | coordinator
+    outcome_type: decision        # knowledge | decision | workflow | setup | drafting | monitoring | intake | coordinator
     pod: Supplier Selection Pod   # owning Pod name when pack.pods is used
 ```
 
 Rules (PT001-PT004):
 
-- PT001: `pack.pod_type` is one of the five core types; `pack.companions` is `[setup, uat]`; `pack.main_outcome` exists and its `outcome_type` equals `pack.pod_type`. A Pack always declares a core main type even when it also uses add-on types.
-- PT002: every output has an `outcome_type` from the nine current types.
-- PT003: `pack.pods` fields are complete; slugs are lower-kebab; slugs and names are unique; every output belongs to exactly one Pod; `output.pod` matches the owning Pod name; Pod `pod_type` equals its `main_outcome` type; agent, owner and audience roles resolve with the right kind; there is exactly one `setup` Pod and one `uat` Pod.
+- PT001: `pack.pod_type` is one of the four core types; `pack.companions` is `[setup]`; `pack.main_outcome` exists and its `outcome_type` equals `pack.pod_type`. A Pack always declares a core main type even when it also uses add-on types.
+- PT002: every output has an `outcome_type` from the eight current types.
+- PT003: `pack.pods` fields are complete; slugs are lower-kebab; slugs and names are unique; every output belongs to exactly one Pod; `output.pod` matches the owning Pod name; Pod `pod_type` equals its `main_outcome` type; agent, owner and audience roles resolve with the right kind; there is exactly one `setup` Pod; `next_step` is yes or no (a warning until the owner has answered). A single Pod sets `pack.next_step`.
 - PT004: a Pod's `hl_cap` is at or below its main type ceiling (a lower cap is allowed); each agent requirement's `autonomy` is within its Pod's `hl_cap` (or within the Pack ceiling for a single Pod without `pack.pods`).
 
 A single Pod without `pack.pods` uses `pack.pod_type` and its outputs' types; its artefacts live in `1-requirements/pod-type-artefacts/<pack.key>/`.
@@ -111,11 +113,11 @@ Each type has its own guide with fixed headings, what to write under each one, a
 | `decision` | [Decision](pod-type-decision.md) | `decision-sop*.md`, `decision-parameters*.md` |
 | `workflow` | [Workflow](pod-type-workflow.md) | `workflow-*.md`, `template-*.md`, `rules-*.md` |
 | `setup` | [Setup](pod-type-setup.md) | `setup-00-checklist.md`, `setup-01-settings.md`, `starter-prompts.md`, `sample-data-*.md` |
-| `uat` | [UAT](pod-type-uat.md) | `scenario-*.md`, `test-set-plan.md` |
 | `drafting` | [Drafting](pod-type-drafting.md) | `approved-facts.md`, `brief-template.md`, `samples.md`, `style-guide.md` |
 | `monitoring` | [Monitoring](pod-type-monitoring.md) | `watch-list.md`, `thresholds.md`, `alert-format.md`, `schedule-*.md` |
 | `intake` | [Intake](pod-type-intake.md) | `labels.md`, `required-fields.md`, `routing-table.md`, `urgent-rules.md` |
 | `coordinator` | [Coordinator](pod-type-coordinator.md) | `routing-map.md`, `handoff-contract.md`, `coordinator-limits.md` |
+| Every type | [Golden prompts](golden-prompts.md) | `golden-prompts.md` |
 
 1. Fill the type fields in `requirements.yaml` (section 3).
 2. Run `podkit starter <project-root>`. It creates the missing files in `1-requirements/pod-type-artefacts/<pod-slug>/` with the fixed headings, and never overwrites a file. Add `--pod <slug>` for one Pod or `--dry-run` to list the files first.
@@ -138,20 +140,20 @@ Use level-2 headings (`## Trigger`). Numbering such as `## 2. Trigger` is accept
 
 ## 5. Type ceilings and authority (PT004)
 
-Type never raises authority. The ceiling caps the proposed harness level of every outcome of that type: knowledge and monitoring HL0; intake, drafting, UAT and coordinator HL1; workflow, decision and setup HL2. A Pod's `hl_cap` is the highest level that Pod may use. Set it to what the work needs: it may be below its main type ceiling, never above it. An outcome that needs more than its Pod's main type allows belongs in another Pod. At make-pod G3 confirm every HL; if a desired action exceeds the ceiling, change the outcome type or split the outcome, do not raise the HL inside the same type.
+Type never raises authority. The ceiling caps the proposed harness level of every outcome of that type: knowledge and monitoring HL0; intake, drafting and coordinator HL1; workflow, decision and setup HL2. A Pod's `hl_cap` is the highest level that Pod may use. Set it to what the work needs: it may be below its main type ceiling, never above it. An outcome that needs more than its Pod's main type allows belongs in another Pod. At make-pod G3 confirm every HL; if a desired action exceeds the ceiling, change the outcome type or split the outcome, do not raise the HL inside the same type.
 
 ## 6. Gates R0-R3
 
 | Gate | What the type framework adds |
 |---|---|
-| R0 Pack plan | Classify every outcome; set `pack.pod_type`, `companions: [setup, uat]`, `main_outcome` and `pack.pods` |
+| R0 Pack plan | Classify every outcome; set `pack.pod_type`, `companions: [setup]`, `main_outcome` and `pack.pods`; ask the owner for each Pod if it should [suggest a next step](golden-prompts.md#ask-the-owner-about-the-next-step) |
 | R1 Outcome and scope | Each output's `outcome_type` matches its shape (for example options for a decision, one named output for a workflow) |
 | R2 Design review | Type artefacts exist under `1-requirements/pod-type-artefacts/<slug>/`; PT001-PT006 and PT008 pass, and PT007 has no open warning (`podkit check --scope spec`) |
-| R3 Baseline | Type tests and UAT scenario cards are seeded; a named acceptance owner is recorded; the acceptance plan adopts the three-runs-all-pass rule for typed outcomes |
+| R3 Baseline | Type tests are seeded in `tests`, separate from the golden prompts; a named acceptance owner is recorded; the acceptance plan adopts the three-runs-all-pass rule for typed outcomes |
 
 ## 7. Handoff to make-pod
 
-`requirements.yaml` is imported at make-pod Stage 0. make-pod keeps the type fields, caps each outcome's proposed HL at its type ceiling, plans one Setup Pod and one UAT Pod per Pack (the UAT Pod carries a separate test set per outcome), and seeds the golden set from the UAT scenario cards and type tests. Type classification does not replace the authority decision, the production prohibition or the human gates.
+`requirements.yaml` is imported at make-pod Stage 0. make-pod keeps the type fields, caps each outcome's proposed HL at its type ceiling, plans one Setup Pod per Pack, loads each Pod's `golden-prompts.md` into its knowledge, and seeds a separate golden set per outcome from `tests` and the type tests. Type classification does not replace the authority decision, the production prohibition or the human gates.
 
 ## 8. When a Pod gets too big: split files, then Pods (PT008)
 
@@ -171,18 +173,17 @@ The 500 lines are a review trigger in this method, not a platform limit. Check t
 ```text
 Pack
 ├── Setup Pod
-├── Coordinator Pod           routes and passes context; never approves, decides or writes
-│   ├── Knowledge sub-Pod     HL0
-│   ├── Decision sub-Pod      HL2, a person chooses
-│   └── Workflow sub-Pod      HL2, a person approves
-└── UAT Pod                   one test set for each outcome, routing included
+└── Coordinator Pod           routes and passes context; never approves, decides or writes
+    ├── Knowledge sub-Pod     HL0
+    ├── Decision sub-Pod      HL2, a person chooses
+    └── Workflow sub-Pod      HL2, a person approves
 ```
 
 - **One level only.** A sub-Pod has no sub-Pods. If you need another level, make a second Pack.
 - **No inherited authority.** A sub-Pod keeps its own `hl_cap`, owner and access. The Coordinator adds none, and has its own agent role.
 - **Approval stays put.** An approval goes to the named person in the sub-Pod, not through the Coordinator.
 - **One source for shared rules.** Put a rule that several sub-Pods use in one file with one owner, and refer to it. Do not copy it.
-- **Test the routes.** The UAT Pod needs a routing test set: each clear route, an unclear request, a request nobody owns, a user without access and a handoff that comes back.
+- **Test the routes.** Write a routing test set: each clear route, an unclear request, a request nobody owns, a user without access and a handoff that comes back.
 - **Handoff is manual until proven.** Automatic handoff needs a passed non-production test on the target platform. Otherwise the Coordinator tells the user which Pod to open and gives a summary to paste.
 
-PT008 checks that the parent is a Coordinator; that there is at most one, with at least two sub-Pods; that Setup, UAT and the Coordinator have no parent; and that the Coordinator owns only routing outcomes, has its own agent role, holds no right beyond R and performs no step that changes another system.
+PT008 checks that the parent is a Coordinator; that there is at most one, with at least two sub-Pods; that Setup and the Coordinator have no parent; and that the Coordinator owns only routing outcomes, has its own agent role, holds no right beyond R and performs no step that changes another system.

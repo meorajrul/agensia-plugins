@@ -165,7 +165,7 @@ Retention: <from Part 0>
 
 **Lexicon file:** `lexicon-<outcome-slug>.md` — approved terms · banned terms · never-say list · canonical spellings · forbidden clichés
 
-**Worked exemplars:** 3 positive, 3 negative — each demonstrating exactly one thing.
+**Worked exemplars:** 3 positive, 3 negative — each demonstrating exactly one thing. For a typed Pod use its `golden-prompts.md`: with `next_step: yes` each example also shows the next step that ends the answer. Never copy a test prompt here.
 
 | # | Type | Demonstrates | Example |
 |---|---|---|---|

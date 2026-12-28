@@ -28,8 +28,8 @@ pack:
   baseline: null                        # last baseline version, e.g. 1.0.0
   # Pod type framework (set at R0; see references/pod-types.md). When any of these fields or outputs[].outcome_type
   # is set, podkit checks PT001-PT008 and requires each Pod's type artefacts under 1-requirements/pod-type-artefacts/<slug>/.
-  # pod_type: decision                  # core Pack main type: knowledge | decision | workflow | setup | uat
-  # companions: [setup, uat]            # a Pack ships one Setup Pod and one UAT Pod
+  # pod_type: decision                  # core Pack main type: knowledge | decision | workflow | setup
+  # companions: [setup]                 # a Pack ships one Setup Pod
   # main_outcome: OUT-01                # lead output; its outcome_type must equal pod_type
   # pods:
   #   - slug: supplier-selection        # lower-kebab; folder name under 1-requirements/pod-type-artefacts/
@@ -37,10 +37,11 @@ pack:
   #     pod_type: decision
   #     main_outcome: OUT-01
   #     outcomes: [OUT-01]
-  #     hl_cap: HL2                     # at or below the type ceiling, lower is allowed: knowledge/monitoring HL0; intake/drafting/uat/coordinator HL1; workflow/decision/setup HL2
+  #     hl_cap: HL2                     # at or below the type ceiling, lower is allowed: knowledge/monitoring HL0; intake/drafting/coordinator HL1; workflow/decision/setup HL2
   #     agent_role: ROLE-002
   #     owner_role: ROLE-001
   #     audience_roles: [ROLE-003]
+  #     next_step: yes                  # ask the owner: yes | no (golden-prompts.md)
   #     parent: purchasing-coordinator  # optional; slug of the one Coordinator Pod (pod-types.md section 8)
   # Approved client access matrix; replaces the proposed access ladder limits (A009).
   # access_matrix: {status: approved, source: SRC-DOC-004, approved_by: ROLE-001}
@@ -81,7 +82,7 @@ stories: []
 # --- Outputs: every named thing the Pod hands to a person or system. binding = contractual
 #     elements; variable = elements that may vary without being a defect.
 #     With the Pod type framework, every output also declares outcome_type (knowledge | decision | workflow | setup | coordinator |
-#     uat | drafting | monitoring | intake) and the owning pod name when pack.pods is used.
+#     drafting | monitoring | intake) and the owning pod name when pack.pods is used.
 outputs: []
   # - {id: OUT-01, name: Exception summary, kind: document, outcome_type: workflow, pod: Intake and Posting Pod, audience: [ROLE-001], binding: [sections, supplier, amount, reasons, citations], variable: [phrasing], spec: output-specs.md#out-01}
 
