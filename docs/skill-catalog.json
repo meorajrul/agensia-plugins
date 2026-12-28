@@ -26,7 +26,7 @@
     "description": "Designs or reviews an AI agent, assistant, chatbot or custom GPT with one job (a “Pod”): instructions, knowledge, permissions, human approvals, workflows, decision SOPs, Decision Desk comparisons and tests. Use when someone wants to build, specify, review or audit an AI agent, or automate a process with one. Not for early discovery (use research-pod), requirement documents (use spec-pod) or Kubernetes pods. Drafts locally and refuses production changes.",
     "task": "Design or review an assistant",
     "result": "Instructions, permissions, approval steps and test cases",
-    "sha256": "bbc1a50d39a27f39e786d0ed521e5d1af2028e6bef8f8384edf567032fb59213",
+    "sha256": "e78972bd0fa32f0dd325aa74f7db696cc62dec3c7f8daa25ac328fac8717c5d5",
     "shared_scripts_sha256": null
   }
 ]
